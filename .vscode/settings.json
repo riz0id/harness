@@ -1,0 +1,47 @@
+{
+  // VSCode must be launched from inside `nix develop` (no direnv is used), so
+  // python3.14, uv, ruff and ty are all inherited on PATH. Both Astral
+  // extensions resolve their binary as:
+  //   <tool>.interpreter -> active Python environment -> system PATH -> bundled
+  // `.venv` contains no ruff or ty, so "fromEnvironment" falls through to PATH,
+  // which is the Nix shell's copy. No /nix/store paths are hardcoded here, so
+  // nothing breaks on `nix flake update`.
+
+  // ---- Interpreter -------------------------------------------------------
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  // The shell hook already puts .venv/bin on PATH; re-activating just shadows it.
+  "python.terminal.activateEnvironment": false,
+
+  // ---- ty owns every Python language feature -----------------------------
+  "python.languageServer": "None",
+  "ty.importStrategy": "fromEnvironment",
+  "ty.diagnosticMode": "workspace",
+  "ty.inlayHints.variableTypes": true,
+  "ty.inlayHints.callArgumentNames": true,
+
+  // ---- ruff owns formatting, linting and import sorting ------------------
+  "ruff.importStrategy": "fromEnvironment",
+  "ruff.nativeServer": "on",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+
+  // ---- Workspace hygiene -------------------------------------------------
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "editor.rulers": [88],
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.ruff_cache": true,
+    "**/*.egg-info": true
+  },
+  "search.exclude": {
+    "**/.venv": true,
+    "**/uv.lock": true
+  }
+}

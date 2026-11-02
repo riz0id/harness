@@ -1,0 +1,32 @@
+[project]
+name = "llm-harness"
+version = "0.0.0"
+description = "An LLM agent harness in Python"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+python-preference = "only-system"
+python-downloads = "never"
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[dependency-groups]
+dev = []
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ty.environment]
+python = ".venv"
+# When the first package lands, add its source root here so first-party
+# resolution does not depend on editable-install .pth indirection:
+#   root = ["packages/<pkg>/src"]
+
+[tool.ty.src]
+include = ["packages"]

@@ -1,0 +1,15 @@
+# Pull only the fast-moving Astral tools from nixpkgs-unstable, so `pkgs.ruff`,
+# `pkgs.ty` and `pkgs.uv` are the newer builds everywhere downstream while the
+# rest of the tree stays on the stable release.
+{ nixpkgs-unstable }:
+
+final: prev:
+let
+  unstable = import nixpkgs-unstable {
+    inherit (prev.stdenv.hostPlatform) system;
+    config = { };
+  };
+in
+{
+  inherit (unstable) ruff ty uv;
+}

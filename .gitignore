@@ -1,0 +1,47 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---- Virtualenv / uv ----
+.venv/
+venv/
+# uv.lock IS committed — do not ignore it.
+
+# ---- Tooling caches ----
+.ruff_cache/
+.ty_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.hypothesis/
+
+# ---- Nix ----
+result
+result-*
+.direnv/
+
+# ---- Editors ----
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.swp
+
+# ---- OS ----
+.DS_Store
+
+# ---- Local secrets / scratch ----
+.env
+.env.*
+!.env.example
