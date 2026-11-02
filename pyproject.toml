@@ -14,7 +14,7 @@ python-downloads = "never"
 members = ["packages/*"]
 
 [dependency-groups]
-dev = []
+dev = ["pytest>=8"]
 
 [tool.ruff]
 line-length = 88
@@ -24,9 +24,35 @@ docstring-code-format = true
 
 [tool.ty.environment]
 python = ".venv"
-# When the first package lands, add its source root here so first-party
-# resolution does not depend on editable-install .pth indirection:
-#   root = ["packages/<pkg>/src"]
+python-version = "3.14"
+root = ["packages/sandbox/src"]
 
 [tool.ty.src]
 include = ["packages"]
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+disjoint-cast = "error"
+division-by-zero = "error"
+dynamic-function-decorator-return = "error"
+invalid-legacy-positional-parameter = "error"
+mismatched-sentinel-name = "error"
+missing-direct-dependency = "error"
+missing-override-decorator = "error"
+missing-type-argument = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+redundant-condition-strict = "error"
+truthiness-test-of-none-union = "error"
+unsound-assignment = "error"
+unsound-return-statement = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["packages"]
+addopts = "-ra --strict-markers --strict-config"
