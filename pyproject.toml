@@ -15,6 +15,7 @@ members = ["packages/*"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
+docs = ["sphinx>=8.2"]
 
 [tool.ruff]
 line-length = 88
@@ -26,6 +27,7 @@ docstring-code-format = true
 python = ".venv"
 python-version = "3.14"
 root = ["packages/sandbox/src"]
+extra-paths = ["stubs"]
 
 [tool.ty.src]
 include = ["packages"]

@@ -24,6 +24,10 @@ htmlcov/
 coverage.xml
 .hypothesis/
 
+# ---- Sphinx ----
+docs/_build/
+docs/api/
+
 # ---- Nix ----
 result
 result-*

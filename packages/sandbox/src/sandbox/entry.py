@@ -5,7 +5,6 @@ from sandbox.access import Access
 
 __all__: list[str] = [
     "DirectoryEntry",
-    "Entry",
     "FileEntry",
     "SandboxEntry",
     "SymlinkEntry",
@@ -13,24 +12,21 @@ __all__: list[str] = [
 
 
 @dataclass(frozen=True, slots=True)
-class Entry:
+class SandboxEntry:
     path: PurePosixPath
     access: Access
 
 
 @dataclass(frozen=True, slots=True)
-class FileEntry(Entry):
+class FileEntry(SandboxEntry):
     pass
 
 
 @dataclass(frozen=True, slots=True)
-class DirectoryEntry(Entry):
+class DirectoryEntry(SandboxEntry):
     recursive: bool = True
 
 
 @dataclass(frozen=True, slots=True)
-class SymlinkEntry(Entry):
+class SymlinkEntry(SandboxEntry):
     target: PurePosixPath
-
-
-type SandboxEntry = FileEntry | DirectoryEntry | SymlinkEntry

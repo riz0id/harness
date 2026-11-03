@@ -50,5 +50,6 @@ pkgs.mkShell {
     + ''
       echo "llm-harness · $(${pythonBin} -V) · uv $(uv --version | cut -d' ' -f2) · ruff $(ruff --version | cut -d' ' -f2) · ty $(ty --version | cut -d' ' -f2)"
       echo "  uv sync --all-packages    # create/refresh ./.venv"
+      echo "  uv run --group docs sphinx-build -b html docs docs/_build/html"
     '';
 }
