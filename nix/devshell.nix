@@ -22,6 +22,7 @@ pkgs.mkShell {
     pkgs.ruff
     pkgs.ty
     pkgs.nixfmt
+    pkgs.nodejs
   ];
 
   env = {
