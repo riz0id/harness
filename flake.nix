@@ -32,5 +32,12 @@
       devShells = forAllSystems (pkgs: {
         default = import ./nix/devshell.nix { inherit pkgs; };
       });
+
+      apps = forAllSystems (pkgs: {
+        model-io-types = {
+          type = "app";
+          program = pkgs.lib.getExe pkgs.model-io-types;
+        };
+      });
     };
 }

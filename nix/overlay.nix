@@ -12,4 +12,7 @@ let
 in
 {
   inherit (unstable) ruff ty uv;
+
+  typespec-python-models = final.callPackage ./packages/typespec-python-models.nix { };
+  model-io-types = final.callPackage ./packages/model-io-types.nix { };
 }

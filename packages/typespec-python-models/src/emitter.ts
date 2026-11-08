@@ -1,7 +1,5 @@
 import {
   emitFile,
-  getDiscriminatedUnionFromInheritance,
-  getDiscriminator,
   getDoc,
   getTypeName,
   isArrayModelType,
@@ -12,7 +10,6 @@ import {
   navigateTypesInNamespace,
   resolvePath,
   type BooleanLiteral,
-  type Discriminator,
   type EmitContext,
   type Enum,
   type EnumMember,
@@ -89,11 +86,7 @@ function render(ctx: Context): string {
     ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
-    ...models.flatMap((model) => {
-      const discriminator = getDiscriminator(ctx.program, model);
-      return discriminator ? [renderDiscriminatedBase(ctx, model, discriminator)] : [];
-    }),
-    ...orderModels(models.filter((model) => !getDiscriminator(ctx.program, model))).map((model) => renderModel(ctx, model)),
+    ...orderModels(models).map((model) => renderModel(ctx, model)),
   ];
   return [renderImports(ctx), ...blocks].filter(Boolean).join("\n\n\n") + "\n";
 }
@@ -160,33 +153,24 @@ function renderClass(header: string, body: string[]): string {
 }
 
 function renderModel(ctx: Context, model: Model): string {
-  const base = model.baseModel;
-  const discriminator = base && getDiscriminator(ctx.program, base);
-  const properties = [
-    ...(discriminator ? [...base.properties.values()].filter((p) => p.name !== discriminator.propertyName) : []),
-    ...model.properties.values(),
-  ];
   addImport(ctx, "dataclasses", "dataclass");
   const body = [
     ...docLines(getDoc(ctx.program, model)),
-    ...properties.flatMap((p) => renderField(ctx, p, p.name === discriminator?.propertyName)),
+    ...[...model.properties.values()].flatMap((p) => renderField(ctx, p)),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
-  const header = base && !discriminator ? `class ${name}(${pyType(ctx, base)}):` : `class ${name}:`;
+  const header = model.baseModel ? `class ${name}(${pyType(ctx, model.baseModel)}):` : `class ${name}:`;
   return `@dataclass(kw_only=True)\n${renderClass(header, body)}`;
 }
 
-function renderField(ctx: Context, property: ModelProperty, isDiscriminator: boolean): string[] {
+function renderField(ctx: Context, property: ModelProperty): string[] {
   checkIdentifier(ctx, property.name, property);
   const annotation = pyType(ctx, property.type);
-  const discriminatorValue = isDiscriminator && isLiteral(property.type) ? pyLiteral(property.type) : undefined;
   const field = property.defaultValue
     ? `${annotation} = ${pyDefault(ctx, property, property.defaultValue)}`
-    : discriminatorValue
-      ? `${annotation} = ${discriminatorValue}`
-      : property.optional
-        ? `${annotation} | None = None`
-        : annotation;
+    : property.optional
+      ? `${annotation} | None = None`
+      : annotation;
   return [`    ${property.name}: ${field}`, ...docLines(getDoc(ctx.program, property))];
 }
 
@@ -210,12 +194,6 @@ function typeParameters(ctx: Context, type: Model | Union): string {
     return `${node.id.sv}${constraint}${fallback}`;
   });
   return `[${parameters.join(", ")}]`;
-}
-
-function renderDiscriminatedBase(ctx: Context, model: Model, discriminator: Discriminator): string {
-  const [union] = getDiscriminatedUnionFromInheritance(model, discriminator);
-  if (union.variants.size === 0) return renderClass(`class ${model.name}:`, docLines(getDoc(ctx.program, model)));
-  return `type ${model.name} = ${[...union.variants.values()].map((v) => v.name).join(" | ")}`;
 }
 
 function renderScalar(ctx: Context, scalar: Scalar): string {
