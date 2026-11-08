@@ -1,8 +1,8 @@
 import posixpath
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
-from typing import Self, cast
+from typing import Self
 
 import pygtrie
 
@@ -27,8 +27,6 @@ __all__: list[str] = [
 ]
 
 type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry, str]
-
-type EntryStep = pygtrie._Step[tuple[str, ...], SandboxEntry, str]
 
 
 def normalize_path(path: PurePosixPath, root: Path) -> PurePosixPath:
@@ -156,9 +154,9 @@ class Sandbox:
         """
 
         key: tuple[str, ...] = normalize_path(path, self.root).parts
-        access: Access = Access.UNSPECIFIED
+        access: Access = Access.NONE
 
-        for step in cast(Iterator[EntryStep], self.entries.prefixes(key)):
+        for step in self.entries.prefixes(key):
             entry: SandboxEntry = step.value
 
             if step.key == key:

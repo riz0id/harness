@@ -20,8 +20,7 @@ class Access(enum.Flag):
     :cvar EXECUTE: Permission to execute this file path.
     """
 
-    UNSPECIFIED = 0
-    RESTRICTED = enum.auto()
+    NONE = 0
     READ = enum.auto()
     WRITE = enum.auto()
-    EXECUTE = enum.auto()
+    EXEC = enum.auto()

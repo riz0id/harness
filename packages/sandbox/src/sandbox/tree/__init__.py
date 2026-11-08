@@ -1,71 +1,17 @@
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Self, cast, override
 
 from rosetree.tree import BaseTree, FrozenTree
 
-__all__: list[str] = ["Node", "Tree"]
+from sandbox.tree.node import Node
+from sandbox.tree.seed import Path, Seed
 
-type Path[K: Hashable] = tuple[K, ...]
+__all__: list[str] = ["Node", "Seed", "Tree", "locate_subtree"]
 
 type Subtree[K: Hashable, V] = FrozenTree[Node[K, V], Node[K, V]]
 
 type Nodes[K: Hashable, V] = BaseTree[Node[K, V], Node[K, V]]
-
-type Seed[K: Hashable, V] = tuple[K, Mapping[Path[K], V]]
-
-
-@dataclass(frozen=True, slots=True)
-class Node[K: Hashable, V]:
-    """
-    A single node of a :class:`Tree`, holding one key of a path.
-
-    A node carries the one key it stands for rather than the whole path leading
-    to it, so the path it denotes is the keys along the chain of nodes leading
-    to it. The key of a root node is the key its tree is rooted at.
-
-    :ivar key: The key this node stands for.
-    :vartype key: K
-    :ivar value: The payload attached to the path this node denotes, or
-        :data:`None` if this node exists only because a longer path passes
-        through it.
-    :vartype value: V | None
-    """
-
-    key: K
-    value: V | None = None
-
-
-def unfold_node[K: Hashable, V](
-    seed: Seed[K, V],
-) -> tuple[Node[K, V], Sequence[Seed[K, V]]]:
-    """
-    Expand *seed* into the node it keys and the seeds of its children.
-
-    A seed pairs the key of a node with the payloads held below it, keyed by
-    the keys remaining under that node. The payload keyed by the empty path
-    belongs to the node itself, and the rest are grouped by their first key
-    into one seed per child, in the order their keys were first seen. This is
-    the step function handed to
-    :meth:`FrozenTree.unfold <rosetree.tree.BaseTree.unfold>`, which supplies
-    the recursion.
-
-    :param seed: The key of a node paired with the payloads held below it.
-    :type seed: Seed[K, V]
-    :returns: The node keyed by *seed* and the seeds of its children.
-    :rtype: tuple[Node[K, V], ~collections.abc.Sequence[Seed[K, V]]]
-    """
-
-    key, items = seed
-    groups: dict[K, dict[Path[K], V]] = {}
-
-    for path, value in items.items():
-        if path:
-            groups.setdefault(path[0], {})[path[1:]] = value
-
-    children: list[Seed[K, V]] = [(head, group) for head, group in groups.items()]
-
-    return Node(key=key, value=items.get(())), children
 
 
 def locate_subtree[K: Hashable, V](
@@ -144,9 +90,10 @@ class Tree[K: Hashable, V]:
         """
 
         keyed: dict[Path[K], V] = dict(items)
-        seed: Seed[K, V] = (root, keyed)
 
-        self.tree: Subtree[K, V] = FrozenTree.unfold(unfold_node, seed)
+        self.tree: Subtree[K, V] = FrozenTree[Node[K, V], Node[K, V]].unfold(
+            Seed[K, V].unfold, Seed(root, keyed)
+        )
 
     @classmethod
     def from_subtree(cls, tree: Subtree[K, V]) -> Self:

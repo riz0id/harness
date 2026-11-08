@@ -14,4 +14,4 @@ module-name = "sandbox"
 module-root = "src"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["hypothesis>=6", "pytest>=8"]
