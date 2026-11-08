@@ -12,7 +12,7 @@
     "@typespec/compiler": "^1.0.0"
   },
   "devDependencies": {
-    "@typespec/compiler": "^1.11.0",
-    "typescript": "^5.8.0"
+    "@typespec/compiler": "^1.17.0",
+    "typescript": "^7.0.2"
   }
 }

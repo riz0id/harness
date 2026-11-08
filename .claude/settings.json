@@ -3,7 +3,9 @@
     "allow": [
       "Bash(ls)",
       "Bash(ls:*)",
-      "Bash(ls *)"
+      "Bash(ls *)",
+      "WebSearch",
+      "Fetch"
     ],
     "deny": [
       "Bash(git)",
