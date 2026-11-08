@@ -13,6 +13,9 @@ dist/
 venv/
 # uv.lock IS committed — do not ignore it.
 
+# ---- Node ----
+node_modules/
+
 # ---- Tooling caches ----
 .ruff_cache/
 .ty_cache/
