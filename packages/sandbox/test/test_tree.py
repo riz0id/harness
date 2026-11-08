@@ -241,7 +241,7 @@ def test_equality_is_the_kernel_of_the_model(compared: tuple[Named, Named]) -> N
     left: Tree[int, int] = Tree(*compared[0])
     right: Tree[int, int] = Tree(*compared[1])
 
-    assert (left == right) == (left.root == right.root and dict(left) == dict(right))
+    assert (left == right) == (denote(left) == denote(right))
 
     if left == right:
         assert hash(left) == hash(right)
@@ -251,4 +251,6 @@ def test_equality_is_the_kernel_of_the_model(compared: tuple[Named, Named]) -> N
 def test_every_value_is_a_payload(tree: Tree[int, int]) -> None:
     items: tuple[tuple[Path, int | None], ...] = denote(tree).nodes
 
-    assert dict(Tree(tree.root, items)) == dict(items)
+    assert dict(Tree(tree.root, items)) == {
+        path: value for path, value in items if value is not None
+    }
