@@ -14,6 +14,7 @@ buildNpmPackage {
       (root + "/package-lock.json")
       (root + "/tsconfig.json")
       (root + "/src")
+      (root + "/lib")
     ];
   };
 
@@ -24,7 +25,7 @@ buildNpmPackage {
   installPhase = ''
     runHook preInstall
     mkdir -p $out
-    cp -r package.json dist node_modules $out/
+    cp -r package.json dist lib node_modules $out/
     runHook postInstall
   '';
 }

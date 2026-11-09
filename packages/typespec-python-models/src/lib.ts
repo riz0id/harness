@@ -35,6 +35,17 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: { default: paramMessage`Default value of '${"name"}' cannot be emitted as Python.` },
     },
+    "invalid-print-template": {
+      severity: "error",
+      messages: { default: paramMessage`Print template '${"template"}' has an unmatched brace.` },
+    },
+    "unknown-print-field": {
+      severity: "error",
+      messages: { default: paramMessage`Print template names unknown field '${"name"}'.` },
+    },
+  },
+  state: {
+    print: { description: "Template rendered by the generated __str__ of a model." },
   },
   emitter: { options },
 });

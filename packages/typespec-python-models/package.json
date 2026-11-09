@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "main": "dist/src/index.js",
+  "tspMain": "lib/main.tsp",
   "scripts": {
     "build": "tsc -p ."
   },

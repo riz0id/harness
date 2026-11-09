@@ -3,6 +3,7 @@ import {
   getDoc,
   getTypeName,
   isArrayModelType,
+  isErrorModel,
   isRecordModelType,
   isStdNamespace,
   isTemplateDeclaration,
@@ -35,6 +36,7 @@ import {
   unsupported,
   type Context,
 } from "./context.js";
+import { getPrint, PRINT_TOKENS } from "./decorators.js";
 import { reportDiagnostic, type PythonModelsOptions } from "./lib.js";
 
 interface Declarations {
@@ -154,13 +156,30 @@ function renderClass(header: string, body: string[]): string {
 
 function renderModel(ctx: Context, model: Model): string {
   addImport(ctx, "dataclasses", "dataclass");
+  const template = getPrint(ctx.program, model);
   const body = [
     ...docLines(getDoc(ctx.program, model)),
     ...[...model.properties.values()].flatMap((p) => renderField(ctx, p)),
+    ...(template === undefined ? [] : renderPrint(ctx, template)),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
-  const header = model.baseModel ? `class ${name}(${pyType(ctx, model.baseModel)}):` : `class ${name}:`;
+  const bases = [
+    ...(model.baseModel ? [pyType(ctx, model.baseModel)] : []),
+    ...(isErrorModel(ctx.program, model) && !(model.baseModel && isErrorModel(ctx.program, model.baseModel))
+      ? ["Exception"]
+      : []),
+  ];
+  const header = bases.length ? `class ${name}(${bases.join(", ")}):` : `class ${name}:`;
   return `@dataclass(kw_only=True)\n${renderClass(header, body)}`;
+}
+
+function renderPrint(ctx: Context, template: string): string[] {
+  addImport(ctx, "typing", "Self");
+  addImport(ctx, "typing", "override");
+  const text = pyPrimitive(template).replace(PRINT_TOKENS, (token: string, name?: string) =>
+    name === undefined ? token : `{self.${name}}`,
+  );
+  return ["", "    @override", "    def __str__(self: Self) -> str:", `        return f${text}`];
 }
 
 function renderField(ctx: Context, property: ModelProperty): string[] {
