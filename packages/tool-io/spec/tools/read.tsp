@@ -75,4 +75,5 @@ model OffsetOutOfRange extends ReadError {
 }
 
 @doc("Read a range of lines from a text file in the workspace.")
+@effect(Effect.READ)
 op read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | ReadDenied | OffsetOutOfRange;

@@ -43,6 +43,7 @@ export const $lib = createTypeSpecLibrary({
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar is emitted as." },
+    effect: { description: "Effect of a tool operation on its environment." },
   },
 });
 

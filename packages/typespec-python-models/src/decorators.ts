@@ -1,11 +1,11 @@
-import type { DecoratorContext, Model, Program, Scalar } from "@typespec/compiler";
+import type { DecoratorContext, EnumMember, Model, Operation, Program, Scalar } from "@typespec/compiler";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 export const PRINT_TOKENS = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}|[{}]/g;
 
 const PYTHON_TYPE = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$/;
 
-export const $decorators = { TypeSpecPythonModels: { print: $print, pythonType: $pythonType } };
+export const $decorators = { TypeSpecPythonModels: { print: $print, pythonType: $pythonType, effect: $effect } };
 
 export function $print(context: DecoratorContext, target: Model, template: string): void {
   const at = context.getArgumentTarget(0) ?? context.decoratorTarget;
@@ -36,6 +36,14 @@ export function $pythonType(context: DecoratorContext, target: Scalar, name: str
 
 export function getPythonType(program: Program, scalar: Scalar): string | undefined {
   return program.stateMap($lib.stateKeys.pythonType).get(scalar);
+}
+
+export function $effect(context: DecoratorContext, target: Operation, effect: EnumMember): void {
+  context.program.stateMap($lib.stateKeys.effect).set(target, effect);
+}
+
+export function getEffect(program: Program, operation: Operation): EnumMember | undefined {
+  return program.stateMap($lib.stateKeys.effect).get(operation);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {
