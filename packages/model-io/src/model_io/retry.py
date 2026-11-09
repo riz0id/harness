@@ -9,6 +9,7 @@ __all__: list[str] = ["RetryPolicy", "Retrying"]
 
 @dataclass(kw_only=True)
 class RetryPolicy:
+    retry_limit: int
     base_delay: float = 0.5
     max_delay: float = 8.0
     retryable_status_codes: frozenset[int] = frozenset(
@@ -31,7 +32,9 @@ class RetryPolicy:
     def delay(self: Self, error: APIError, attempt: int) -> float:
         match error:
             case APIStatusError() if "retry-after" in error.response.headers:
-                return float(error.response.headers["retry-after"])
+                return min(
+                    self.max_delay, float(error.response.headers["retry-after"])
+                )
             case _:
                 return random.uniform(
                     0, min(self.max_delay, self.base_delay * 2 ** (attempt - 1))

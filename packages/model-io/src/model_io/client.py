@@ -11,6 +11,7 @@ from model_io.config import ClientConfig
 from model_io.errors import RetriesExhausted, StreamInterrupted
 from model_io.model import ModelSpec
 from model_io.retry import Retrying, RetryPolicy
+from model_io.usage import UsageLedger
 
 __all__: list[str] = ["MessageComplete", "ModelClient", "StreamEvent"]
 
@@ -25,7 +26,7 @@ type StreamEvent = ParsedMessageStreamEvent[None] | Retrying | MessageComplete
 
 
 class ModelClient(AsyncAnthropic):
-    def __init__(self: Self, config: ClientConfig, retry_policy: RetryPolicy) -> None:
+    def __init__(self: Self, config: ClientConfig) -> None:
         super().__init__(
             api_key=config.api_key,
             base_url=config.base_url,
@@ -35,8 +36,8 @@ class ModelClient(AsyncAnthropic):
             if config.betas
             else {},
         )
-        self.retry_limit: int = config.max_retries
-        self.retry_policy: RetryPolicy = retry_policy
+        self.retry_policy: RetryPolicy = config.retry_policy
+        self.ledger: UsageLedger = UsageLedger()
 
     async def stream_message(
         self: Self, messages: Iterable[MessageParam], model: ModelSpec
@@ -54,11 +55,15 @@ class ModelClient(AsyncAnthropic):
                     messages=request,
                 ) as stream:
                     started: bool = False
+                    received: bool = False
 
                     try:
                         async for event in stream:
-                            if event.type == "content_block_start":
-                                started: bool = True
+                            match event.type:
+                                case "message_start":
+                                    received: bool = True
+                                case "content_block_start":
+                                    started: bool = True
 
                             yield event
                     except APIError as error:
@@ -68,6 +73,10 @@ class ModelClient(AsyncAnthropic):
                             ) from error
 
                         raise
+                    finally:
+                        if received:
+                            snapshot: Message = stream.current_message_snapshot
+                            self.ledger.record(snapshot.model, snapshot.usage)
 
                     message: Message = await stream.get_final_message()
 
@@ -75,15 +84,17 @@ class ModelClient(AsyncAnthropic):
 
                     return
             except APIError as error:
-                if self.retry_policy.is_retryable(error):
-                    if attempt >= self.retry_limit:
-                        raise RetriesExhausted(attempt) from error
-
-                    attempt: int = attempt + 1
-                    delay: float = self.retry_policy.delay(error, attempt)
-
-                    yield Retrying(attempt=attempt, delay=delay, reason=error)
-
-                    await asyncio.sleep(delay)
-                else:
+                if self.retry_policy.retry_limit == 0 or not self.retry_policy.is_retryable(
+                    error
+                ):
                     raise
+
+                if attempt >= self.retry_policy.retry_limit:
+                    raise RetriesExhausted(attempt) from error
+
+                attempt: int = attempt + 1
+                delay: float = self.retry_policy.delay(error, attempt)
+
+                yield Retrying(attempt=attempt, delay=delay, reason=error)
+
+                await asyncio.sleep(delay)

@@ -3,11 +3,27 @@ from typing import Self, override
 
 from anthropic.types import Message
 
-__all__: list[str] = ["ModelIOError", "RetriesExhausted", "StreamInterrupted"]
+__all__: list[str] = [
+    "ConfigError",
+    "ModelIOError",
+    "RetriesExhausted",
+    "StreamInterrupted",
+]
 
 
 class ModelIOError(Exception):
     pass
+
+
+@dataclass
+class ConfigError(ModelIOError):
+    setting: str
+    expected: str
+    found: str
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"setting {self.setting} must be {self.expected}, found {self.found}"
 
 
 @dataclass

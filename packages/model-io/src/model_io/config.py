@@ -1,8 +1,97 @@
+import os
+import tomllib
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Self
 
-from anthropic import Timeout
+from anthropic import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, Timeout
+
+from model_io.errors import ConfigError
+from model_io.retry import RetryPolicy
 
 __all__: list[str] = ["ClientConfig"]
+
+
+def first[T](*values: T | None, default: T) -> T:
+    value: T | None
+
+    for value in values:
+        if value is not None:
+            return value
+
+    return default
+
+
+def expect[T](value: Any, kind: type[T], setting: str) -> T:
+    if isinstance(value, kind):
+        return value
+    else:
+        raise ConfigError(setting, kind.__name__, type(value).__name__)
+
+
+def expect_number(value: Any, setting: str) -> float:
+    match value:
+        case int() | float():
+            return float(value)
+        case _:
+            raise ConfigError(setting, "float", type(value).__name__)
+
+
+def expect_list[T](value: Any, kind: type[T], setting: str) -> list[T]:
+    items: list[T] = []
+
+    for item in expect(value, list, setting):
+        items.append(expect(item, kind, setting))
+
+    return items
+
+
+def read_timeout(table: Any) -> Timeout:
+    settings: dict[str, Any] = {} if table is None else expect(table, dict, "timeout")
+    parts: dict[str, float | None] = {
+        "connect": DEFAULT_TIMEOUT.connect,
+        "read": DEFAULT_TIMEOUT.read,
+        "write": DEFAULT_TIMEOUT.write,
+        "pool": DEFAULT_TIMEOUT.pool,
+    }
+
+    for name, value in settings.items():
+        match name:
+            case "connect" | "read" | "write" | "pool":
+                parts[name] = expect_number(value, f"timeout.{name}")
+            case _:
+                raise ConfigError(f"timeout.{name}", "a known setting", "unknown")
+
+    return Timeout(**parts)
+
+
+def read_retry_policy(table: Any) -> RetryPolicy:
+    settings: dict[str, Any] = {} if table is None else expect(table, dict, "retry")
+    options: dict[str, Any] = {"retry_limit": DEFAULT_MAX_RETRIES}
+
+    for name, value in settings.items():
+        match name:
+            case "retry_limit":
+                options[name] = expect(value, int, f"retry.{name}")
+            case "base_delay" | "max_delay":
+                options[name] = expect_number(value, f"retry.{name}")
+            case "retryable_status_codes":
+                options[name] = frozenset(expect_list(value, int, f"retry.{name}"))
+            case "retryable_error_types":
+                options[name] = frozenset(expect_list(value, str, f"retry.{name}"))
+            case _:
+                raise ConfigError(f"retry.{name}", "a known setting", "unknown")
+
+    return RetryPolicy(**options)
+
+
+def check_settings(file: dict[str, Any]) -> None:
+    for name in file:
+        match name:
+            case "api_key" | "base_url" | "betas" | "timeout" | "retry":
+                pass
+            case _:
+                raise ConfigError(name, "a known setting", "unknown")
 
 
 @dataclass(kw_only=True)
@@ -11,4 +100,53 @@ class ClientConfig:
     base_url: str = "https://api.anthropic.com"
     betas: list[str] = field(default_factory=list)
     timeout: Timeout
-    max_retries: int
+    retry_policy: RetryPolicy
+
+    @classmethod
+    def resolve(
+        cls,
+        path: Path | None = None,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        betas: list[str] | None = None,
+        timeout: Timeout | None = None,
+        retry_policy: RetryPolicy | None = None,
+    ) -> Self:
+        file: dict[str, Any] = (
+            tomllib.loads(path.read_text()) if isinstance(path, Path) else {}
+        )
+
+        check_settings(file)
+
+        return cls(
+            api_key=expect(
+                value=first(
+                    api_key,
+                    os.environ.get("ANTHROPIC_API_KEY"),
+                    file.get("api_key"),
+                    default=None,
+                ),
+                kind=str,
+                setting="api_key",
+            ),
+            base_url=expect(
+                value=first(
+                    base_url,
+                    os.environ.get("ANTHROPIC_BASE_URL"),
+                    file.get("base_url"),
+                    default=cls.base_url,
+                ),
+                kind=str,
+                setting="base_url",
+            ),
+            betas=expect_list(
+                value=first(betas, file.get("betas"), default=[]),
+                kind=str,
+                setting="betas",
+            ),
+            timeout=first(timeout, default=read_timeout(file.get("timeout"))),
+            retry_policy=first(
+                retry_policy, default=read_retry_policy(file.get("retry"))
+            ),
+        )

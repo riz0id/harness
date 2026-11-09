@@ -1,86 +1,115 @@
-from dataclasses import dataclass, field
+import re
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field, fields
+from datetime import timedelta
 from decimal import Decimal
-from typing import Self
+from itertools import chain
+from typing import Any, Self
 
 from anthropic.types import CacheCreation, ServerToolUsage, Usage
 
 __all__: list[str] = ["ModelPricing", "UsageLedger", "UsageTotals"]
+
+CACHE_WRITE_FIELD: re.Pattern[str] = re.compile(r"ephemeral_(\d+)([smhd])_input_tokens")
+TTL_UNITS: dict[str, str] = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
 
 
 @dataclass(kw_only=True)
 class ModelPricing:
     input: Decimal
     output: Decimal
-    cache_write_5m: Decimal
-    cache_write_1h: Decimal
     cache_read: Decimal
+    cache_write: dict[timedelta, Decimal]
 
 
 @dataclass(kw_only=True)
 class UsageTotals:
     input_tokens: int = 0
     output_tokens: int = 0
-    cache_write_5m_tokens: int = 0
-    cache_write_1h_tokens: int = 0
     cache_read_tokens: int = 0
+    cache_write_tokens: Counter[timedelta] = field(default_factory=Counter)
+    cache_write_unattributed_tokens: int = 0
     web_search_requests: int = 0
     web_fetch_requests: int = 0
 
     @classmethod
-    def from_usage(cls, usage: Usage) -> UsageTotals:
+    def from_usage(cls, usage: Usage) -> Self:
         cache_creation: CacheCreation | None = usage.cache_creation
-        cache_write_5m: int = (
-            cache_creation.ephemeral_5m_input_tokens
-            if cache_creation is not None
-            else usage.cache_creation_input_tokens or 0
+        breakdown: dict[str, Any] = (
+            cache_creation.model_dump() if cache_creation is not None else {}
         )
-        cache_write_1h: int = (
-            cache_creation.ephemeral_1h_input_tokens
-            if cache_creation is not None
-            else 0
+        cache_write: Counter[timedelta] = Counter()
+
+        for name, value in breakdown.items():
+            found: re.Match[str] | None = CACHE_WRITE_FIELD.fullmatch(name)
+
+            if found is not None and isinstance(value, int) and value > 0:
+                ttl: timedelta = timedelta(**{TTL_UNITS[found[2]]: int(found[1])})
+                cache_write.update({ttl: value})
+
+        server: ServerToolUsage = usage.server_tool_use or ServerToolUsage(
+            web_search_requests=0, web_fetch_requests=0
         )
-        server: ServerToolUsage | None = usage.server_tool_use
 
         return cls(
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cache_write_5m_tokens=cache_write_5m,
-            cache_write_1h_tokens=cache_write_1h,
             cache_read_tokens=usage.cache_read_input_tokens or 0,
-            web_search_requests=server.web_search_requests if server is not None else 0,
-            web_fetch_requests=server.web_fetch_requests if server is not None else 0,
+            cache_write_tokens=cache_write,
+            cache_write_unattributed_tokens=(usage.cache_creation_input_tokens or 0)
+            - cache_write.total(),
+            web_search_requests=server.web_search_requests,
+            web_fetch_requests=server.web_fetch_requests,
         )
 
     def __add__(self: Self, other: UsageTotals) -> UsageTotals:
-        return UsageTotals(
-            input_tokens=self.input_tokens + other.input_tokens,
-            output_tokens=self.output_tokens + other.output_tokens,
-            cache_write_5m_tokens=self.cache_write_5m_tokens
-            + other.cache_write_5m_tokens,
-            cache_write_1h_tokens=self.cache_write_1h_tokens
-            + other.cache_write_1h_tokens,
-            cache_read_tokens=self.cache_read_tokens + other.cache_read_tokens,
-            web_search_requests=self.web_search_requests + other.web_search_requests,
-            web_fetch_requests=self.web_fetch_requests + other.web_fetch_requests,
-        )
+        values: dict[str, Any] = {}
+
+        for item in fields(self):
+            values[item.name] = getattr(self, item.name) + getattr(other, item.name)
+
+        return UsageTotals(**values)
 
     @property
-    def cache_hit_rate(self) -> float:
-        return self.cache_read_tokens / (
+    def cache_hit_rate(self: Self) -> float:
+        total: int = (
             self.input_tokens
-            + self.cache_write_5m_tokens
-            + self.cache_write_1h_tokens
+            + self.cache_write_tokens.total()
+            + self.cache_write_unattributed_tokens
             + self.cache_read_tokens
         )
 
-    def cost(self: Self, pricing: ModelPricing) -> Decimal:
-        return (
+        return self.cache_read_tokens / total if total > 0 else 0.0
+
+    def cost(self: Self, pricing: ModelPricing) -> Decimal | None:
+        if self.cache_write_unattributed_tokens > 0:
+            return None
+
+        total: Decimal = (
             self.input_tokens * pricing.input
             + self.output_tokens * pricing.output
-            + self.cache_write_5m_tokens * pricing.cache_write_5m
-            + self.cache_write_1h_tokens * pricing.cache_write_1h
             + self.cache_read_tokens * pricing.cache_read
-        ) / Decimal(1_000_000)
+        )
+
+        for ttl, tokens in self.cache_write_tokens.items():
+            rate: Decimal | None = pricing.cache_write.get(ttl)
+
+            if rate is None:
+                return None
+
+            total: Decimal = total + tokens * rate
+
+        return total / Decimal(1_000_000)
+
+
+def sum_usages(usages: Iterable[Usage]) -> UsageTotals:
+    totals: UsageTotals = UsageTotals()
+
+    for usage in usages:
+        totals: UsageTotals = totals + UsageTotals.from_usage(usage)
+
+    return totals
 
 
 @dataclass
@@ -91,22 +120,11 @@ class UsageLedger:
         self.turns.setdefault(model, []).append(usage)
 
     @property
-    def totals(self) -> UsageTotals:
-        totals: UsageTotals = UsageTotals()
-        usages: list[Usage]
-        usage: Usage
-
-        for usages in self.turns.values():
-            for usage in usages:
-                totals: UsageTotals = totals + UsageTotals.from_usage(usage)
-
-        return totals
+    def totals(self: Self) -> UsageTotals:
+        return sum_usages(chain.from_iterable(self.turns.values()))
 
     def cost(self: Self, pricing: dict[str, ModelPricing]) -> Decimal | None:
         total: Decimal = Decimal(0)
-        model: str
-        usages: list[Usage]
-        usage: Usage
 
         for model, usages in self.turns.items():
             model_pricing: ModelPricing | None = pricing.get(model)
@@ -114,9 +132,11 @@ class UsageLedger:
             if model_pricing is None:
                 return None
 
-            for usage in usages:
-                total: Decimal = total + UsageTotals.from_usage(usage).cost(
-                    model_pricing
-                )
+            model_cost: Decimal | None = sum_usages(usages).cost(model_pricing)
+
+            if model_cost is None:
+                return None
+
+            total: Decimal = total + model_cost
 
         return total
