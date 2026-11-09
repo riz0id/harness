@@ -9,9 +9,9 @@ class ReadInput:
     path: Path
     """Path of the file to read. A relative path is resolved against the workspace root."""
     offset: int = 0
-    """Line number to start reading from, counting from 1."""
+    """Line number to start reading from, counting from 0."""
     limit: int | None = None
-    """Most lines to return, starting at `offset`."""
+    """Most lines to return, starting at `offset`. When absent, lines are returned up to the end of the file or the size limit, whichever comes first."""
 
 
 @dataclass(kw_only=True)
@@ -22,9 +22,9 @@ class ReadResult:
     content: str
     """The lines read, joined with newlines. Lines longer than the line limit are cut short."""
     start_line: int
-    """Line number of the first line in `content`."""
+    """Line number of the first line in `content`, counting from 0. Equal to `offset`."""
     end_line: int
-    """Line number of the last line in `content`."""
+    """Line number one past the last line in `content`, counting from 0. Pass it as `offset` to continue reading. Equal to `start_line` when `content` is empty."""
     total_lines: int
     """Number of lines in the whole file."""
     truncated: bool
@@ -73,7 +73,7 @@ class ReadDenied(Exception):
 
 @dataclass(kw_only=True)
 class OffsetOutOfRange(Exception):
-    """`offset` is past the end of the file."""
+    """`offset` is greater than `total_lines`."""
     offset: int
     total_lines: int
 
