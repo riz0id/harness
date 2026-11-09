@@ -22,7 +22,7 @@ model ReadInput {
 
 @doc("A range of lines read from a text file.")
 model ReadResult {
-  @doc("The path that was read, resolved to an absolute path.")
+  @doc("The path that was read, resolved against the workspace root.")
   path: Path;
 
   @doc("The lines read, joined with newlines. Lines longer than the line limit are cut short.")

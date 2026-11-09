@@ -28,7 +28,7 @@ class ReadInput:
 class ReadResult:
     """A range of lines read from a text file."""
     path: Path
-    """The path that was read, resolved to an absolute path."""
+    """The path that was read, resolved against the workspace root."""
     content: str
     """The lines read, joined with newlines. Lines longer than the line limit are cut short."""
     start_line: int
