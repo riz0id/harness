@@ -1,6 +1,7 @@
 {
   "private": true,
   "devDependencies": {
+    "sandbox": "file:packages/sandbox",
     "typespec-python-models": "file:packages/typespec-python-models"
   }
 }
