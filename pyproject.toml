@@ -29,7 +29,7 @@ docstring-code-format = true
 [tool.ty.environment]
 python = ".venv"
 python-version = "3.14"
-root = ["packages/sandbox/src"]
+root = ["packages/sandbox/src", "packages/model-io/src"]
 extra-paths = ["stubs"]
 
 [tool.ty.src]

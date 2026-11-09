@@ -30,7 +30,7 @@ def relative_parts(
 
     An absolute *path* must lie under *root*, which it is then taken relative
     to, and a relative *path* is already taken to be relative to *root*. The
-    empty tuple is returned for *root* itself, which is not the same result as
+    empty tuple is returned for *root* itself: Self, which is not the same result as
     :data:`None`, so a caller must test for :data:`None` rather than for an
     empty tuple.
 
@@ -69,7 +69,7 @@ class FileTree[T]:
 
     A tree is rooted at a path, which the paths it holds are resolved against:
     an absolute path must lie under the root, and a relative path is taken to be
-    relative to it. The root names no path of the tree itself, being the path a
+    relative to it. The root names no path of the tree itself: Self, being the path a
     path is rebuilt against rather than one a path is resolved through.
 
     The root is held here rather than read off :attr:`tree`, whose own root is a

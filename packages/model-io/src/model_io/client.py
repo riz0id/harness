@@ -1,0 +1,89 @@
+import asyncio
+from collections.abc import AsyncIterator, Iterable
+from dataclasses import dataclass
+from typing import Self
+
+from anthropic import APIError, AsyncAnthropic
+from anthropic.lib.streaming import AsyncMessageStream, ParsedMessageStreamEvent
+from anthropic.types import Message, MessageParam
+
+from model_io.config import ClientConfig
+from model_io.errors import RetriesExhausted, StreamInterrupted
+from model_io.model import ModelSpec
+from model_io.retry import Retrying, RetryPolicy
+
+__all__: list[str] = ["MessageComplete", "ModelClient", "StreamEvent"]
+
+
+@dataclass(kw_only=True)
+class MessageComplete:
+    message: Message
+    request_id: str | None
+
+
+type StreamEvent = ParsedMessageStreamEvent[None] | Retrying | MessageComplete
+
+
+class ModelClient(AsyncAnthropic):
+    def __init__(self: Self, config: ClientConfig, retry_policy: RetryPolicy) -> None:
+        super().__init__(
+            api_key=config.api_key,
+            base_url=config.base_url,
+            timeout=config.timeout,
+            max_retries=0,
+            default_headers={"anthropic-beta": ",".join(config.betas)}
+            if config.betas
+            else {},
+        )
+        self.retry_limit: int = config.max_retries
+        self.retry_policy: RetryPolicy = retry_policy
+
+    async def stream_message(
+        self: Self, messages: Iterable[MessageParam], model: ModelSpec
+    ) -> AsyncIterator[StreamEvent]:
+        request: list[MessageParam] = list(messages)
+        attempt: int = 0
+        stream: AsyncMessageStream[None]
+        event: ParsedMessageStreamEvent[None]
+
+        while True:
+            try:
+                async with self.messages.stream(
+                    model=model.model,
+                    max_tokens=model.max_tokens,
+                    messages=request,
+                ) as stream:
+                    started: bool = False
+
+                    try:
+                        async for event in stream:
+                            if event.type == "content_block_start":
+                                started: bool = True
+
+                            yield event
+                    except APIError as error:
+                        if started:
+                            raise StreamInterrupted(
+                                stream.current_message_snapshot
+                            ) from error
+
+                        raise
+
+                    message: Message = await stream.get_final_message()
+
+                    yield MessageComplete(message=message, request_id=stream.request_id)
+
+                    return
+            except APIError as error:
+                if self.retry_policy.is_retryable(error):
+                    if attempt >= self.retry_limit:
+                        raise RetriesExhausted(attempt) from error
+
+                    attempt: int = attempt + 1
+                    delay: float = self.retry_policy.delay(error, attempt)
+
+                    yield Retrying(attempt=attempt, delay=delay, reason=error)
+
+                    await asyncio.sleep(delay)
+                else:
+                    raise

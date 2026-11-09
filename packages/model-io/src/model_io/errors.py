@@ -1,0 +1,28 @@
+from dataclasses import dataclass
+from typing import Self, override
+
+from anthropic.types import Message
+
+__all__: list[str] = ["ModelIOError", "RetriesExhausted", "StreamInterrupted"]
+
+
+class ModelIOError(Exception):
+    pass
+
+
+@dataclass
+class StreamInterrupted(ModelIOError):
+    partial: Message
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"stream for message {self.partial.id} failed after content started"
+
+
+@dataclass
+class RetriesExhausted(ModelIOError):
+    attempts: int
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"gave up after {self.attempts} retries"

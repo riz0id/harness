@@ -4,122 +4,74 @@ Components and requirements for a minimal implementation of section 1, "Model I/
 
 ## Scope
 
-Model I/O covers one request/response exchange with the Messages API: building and sending the request, streaming and assembling the response, retrying when the failure is transient, reporting why the model stopped, and counting tokens and cost. It does not own the conversation history, tool execution or the decision of what to send next. Those belong to the agent loop (section 2), which calls into this package.
+Model I/O covers one request/response exchange with the Messages API: sending the request, streaming the response, retrying when the failure is transient, reporting why the model stopped, and counting tokens and cost. It does not own the conversation history, tool execution or the decision of what to send next. Those belong to the agent loop (section 2), which calls into this package.
 
 ## Package layout
 
 - One uv workspace package, `packages/model-io`, importable as `model_io`, following the `packages/sandbox` layout (`src/model_io`, `test/`, `uv_build` backend, `requires-python = ">=3.14"`).
+- Type-checked by `ty` from the repository root; `packages/model-io/src` is in the ty `root`.
 - Async-first public API built on `asyncio`.
-- `httpx` as the only runtime dependency. The package talks to the HTTP API directly instead of wrapping the `anthropic` SDK, so the wire format, retry behaviour and caching-relevant byte layout stay under the harness's control.
+- The official `anthropic` SDK is the only runtime dependency. It provides the HTTP transport, Server-Sent Events parsing, stream assembly and the typed request, response and stream event models. Model I/O does not reimplement any of these.
+- Request, response and stream event types are the SDK's own, from `anthropic.types` and `anthropic.lib.streaming`, used directly rather than wrapped or redefined.
 - Modules:
   - `config`: connection settings
-  - `types`: request, response and usage data types
-  - `sse`: Server-Sent Events parser
-  - `stream`: turns stream events into a message
-  - `client`: HTTP transport and the public `stream_message` entry point
-  - `retry`: retry classification and backoff
+  - `model`: model selection
+  - `client`: the SDK client and the public `stream_message` entry point
+  - `retry`: retry classification, backoff and the `Retrying` event
   - `stop`: stop-reason classification
   - `usage`: token and cost accounting
-  - `errors`: exception hierarchy
+  - `errors`: errors specific to the harness
 
 ## Components
 
 ### 1. Configuration (`config`)
-- An immutable `ClientConfig` holding:
-  - API key
-  - base URL (default `https://api.anthropic.com`)
-  - `anthropic-version` header value (default `2023-06-01`)
-  - optional `anthropic-beta` values
-  - connect and read timeouts
-  - maximum retry count
+- A `ClientConfig` dataclass (keyword-only) holding:
+  - `api_key`, excluded from `repr`
+  - `base_url`, default `https://api.anthropic.com`
+  - `betas`, the `anthropic-beta` values, default an empty list
+  - `timeout`, an `anthropic.Timeout`; the caller sets connect, read, write and pool timeouts through it
+  - `max_retries`, the harness's maximum retry count
 - Resolution order, highest first: explicit arguments, then environment variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`), then a config file.
-- The config file location and format are passed in by the caller. Model I/O does not search the filesystem for settings; layered settings are section 15's job.
-- Startup fails with a clear error when no API key resolves.
+- The config file is a TOML file whose path is passed in by the caller. Model I/O does not search the filesystem for settings; layered settings are section 15's job.
+- Startup fails with a `ConfigError` when no API key resolves.
 - The API key never appears in `repr`, logs or error messages.
 
-### 2. Model selection
-- The model ID is part of an immutable `ModelSpec`, together with `max_tokens` and an optional context-window size.
+### 2. Model selection (`model`)
+- The model ID is part of an immutable `ModelSpec` (frozen, keyword-only dataclass) holding:
+  - `model`, the model ID
+  - `max_tokens`
+  - `context_window`, an `int` with default `200_000`
 - The caller creates one `ModelSpec` at startup and passes it to every call. Nothing in the package changes it mid-session, which keeps the prompt cache valid.
 - Sub-agents get a different model by being given a separate `ModelSpec`, not by mutating the existing one.
 
-### 3. Data types (`types`)
-- Request type fields: system blocks, messages, tools, `tool_choice`, `stop_sequences`, `temperature`, `thinking` settings, `metadata` and a raw-extras mapping for fields the package does not model yet.
-- Content block types:
-  - `text`
-  - `tool_use`
-  - `tool_result`
-  - `thinking`
-  - `redacted_thinking`
-  - `image`
-  - `document`
-  - `server_tool_use`
-  - an `unknown` block that keeps the original JSON object verbatim
-- `cache_control` support on system blocks, tool definitions and message content blocks.
-- Serialization is deterministic: the same request produces the same bytes every time, with stable key order, no default fields that were never set, and no floats re-rendered differently. Prompt caching depends on this.
-- Round-tripping holds: an assistant message parsed from the API serializes back to equivalent JSON. Thinking signatures and unknown blocks come back unchanged, so the agent loop can append the turn unmodified.
-- A `Message` result type with:
-  - `id`
-  - `model`
-  - `role`
-  - content blocks
-  - `stop_reason`
-  - `stop_sequence`
-  - `usage`
+### 3. Client (`client`)
+- `ModelClient` subclasses `anthropic.AsyncAnthropic` and is constructed from a `ClientConfig`. It inherits the SDK's async context manager, which closes the client.
+- The `anthropic-beta` header is sent, comma-joined, only when `betas` is non-empty.
+- The SDK's own retries are disabled (`max_retries=0` is passed to the SDK), so retrying is governed only by `retry`. The harness limit from `ClientConfig.max_retries` is stored as `retry_limit`, because the SDK owns the `max_retries` attribute.
+- `stream_message(messages: Iterable[MessageParam], model: ModelSpec) -> AsyncIterator[StreamEvent]` is the harness's entry point. `model` and `max_tokens` come from the `ModelSpec`.
+- The SDK methods inherited by `ModelClient` (such as `messages.create` and `messages.stream`) remain callable, but they bypass `retry`, the ledger and the dump hook.
+- `messages` is copied into a list once, before the first attempt, so a one-shot iterator can be resent on retry.
+- `StreamEvent` is `ParsedMessageStreamEvent[None] | Retrying | MessageComplete`.
+- Every SDK stream event is passed to the caller for live rendering.
+- `MessageComplete` is yielded last and carries the final `anthropic.types.Message` and the response's `request_id` (`str | None`, as the SDK reports it).
+- Round-tripping holds: the content of an assistant `Message` can be sent back unchanged as the assistant turn of the next request, including thinking signatures and block types the harness does not handle itself.
+- The `request-id` of each response is recorded on results and errors for diagnosis.
+- An optional hook receives each request and the response events, for the request/response dump in section 15. It is off by default.
 
-### 4. SSE parser (`sse`)
-- Incremental parsing of a byte stream into `(event, data)` pairs following the SSE spec:
-  - `event:` and `data:` fields
-  - multi-line `data`
-  - comment lines
-  - LF, CRLF and CR line endings
-  - events split across chunk boundaries
-- No knowledge of the Messages API; it yields raw events only.
+### 4. Retries and backoff (`retry`)
+- Retryable failures, decided by `is_retryable`:
+  - `anthropic.APIConnectionError`, which includes `APITimeoutError`
+  - `anthropic.APIStatusError` with HTTP 408, 409, 429, 500, 502, 503, 504 or 529
+  - `anthropic.APIStatusError` whose `type` is `overloaded_error` or `api_error`. This is how the SDK raises an `error` event that arrives inside the stream: the status code is the stream's 200 and the error kind is in `type`.
+- All other API errors are re-raised unchanged.
+- `retry_delay` takes the delay from the `retry-after` header, in seconds, when present. Otherwise it is exponential backoff with full jitter: a random delay between 0 and `min(MAX_DELAY, BASE_DELAY * 2 ** (attempt - 1))`.
+- `BASE_DELAY` is 0.5 seconds and `MAX_DELAY` is 8 seconds, both module constants matching the SDK's own defaults.
+- The maximum retry count comes from `ClientConfig.max_retries`. When it is used up, `RetriesExhausted` is raised, chained from the last error.
+- Content has started once a `content_block_start` event has been passed to the caller. A failure after that is not retried. It is raised as `StreamInterrupted` carrying the partial message, chained from the SDK error, and the caller decides what to do.
+- A failure before content has started is retried in full, so a `message_start` event already passed to the caller is sent again by the next attempt.
+- Each retry yields a `Retrying` event, a keyword-only dataclass with `attempt`, `delay` and `reason` (the SDK `APIError`), so the UI can show it.
 
-### 5. Stream assembler (`stream`)
-- Consumes these Messages API events in order:
-  - `message_start`
-  - `content_block_start`
-  - `content_block_delta`
-  - `content_block_stop`
-  - `message_delta`
-  - `message_stop`
-  - `ping`
-  - `error`
-- Delta types:
-  - `text_delta`: appended to text
-  - `input_json_delta`: partial JSON accumulated as a string and parsed once at `content_block_stop`
-  - `thinking_delta`
-  - `signature_delta`
-  - `citations_delta`
-- Unknown event and delta types are ignored without failing, so new API features do not break the client.
-- Blocks are kept by `index`, so blocks that interleave are assembled correctly.
-- Every parsed event is passed to the caller as a typed stream event, for live rendering, and the assembled `Message` is returned at the end.
-- A protocol error is raised when the stream ends without `message_stop`, when a tool input holds invalid JSON, or when a delta refers to a block that was never started.
-
-### 6. HTTP client (`client`)
-- A `ModelClient` that owns one `httpx.AsyncClient` with connection reuse, and closes it through an async context manager.
-- `stream_message(request, model) -> AsyncIterator[StreamEvent]` ending in a `MessageComplete` event that carries the `Message`. This is the only public call needed for the minimal cut.
-- Every request sends `POST /v1/messages` with `stream: true`, the headers `x-api-key`, `anthropic-version` and `content-type`, and any configured beta header.
-- The `request-id` response header is recorded on results and errors for diagnosis.
-- An optional hook receives the exact request bytes and the response events, for the request/response dump in section 15. It is off by default.
-
-### 7. Retries and backoff (`retry`)
-- Retryable failures:
-  - HTTP 408, 409, 429, 500, 502, 503, 504 and 529
-  - connection errors and timeouts
-  - an `error` event of type `overloaded_error` or `api_error` that arrives before any content block has started
-- Non-retryable failures, raised at once as typed errors:
-  - 400 (`invalid_request_error`)
-  - 401 (`authentication_error`)
-  - 403 (`permission_error`)
-  - 404 (`not_found_error`)
-  - 413 (`request_too_large`)
-- Delay comes from the `retry-after` header when present. Otherwise it is exponential backoff with full jitter, capped by a maximum delay.
-- The maximum attempt count comes from `ClientConfig`.
-- Once content has started streaming to the caller, a mid-stream failure is not retried transparently. It is raised as `StreamInterrupted` carrying the partial message, and the caller decides what to do.
-- Each retry emits a `Retrying` stream event with the attempt number, delay and reason, so the UI can show it.
-
-### 8. Stop-reason handling (`stop`)
+### 5. Stop-reason handling (`stop`)
 - Every `stop_reason` maps to an explicit outcome that the agent loop must handle; there is no implicit fallthrough.
 
   | `stop_reason` | Outcome |
@@ -136,47 +88,39 @@ Model I/O covers one request/response exchange with the Messages API: building a
   - `pause_turn`: append the assistant content unchanged.
   - `max_tokens` continuation: append the partial assistant turn. This helper is refused when the last block is an incomplete `tool_use`, which cannot be continued.
 
-### 9. Usage and cost (`usage`)
-- A `Usage` value per response, with:
+### 6. Usage and cost (`usage`)
+- Token counts come from the SDK's `Usage` on each `Message`.
+- `UsageTotals` holds the counts taken from a `Usage`:
   - `input_tokens`
   - `output_tokens`
-  - `cache_creation_input_tokens`, split into 5-minute and 1-hour writes when the API reports them
-  - `cache_read_input_tokens`
-  - server tool use counts
-- Built from `message_start` and updated by the cumulative counts in `message_delta`.
-- A `UsageLedger` that records one entry per turn and gives per-turn and session totals.
+  - `cache_write_5m_tokens` and `cache_write_1h_tokens`, from the API's `cache_creation` split. When the split is not reported, all of `cache_creation_input_tokens` counts as 5-minute writes.
+  - `cache_read_tokens`
+  - `web_search_requests` and `web_fetch_requests`, the server tool use counts
+- `UsageTotals` instances add together with `+`.
+- `UsageLedger` stores each turn's `Usage` in `turns: dict[str, list[Usage]]`, keyed by model ID. `record(model, usage)` appends a turn, and `totals` gives the session totals. Each `Usage` in the lists is a per-turn value.
 - The ledger includes failed and cancelled turns when the API returned usage before the failure.
-- Cache hit rate is cache-read tokens divided by all input tokens (uncached, cache-write and cache-read).
-- Cost comes from a pricing table passed in by the caller, with per-million-token rates for input, output, 5-minute cache write, 1-hour cache write and cache read, keyed by model ID. No prices are hardcoded.
-- A model missing from the pricing table gives a cost of "unknown", never zero.
+- Cache hit rate (`UsageTotals.cache_hit_rate`) is cache-read tokens divided by all input tokens (uncached, cache-write and cache-read).
+- Cost comes from a pricing table passed in by the caller, a `dict[str, ModelPricing]` keyed by model ID. `ModelPricing` holds per-million-token `Decimal` rates for input, output, 5-minute cache write, 1-hour cache write and cache read. No prices are hardcoded.
+- `UsageLedger.cost` returns `None` ("unknown") when any model in the ledger is missing from the pricing table, never zero.
 - Exact `Decimal` arithmetic for cost.
 
-### 10. Cancellation
+### 7. Cancellation
 - Cancelling the task that iterates `stream_message`, through standard `asyncio` cancellation, closes the HTTP response promptly and raises `CancelledError` to the caller.
-- The connection pool stays usable after a cancel.
+- The client stays usable after a cancel.
 - Before the error propagates, the partial message and any usage seen so far are recorded on the ledger.
 - A cancelled turn never yields a `MessageComplete`, so the caller cannot accidentally append a half-finished assistant turn to history.
 - Signal handling (Ctrl-C) belongs to the UI layer. It maps the signal to task cancellation; model I/O installs no signal handlers.
 
-### 11. Errors (`errors`)
-- One base `ModelIOError`, with subclasses:
+### 8. Errors (`errors`)
+- API, connection and timeout errors are the SDK's own exceptions (`anthropic.APIStatusError` and its subclasses, `anthropic.APIConnectionError`, `anthropic.APITimeoutError`), raised unwrapped. They carry the HTTP status, the API error body and the `request-id`.
+- Model I/O defines only the errors the SDK has no equivalent for, under one base `ModelIOError`:
   - `ConfigError`
-  - `AuthenticationError`
-  - `PermissionError_`
-  - `NotFoundError`
-  - `InvalidRequestError`
-  - `RequestTooLargeError`
-  - `RateLimitError`
-  - `OverloadedError`
-  - `APIServerError`
-  - `ConnectionError_`
-  - `StreamProtocolError`
-  - `StreamInterrupted`
-  - `RetriesExhausted`
-- Every API error carries the HTTP status, the API error `type`, its message and the `request-id`.
+  - `StreamInterrupted`, with one field, `partial: Message`
+  - `RetriesExhausted`, with one field, `attempts: int`
+- Each error is a dataclass holding its data as fields, and its `__str__` builds the message from those fields. The dataclasses are not frozen, because `raise ... from` must be able to set `__cause__`.
 
 ## Out of scope for the minimal cut
 - Non-streaming requests and the token-counting endpoint (section 4 can add them)
 - Message Batches, Files API and model listing
 - Other providers (Bedrock, Vertex) and other auth schemes
-- Prompt assembly order and `cache_control` placement policy (section 5); this package only serializes what it is given
+- Prompt assembly order and `cache_control` placement policy (section 5); this package only sends what it is given
