@@ -36,7 +36,7 @@ import {
   unsupported,
   type Context,
 } from "./context.js";
-import { getPrint, PRINT_TOKENS } from "./decorators.js";
+import { getPrint, getPythonType, PRINT_TOKENS } from "./decorators.js";
 import { reportDiagnostic, type PythonModelsOptions } from "./lib.js";
 
 interface Declarations {
@@ -113,7 +113,9 @@ function collect(ctx: Context): Declarations {
       model: (type) => {
         if (!isArrayModelType(type) && !isRecordModelType(type)) declare(declarations.models, type);
       },
-      scalar: (type) => declare(declarations.scalars, type),
+      scalar: (type) => {
+        if (getPythonType(ctx.program, type) === undefined) declare(declarations.scalars, type);
+      },
     },
     { includeTemplateDeclaration: true },
   );
@@ -266,12 +268,19 @@ function pyType(ctx: Context, type: Type): string {
       if (type.name === "null") return "None";
       if (type.name === "unknown") return "object";
       break;
-    case "Scalar":
+    case "Scalar": {
+      const python = getPythonType(ctx.program, type);
+      if (python !== undefined) {
+        const dot = python.lastIndexOf(".");
+        addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
+        return python.slice(dot + 1);
+      }
       if (!type.namespace || !isStdNamespace(type.namespace)) return type.name;
       for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
         if (scalar.name in SCALARS) return importScalar(ctx, SCALARS[scalar.name]);
       }
       break;
+    }
     case "Model":
       if (isArrayModelType(type)) return `list[${pyType(ctx, type.indexer.value)}]`;
       if (isRecordModelType(type)) return `dict[str, ${pyType(ctx, type.indexer.value)}]`;

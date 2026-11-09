@@ -4,6 +4,9 @@ using TypeSpecPythonModels;
 
 namespace ToolIO.Tools.Read;
 
+@pythonType("pathlib.Path")
+scalar Path extends string;
+
 @doc("Arguments for one call of the read tool.")
 model ReadInput {
   @doc("Path of the file to read. A relative path is resolved against the workspace root.")
@@ -44,28 +47,28 @@ model ReadResult {
 @doc("No file exists at the path.")
 @print("no file exists at {path}")
 model FileNotFound {
-  path: string;
+  path: Path;
 }
 
 @error
 @doc("The path names a directory or another non-file entry.")
 @print("{path} is not a regular file")
 model NotAFile {
-  path: string;
+  path: Path;
 }
 
 @error
 @doc("The file is not valid UTF-8 text.")
 @print("{path} is not valid UTF-8 text")
 model NotText {
-  path: string;
+  path: Path;
 }
 
 @error
 @doc("The sandbox does not grant read access to the path, or the path escapes the workspace root.")
 @print("read access to {path} is denied")
 model ReadDenied {
-  path: string;
+  path: Path;
 }
 
 @error

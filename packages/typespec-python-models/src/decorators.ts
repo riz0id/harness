@@ -1,9 +1,11 @@
-import type { DecoratorContext, Model, Program } from "@typespec/compiler";
+import type { DecoratorContext, Model, Program, Scalar } from "@typespec/compiler";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 export const PRINT_TOKENS = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}|[{}]/g;
 
-export const $decorators = { TypeSpecPythonModels: { print: $print } };
+const PYTHON_TYPE = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$/;
+
+export const $decorators = { TypeSpecPythonModels: { print: $print, pythonType: $pythonType } };
 
 export function $print(context: DecoratorContext, target: Model, template: string): void {
   const at = context.getArgumentTarget(0) ?? context.decoratorTarget;
@@ -19,6 +21,21 @@ export function $print(context: DecoratorContext, target: Model, template: strin
 
 export function getPrint(program: Program, model: Model): string | undefined {
   return program.stateMap($lib.stateKeys.print).get(model);
+}
+
+export function $pythonType(context: DecoratorContext, target: Scalar, name: string): void {
+  if (!PYTHON_TYPE.test(name)) {
+    reportDiagnostic(context.program, {
+      code: "invalid-python-type",
+      format: { name },
+      target: context.getArgumentTarget(0) ?? context.decoratorTarget,
+    });
+  }
+  context.program.stateMap($lib.stateKeys.pythonType).set(target, name);
+}
+
+export function getPythonType(program: Program, scalar: Scalar): string | undefined {
+  return program.stateMap($lib.stateKeys.pythonType).get(scalar);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {

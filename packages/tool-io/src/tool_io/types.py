@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Self, override
 
 
 @dataclass(kw_only=True)
@@ -30,31 +32,51 @@ class ReadResult:
 
 
 @dataclass(kw_only=True)
-class FileNotFound:
+class FileNotFound(Exception):
     """No file exists at the path."""
-    path: str
+    path: Path
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"no file exists at {self.path}"
 
 
 @dataclass(kw_only=True)
-class NotAFile:
+class NotAFile(Exception):
     """The path names a directory or another non-file entry."""
-    path: str
+    path: Path
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.path} is not a regular file"
 
 
 @dataclass(kw_only=True)
-class NotText:
+class NotText(Exception):
     """The file is not valid UTF-8 text."""
-    path: str
+    path: Path
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.path} is not valid UTF-8 text"
 
 
 @dataclass(kw_only=True)
-class ReadDenied:
+class ReadDenied(Exception):
     """The sandbox does not grant read access to the path, or the path escapes the workspace root."""
-    path: str
+    path: Path
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"read access to {self.path} is denied"
 
 
 @dataclass(kw_only=True)
-class OffsetOutOfRange:
+class OffsetOutOfRange(Exception):
     """`offset` is past the end of the file."""
     offset: int
     total_lines: int
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"offset {self.offset} is past the end of the file, which has {self.total_lines} lines"

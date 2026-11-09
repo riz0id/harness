@@ -43,9 +43,14 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: { default: paramMessage`Print template names unknown field '${"name"}'.` },
     },
+    "invalid-python-type": {
+      severity: "error",
+      messages: { default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.` },
+    },
   },
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
+    pythonType: { description: "Dotted path of the Python type a scalar is emitted as." },
   },
   emitter: { options },
 });
