@@ -1,0 +1,71 @@
+namespace ToolIO.Tools.Read;
+
+@doc("Arguments for one call of the read tool.")
+model ReadInput {
+  @doc("Path of the file to read. A relative path is resolved against the workspace root.")
+  path: string;
+
+  @doc("Line number to start reading from, counting from 1.")
+  @minValue(1)
+  offset?: int32 = 1;
+
+  @doc("Most lines to return, starting at `offset`.")
+  @minValue(1)
+  @maxValue(2000)
+  limit?: int32 = 2000;
+}
+
+@doc("A range of lines read from a text file.")
+model ReadResult {
+  @doc("The path that was read, resolved to an absolute path.")
+  path: string;
+
+  @doc("The lines read, joined with newlines. Lines longer than the line limit are cut short.")
+  content: string;
+
+  @doc("Line number of the first line in `content`.")
+  start_line: int32;
+
+  @doc("Line number of the last line in `content`.")
+  end_line: int32;
+
+  @doc("Number of lines in the whole file.")
+  total_lines: int32;
+
+  @doc("Whether `content` stopped short of the requested range because it reached the size limit, or because a line was cut.")
+  truncated: boolean;
+}
+
+@error
+@doc("No file exists at the path.")
+model FileNotFound {
+  path: string;
+}
+
+@error
+@doc("The path names a directory or another non-file entry.")
+model NotAFile {
+  path: string;
+}
+
+@error
+@doc("The file is not valid UTF-8 text.")
+model NotText {
+  path: string;
+}
+
+@error
+@doc("The sandbox does not grant read access to the path, or the path escapes the workspace root.")
+model ReadDenied {
+  path: string;
+}
+
+@error
+@doc("`offset` is past the end of the file.")
+model OffsetOutOfRange {
+  offset: int32;
+  total_lines: int32;
+}
+
+@doc("Read a range of lines from a text file in the workspace.")
+op read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | ReadDenied | OffsetOutOfRange;

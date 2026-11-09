@@ -15,4 +15,5 @@ in
 
   typespec-python-models = final.callPackage ./packages/typespec-python-models.nix { };
   model-io-types = final.callPackage ./packages/model-io-types.nix { };
+  tool-io-types = final.callPackage ./packages/tool-io-types.nix { };
 }

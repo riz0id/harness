@@ -38,6 +38,11 @@
           type = "app";
           program = pkgs.lib.getExe pkgs.model-io-types;
         };
+
+        tool-io-types = {
+          type = "app";
+          program = pkgs.lib.getExe pkgs.tool-io-types;
+        };
       });
     };
 }
