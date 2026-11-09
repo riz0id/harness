@@ -1,5 +1,8 @@
+from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from sandbox import Sandbox
 from typing import Self, override
 
 
@@ -70,15 +73,6 @@ class NotText(ReadFileError):
 
 
 @dataclass(kw_only=True)
-class ReadDenied(ReadFileError):
-    """The sandbox does not grant read access to the path, or the path escapes the workspace root."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"read access to {self.path} is denied"
-
-
-@dataclass(kw_only=True)
 class OffsetOutOfRange(ReadError):
     """`offset` is greater than `total_lines`."""
     offset: int
@@ -87,3 +81,26 @@ class OffsetOutOfRange(ReadError):
     @override
     def __str__(self: Self) -> str:
         return f"offset {self.offset} is past the end of the file, which has {self.total_lines} lines"
+
+
+class Read(ABC):
+
+    def __init__(self: Self, sandbox: Sandbox) -> None:
+        self.sandbox: Sandbox = sandbox
+
+    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if "read" in cls.__dict__ and not getattr(cls.__dict__["read"], "__isabstractmethod__", False):
+            setattr(cls, "read", check_read(cls.__dict__["read"]))
+
+    @abstractmethod
+    def read(self: Self, arguments: ReadInput) -> ReadResult:
+        """Read a range of lines from a text file in the workspace."""
+
+
+def check_read(read: Callable[[Read, ReadInput], ReadResult]) -> Callable[[Read, ReadInput], ReadResult]:
+    def checked(self: Read, arguments: ReadInput) -> ReadResult:
+        self.sandbox.check(arguments.path, [object Object])
+        return read(self, arguments)
+
+    return checked

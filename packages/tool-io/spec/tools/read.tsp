@@ -1,15 +1,14 @@
 import "typespec-python-models";
 
 using TypeSpecPythonModels;
+using Sandbox;
 
 namespace ToolIO.Tools.Read;
-
-@pythonType("pathlib.Path")
-scalar Path extends string;
 
 @doc("Arguments for one call of the read tool.")
 model ReadInput {
   @doc("Path of the file to read. A relative path is resolved against the workspace root.")
+  @sandboxed
   path: Path;
 
   @doc("Line number to start reading from, counting from 0.")
@@ -63,10 +62,6 @@ model NotAFile extends ReadFileError {}
 @print("{path} is not valid UTF-8 text")
 model NotText extends ReadFileError {}
 
-@doc("The sandbox does not grant read access to the path, or the path escapes the workspace root.")
-@print("read access to {path} is denied")
-model ReadDenied extends ReadFileError {}
-
 @doc("`offset` is greater than `total_lines`.")
 @print("offset {offset} is past the end of the file, which has {total_lines} lines")
 model OffsetOutOfRange extends ReadError {
@@ -74,6 +69,9 @@ model OffsetOutOfRange extends ReadError {
   total_lines: int32;
 }
 
-@doc("Read a range of lines from a text file in the workspace.")
-@effect(Effect.READ)
-op read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | ReadDenied | OffsetOutOfRange;
+@withContext(ToolIO.Sandbox)
+interface Read {
+  @doc("Read a range of lines from a text file in the workspace.")
+  @effect(Effect.READ)
+  read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | Denied | OffsetOutOfRange;
+}

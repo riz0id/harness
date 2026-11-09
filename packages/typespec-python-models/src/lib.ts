@@ -35,6 +35,24 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: { default: paramMessage`Print template names unknown field '${"name"}'.` },
     },
+    "unsupported-operation": {
+      severity: "error",
+      messages: {
+        default: paramMessage`Operation '${"name"}' must spread one named model and return one non-error type.`,
+      },
+    },
+    "missing-effect": {
+      severity: "error",
+      messages: { default: paramMessage`Operation '${"name"}' has sandboxed fields but no @effect.` },
+    },
+    "missing-context": {
+      severity: "error",
+      messages: { default: paramMessage`Interface '${"name"}' has sandboxed fields but no @withContext.` },
+    },
+    "missing-python-module": {
+      severity: "error",
+      messages: { default: paramMessage`No [tool.uv.build-backend] module-name found for '${"path"}'.` },
+    },
     "invalid-python-type": {
       severity: "error",
       messages: { default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.` },
@@ -44,6 +62,8 @@ export const $lib = createTypeSpecLibrary({
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar is emitted as." },
     effect: { description: "Effect of a tool operation on its environment." },
+    context: { description: "Scalar whose value an interface's generated class is constructed with." },
+    sandboxed: { description: "Input fields checked against the context before an operation runs." },
   },
 });
 

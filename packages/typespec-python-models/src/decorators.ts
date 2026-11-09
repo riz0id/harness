@@ -1,11 +1,30 @@
-import type { DecoratorContext, EnumMember, Model, Operation, Program, Scalar } from "@typespec/compiler";
+import type {
+  DecoratorContext,
+  Enum,
+  EnumMember,
+  EnumValue,
+  Interface,
+  Model,
+  ModelProperty,
+  Operation,
+  Program,
+  Scalar,
+} from "@typespec/compiler";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 export const PRINT_TOKENS = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}|[{}]/g;
 
 const PYTHON_TYPE = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$/;
 
-export const $decorators = { TypeSpecPythonModels: { print: $print, pythonType: $pythonType, effect: $effect } };
+export const $decorators = {
+  TypeSpecPythonModels: {
+    print: $print,
+    pythonType: $pythonType,
+    effect: $effect,
+    withContext: $withContext,
+    sandboxed: $sandboxed,
+  },
+};
 
 export function $print(context: DecoratorContext, target: Model, template: string): void {
   const at = context.getArgumentTarget(0) ?? context.decoratorTarget;
@@ -23,7 +42,7 @@ export function getPrint(program: Program, model: Model): string | undefined {
   return program.stateMap($lib.stateKeys.print).get(model);
 }
 
-export function $pythonType(context: DecoratorContext, target: Scalar, name: string): void {
+export function $pythonType(context: DecoratorContext, target: Scalar | Enum, name: string): void {
   if (!PYTHON_TYPE.test(name)) {
     reportDiagnostic(context.program, {
       code: "invalid-python-type",
@@ -34,16 +53,32 @@ export function $pythonType(context: DecoratorContext, target: Scalar, name: str
   context.program.stateMap($lib.stateKeys.pythonType).set(target, name);
 }
 
-export function getPythonType(program: Program, scalar: Scalar): string | undefined {
-  return program.stateMap($lib.stateKeys.pythonType).get(scalar);
+export function getPythonType(program: Program, type: Scalar | Enum): string | undefined {
+  return program.stateMap($lib.stateKeys.pythonType).get(type);
 }
 
-export function $effect(context: DecoratorContext, target: Operation, effect: EnumMember): void {
-  context.program.stateMap($lib.stateKeys.effect).set(target, effect);
+export function $effect(context: DecoratorContext, target: Operation, effect: EnumValue): void {
+  context.program.stateMap($lib.stateKeys.effect).set(target, effect.value);
 }
 
 export function getEffect(program: Program, operation: Operation): EnumMember | undefined {
   return program.stateMap($lib.stateKeys.effect).get(operation);
+}
+
+export function $withContext(context: DecoratorContext, target: Interface, type: Scalar): void {
+  context.program.stateMap($lib.stateKeys.context).set(target, type);
+}
+
+export function getContext(program: Program, target: Interface): Scalar | undefined {
+  return program.stateMap($lib.stateKeys.context).get(target);
+}
+
+export function $sandboxed(context: DecoratorContext, target: ModelProperty): void {
+  context.program.stateSet($lib.stateKeys.sandboxed).add(target);
+}
+
+export function isSandboxed(program: Program, property: ModelProperty): boolean {
+  return program.stateSet($lib.stateKeys.sandboxed).has(property);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {

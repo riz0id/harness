@@ -6,7 +6,7 @@ namespace TypeSpecPythonModels;
 
 extern dec print(target: Model, template: valueof string);
 
-extern dec pythonType(target: Scalar, name: valueof string);
+extern dec pythonType(target: Scalar | Enum, name: valueof string);
 
 enum Effect {
   NONE,
@@ -16,3 +16,7 @@ enum Effect {
 }
 
 extern dec effect(target: Operation, effect: valueof Effect);
+
+extern dec withContext(target: Interface, type: Scalar);
+
+extern dec sandboxed(target: ModelProperty);

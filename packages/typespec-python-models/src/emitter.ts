@@ -1,6 +1,8 @@
+import { existsSync, readFileSync } from "node:fs";
 import {
   emitFile,
   getBaseFileName,
+  getDirectoryPath,
   getDoc,
   getSourceLocation,
   getTypeName,
@@ -11,17 +13,20 @@ import {
   isTemplateDeclaration,
   isTemplateInstance,
   navigateTypesInNamespace,
+  joinPaths,
   resolvePath,
   type BooleanLiteral,
   type EmitContext,
   type Enum,
   type EnumMember,
   type IndeterminateEntity,
+  type Interface,
   type MixedParameterConstraint,
   type Model,
   type ModelProperty,
   type Namespace,
   type NumericLiteral,
+  type Operation,
   type Program,
   type Scalar,
   type StringLiteral,
@@ -39,7 +44,7 @@ import {
   unsupported,
   type Context,
 } from "./context.js";
-import { getPrint, getPythonType, PRINT_TOKENS } from "./decorators.js";
+import { getContext, getEffect, getPrint, getPythonType, isSandboxed, PRINT_TOKENS } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
 
 interface Declarations {
@@ -47,6 +52,20 @@ interface Declarations {
   unions: (Union & { name: string })[];
   models: Model[];
   scalars: Scalar[];
+  interfaces: Interface[];
+}
+
+interface Source {
+  module: string;
+  external: boolean;
+}
+
+interface OperationSpec {
+  operation: Operation;
+  input: Model;
+  output: Type;
+  checked: ModelProperty[];
+  effect: EnumMember | undefined;
 }
 
 interface EnumMemberSpec {
@@ -86,22 +105,27 @@ export async function $onEmit(context: EmitContext): Promise<void> {
   for (const file of files) await emitFile(program, file);
 }
 
-function render(ctx: Context, { enums, unions, models, scalars }: Declarations): string {
+function render(ctx: Context, { enums, unions, models, scalars, interfaces }: Declarations): string {
   const blocks = [
     ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
     ...orderModels(models).map((model) => renderModel(ctx, model)),
+    ...interfaces.flatMap((type) => renderInterface(ctx, type)),
   ];
   return [renderImports(ctx), ...blocks].filter(Boolean).join("\n\n\n") + "\n";
 }
 
 function collect(ctx: Context): Map<string, Declarations> {
-  const modules = new Map<string, Declarations>([["", { enums: [], unions: [], models: [], scalars: [] }]]);
+  const modules = new Map<string, Declarations>([["", emptyDeclarations()]]);
   const names = new Map<string, Set<string>>();
   const files = new Map<string, string>();
   for (const [path, script] of ctx.program.sourceFiles) {
-    if (path === entryFile(ctx.program) || ctx.program.getSourceFileLocationContext(script.file).type !== "project") {
+    if (
+      path === entryFile(ctx.program) ||
+      ctx.program.getSourceFileLocationContext(script.file).type !== "project" ||
+      !isOwnFile(ctx.program, path)
+    ) {
       continue;
     }
     const module = moduleName(path);
@@ -111,11 +135,17 @@ function collect(ctx: Context): Map<string, Declarations> {
     }
     files.set(module, path);
   }
-  const declare = (type: Enum | Union | Model | Scalar): Declarations | undefined => {
-    if (!isNamed(type) || !type.namespace || inTypeSpecNamespace(type.namespace) || isTemplateInstance(type)) {
+  const declare = (type: Enum | Union | Model | Scalar | Interface): Declarations | undefined => {
+    if (
+      !isNamed(type) ||
+      !type.namespace ||
+      inTypeSpecNamespace(type.namespace) ||
+      isTemplateInstance(type) ||
+      !isOwnFile(ctx.program, getSourceLocation(type).file.path)
+    ) {
       return undefined;
     }
-    const module = moduleOf(ctx.program, type);
+    const module = sourceOf(ctx.program, type).module;
     const seen = names.get(module) ?? new Set<string>();
     if (seen.has(type.name)) {
       reportDiagnostic(ctx.program, { code: "duplicate-name", format: { name: type.name }, target: type });
@@ -123,7 +153,7 @@ function collect(ctx: Context): Map<string, Declarations> {
     seen.add(type.name);
     names.set(module, seen);
     checkIdentifier(ctx, type.name, type);
-    const declarations = modules.get(module) ?? { enums: [], unions: [], models: [], scalars: [] };
+    const declarations = modules.get(module) ?? emptyDeclarations();
     modules.set(module, declarations);
     return declarations;
   };
@@ -131,7 +161,7 @@ function collect(ctx: Context): Map<string, Declarations> {
     ctx.program.getGlobalNamespaceType(),
     {
       enum: (type) => {
-        declare(type)?.enums.push(type);
+        if (getPythonType(ctx.program, type) === undefined) declare(type)?.enums.push(type);
       },
       union: (type) => {
         if (isNamed(type)) declare(type)?.unions.push(type);
@@ -141,6 +171,9 @@ function collect(ctx: Context): Map<string, Declarations> {
       },
       scalar: (type) => {
         if (getPythonType(ctx.program, type) === undefined) declare(type)?.scalars.push(type);
+      },
+      interface: (type) => {
+        if (!isTemplateDeclaration(type)) declare(type)?.interfaces.push(type);
       },
     },
     { includeTemplateDeclaration: true },
@@ -159,15 +192,54 @@ function moduleName(path: string): string {
   return getBaseFileName(path).replace(/\.tsp$/, "");
 }
 
-function moduleOf(program: Program, type: Type): string {
+function emptyDeclarations(): Declarations {
+  return { enums: [], unions: [], models: [], scalars: [], interfaces: [] };
+}
+
+function isOwnFile(program: Program, path: string): boolean {
+  const script = program.sourceFiles.get(path);
+  return script !== undefined && program.getSourceFileLocationContext(script.file).type === "project";
+}
+
+function sourceOf(program: Program, type: Type): Source {
   const path = getSourceLocation(type).file.path;
-  return path === entryFile(program) ? "" : moduleName(path);
+  if (isOwnFile(program, path)) return { module: path === entryFile(program) ? "" : moduleName(path), external: false };
+  const root = packageRoot(path);
+  const python = root === undefined ? undefined : pythonModule(joinPaths(root, "pyproject.toml"));
+  if (root === undefined || python === undefined) {
+    reportDiagnostic(program, { code: "missing-python-module", format: { path }, target: type });
+    return { module: moduleName(path), external: true };
+  }
+  const spec = path === joinPaths(root, "spec", "main.tsp") ? "" : `.${moduleName(path)}`;
+  return { module: `${python}.spec${spec}`, external: true };
+}
+
+function packageRoot(path: string): string | undefined {
+  for (let dir = getDirectoryPath(path); ; dir = getDirectoryPath(dir)) {
+    if (existsSync(joinPaths(dir, "pyproject.toml"))) return dir;
+    if (getDirectoryPath(dir) === dir) return undefined;
+  }
+}
+
+function pythonModule(pyproject: string): string | undefined {
+  const text = readFileSync(pyproject, "utf8");
+  const section = /^\[tool\.uv\.build-backend\][^\S\n]*\n((?:(?!\[)[^\n]*\n?)*)/m.exec(text);
+  return section ? /^module-name\s*=\s*"([^"]+)"/m.exec(section[1])?.[1] : undefined;
 }
 
 function named(ctx: Context, type: Type, name: string): string {
-  const module = moduleOf(ctx.program, type);
-  if (module !== ctx.module) addImport(ctx, ctx.module ? `..${module}` : `.${module}`, name);
+  const source = sourceOf(ctx.program, type);
+  if (source.external) addImport(ctx, source.module, name);
+  else if (source.module !== ctx.module) {
+    addImport(ctx, ctx.module ? `..${source.module}` : `.${source.module}`, name);
+  }
   return name;
+}
+
+function importPython(ctx: Context, python: string): string {
+  const dot = python.lastIndexOf(".");
+  addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
+  return python.slice(dot + 1);
 }
 
 function isNamed<T extends { name?: string }>(type: T): type is T & { name: string } {
@@ -221,6 +293,96 @@ function renderModel(ctx: Context, model: Model): string {
   ];
   const header = bases.length ? `class ${name}(${bases.join(", ")}):` : `class ${name}:`;
   return `@dataclass(kw_only=True)\n${renderClass(header, body)}`;
+}
+
+function renderInterface(ctx: Context, type: Interface): string[] {
+  addImport(ctx, "abc", "ABC");
+  addImport(ctx, "abc", "abstractmethod");
+  addImport(ctx, "typing", "Self");
+  const context = getContext(ctx.program, type);
+  const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, type, operation) ?? []);
+  const checked = specs.filter((spec) => spec.checked.length > 0);
+  const attribute = context ? constantName(context.name).toLowerCase() : "";
+  const body = [
+    ...docLines(getDoc(ctx.program, type)),
+    ...(context
+      ? [
+          "",
+          `    def __init__(self: Self, ${attribute}: ${pyType(ctx, context)}) -> None:`,
+          `        self.${attribute}: ${pyType(ctx, context)} = ${attribute}`,
+        ]
+      : []),
+    ...(checked.length
+      ? [
+          "",
+          "    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:",
+          "        super().__init_subclass__(**kwargs)",
+          ...checked.flatMap(({ operation: { name } }) => [
+            `        if "${name}" in cls.__dict__ and not getattr(cls.__dict__["${name}"], "__isabstractmethod__", False):`,
+            `            setattr(cls, "${name}", check_${name}(cls.__dict__["${name}"]))`,
+          ]),
+        ]
+      : []),
+    ...specs.flatMap((spec) => {
+      checkIdentifier(ctx, spec.operation.name, spec.operation);
+      const doc = docLines(getDoc(ctx.program, spec.operation), "        ");
+      return [
+        "",
+        "    @abstractmethod",
+        `    def ${spec.operation.name}(self: Self, arguments: ${pyType(ctx, spec.input)}) -> ${pyType(ctx, spec.output)}:`,
+        ...(doc.length ? doc : ["        ..."]),
+      ];
+    }),
+  ];
+  return [
+    renderClass(`class ${type.name}(ABC):`, body),
+    ...checked.map((spec) => renderCheck(ctx, type, attribute, spec)),
+  ];
+}
+
+function renderCheck(ctx: Context, type: Interface, attribute: string, spec: OperationSpec): string {
+  addImport(ctx, "collections.abc", "Callable");
+  const { name } = spec.operation;
+  const input = pyType(ctx, spec.input);
+  const output = pyType(ctx, spec.output);
+  const signature = `Callable[[${type.name}, ${input}], ${output}]`;
+  const effect = spec.effect ? pyLiteral(ctx, spec.effect) : "None";
+  const checks = spec.checked.flatMap((property) => {
+    const call = `self.${attribute}.check(arguments.${property.name}, ${effect})`;
+    return property.optional && !property.defaultValue
+      ? [`        if arguments.${property.name} is not None:`, `            ${call}`]
+      : [`        ${call}`];
+  });
+  return [
+    `def check_${name}(${name}: ${signature}) -> ${signature}:`,
+    `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
+    ...checks,
+    `        return ${name}(self, arguments)`,
+    "",
+    "    return checked",
+  ].join("\n");
+}
+
+function operationSpec(ctx: Context, type: Interface, operation: Operation): OperationSpec | undefined {
+  const spreads = operation.parameters.sourceModels.filter((source) => source.usage === "spread");
+  const input = spreads.length === 1 ? spreads[0].model : undefined;
+  const variants = operation.returnType.kind === "Union"
+    ? [...operation.returnType.variants.values()].map((variant) => variant.type)
+    : [operation.returnType];
+  const outputs = variants.filter((variant) => !isErrorModel(ctx.program, variant));
+  if (!input?.name || input.properties.size !== operation.parameters.properties.size || outputs.length !== 1) {
+    reportDiagnostic(ctx.program, { code: "unsupported-operation", format: { name: operation.name }, target: operation });
+    return undefined;
+  }
+  const checked = [...input.properties.values()].filter((property) => isSandboxed(ctx.program, property));
+  const effect = getEffect(ctx.program, operation);
+  if (checked.length && effect === undefined) {
+    reportDiagnostic(ctx.program, { code: "missing-effect", format: { name: operation.name }, target: operation });
+  }
+  if (checked.length && getContext(ctx.program, type) === undefined) {
+    reportDiagnostic(ctx.program, { code: "missing-context", format: { name: type.name }, target: type });
+  }
+  return { operation, input, output: outputs[0], checked, effect };
 }
 
 function renderPrint(ctx: Context, template: string): string[] {
@@ -318,11 +480,7 @@ function pyType(ctx: Context, type: Type): string {
       break;
     case "Scalar": {
       const python = getPythonType(ctx.program, type);
-      if (python !== undefined) {
-        const dot = python.lastIndexOf(".");
-        addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
-        return python.slice(dot + 1);
-      }
+      if (python !== undefined) return importPython(ctx, python);
       if (!type.namespace || !isStdNamespace(type.namespace)) return named(ctx, type, type.name);
       for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
         if (scalar.name in SCALARS) return importScalar(ctx, SCALARS[scalar.name]);
@@ -341,7 +499,7 @@ function pyType(ctx: Context, type: Type): string {
     case "TemplateParameter":
       return getTypeName(type);
     case "Enum":
-      return named(ctx, type, type.name);
+      return enumName(ctx, type);
     case "EnumMember":
     case "String":
     case "Number":
@@ -409,8 +567,13 @@ function isLiteral(type: Type): type is LiteralType {
 
 function pyLiteral(ctx: Context, type: LiteralType): string {
   return type.kind === "EnumMember"
-    ? `${named(ctx, type.enum, type.enum.name)}.${constantName(type.name)}`
+    ? `${enumName(ctx, type.enum)}.${constantName(type.name)}`
     : pyPrimitive(type.value);
+}
+
+function enumName(ctx: Context, type: Enum): string {
+  const python = getPythonType(ctx.program, type);
+  return python === undefined ? named(ctx, type, type.name) : importPython(ctx, python);
 }
 
 function pyPrimitive(value: string | number | boolean): string {
@@ -432,10 +595,10 @@ function constantName(name: string): string {
     .toUpperCase();
 }
 
-function docLines(doc: string | undefined): string[] {
+function docLines(doc: string | undefined, indent = "    "): string[] {
   if (!doc) return [];
   let text = doc.replaceAll("\\", "\\\\").replaceAll('"""', '\\"""');
   if (text.endsWith('"')) text = `${text.slice(0, -1)}\\"`;
-  const lines = text.split("\n").map((line, i) => (i && line ? `    ${line}` : line));
-  return [`    """${lines.join("\n")}"""`];
+  const lines = text.split("\n").map((line, i) => (i && line ? `${indent}${line}` : line));
+  return [`${indent}"""${lines.join("\n")}"""`];
 }

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path
 
 from sandbox.access import Access
 
@@ -13,7 +13,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class SandboxEntry:
-    path: PurePosixPath
+    path: Path
     access: Access
 
 
@@ -29,4 +29,4 @@ class DirectoryEntry(SandboxEntry):
 
 @dataclass(frozen=True, slots=True)
 class SymlinkEntry(SandboxEntry):
-    target: PurePosixPath
+    target: Path

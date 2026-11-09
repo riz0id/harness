@@ -39,6 +39,11 @@
           program = pkgs.lib.getExe pkgs.model-io-types;
         };
 
+        sandbox-types = {
+          type = "app";
+          program = pkgs.lib.getExe pkgs.sandbox-types;
+        };
+
         tool-io-types = {
           type = "app";
           program = pkgs.lib.getExe pkgs.tool-io-types;

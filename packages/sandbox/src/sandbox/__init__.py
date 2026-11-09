@@ -1,7 +1,7 @@
 import posixpath
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Self
 
 import pygtrie
@@ -13,7 +13,7 @@ from sandbox.entry import (
     SandboxEntry,
     SymlinkEntry,
 )
-from sandbox.errors import SandboxError
+from sandbox.spec import Denied
 
 __all__: list[str] = [
     "Access",
@@ -22,14 +22,13 @@ __all__: list[str] = [
     "FileEntry",
     "Sandbox",
     "SandboxEntry",
-    "SandboxError",
     "SymlinkEntry",
 ]
 
 type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry, str]
 
 
-def normalize_path(path: PurePosixPath, root: Path) -> PurePosixPath:
+def normalize_path(path: Path, root: Path) -> Path:
     """
     Resolve *path* against *root* and confine it to *root*.
 
@@ -43,21 +42,21 @@ def normalize_path(path: PurePosixPath, root: Path) -> PurePosixPath:
     it, even if it would climb back in afterwards.
 
     :param path: The path to resolve, relative to *root* if it is not absolute.
-    :type path: ~pathlib.PurePosixPath
+    :type path: ~pathlib.Path
     :param root: The directory that *path* is resolved against and confined to.
     :type root: ~pathlib.Path
     :returns: The normalized absolute form of *path*.
-    :rtype: ~pathlib.PurePosixPath
-    :raises SandboxError: If *path* escapes *root*.
+    :rtype: ~pathlib.Path
+    :raises Denied: If *path* escapes *root*.
     """
 
-    base: PurePosixPath = PurePosixPath(posixpath.normpath(root))
-    resolved: PurePosixPath = PurePosixPath(posixpath.normpath(base / path))
+    base: Path = Path(posixpath.normpath(root))
+    resolved: Path = Path(posixpath.normpath(base / path))
 
     if resolved.is_relative_to(base):
         return resolved
     else:
-        raise SandboxError(root, path)
+        raise Denied(path=path)
 
 
 def normalize_entry(entry: SandboxEntry, root: Path) -> SandboxEntry:
@@ -76,13 +75,13 @@ def normalize_entry(entry: SandboxEntry, root: Path) -> SandboxEntry:
     :type root: ~pathlib.Path
     :returns: An entry granting the same rights as *entry* by absolute paths.
     :rtype: ~sandbox.entry.SandboxEntry
-    :raises SandboxError: If a path of *entry* escapes *root*.
+    :raises Denied: If a path of *entry* escapes *root*.
     """
 
-    path: PurePosixPath = normalize_path(entry.path, root)
+    path: Path = normalize_path(entry.path, root)
 
     if isinstance(entry, SymlinkEntry):
-        target: PurePosixPath = normalize_path(path.parent / entry.target, root)
+        target: Path = normalize_path(path.parent / entry.target, root)
         return replace(entry, path=path, target=target)
 
     return replace(entry, path=path)
@@ -127,7 +126,7 @@ class Sandbox:
             entries whose paths normalize to the same location are collapsed,
             with the last such entry taking precedence.
         :type entries: ~collections.abc.Iterable[SandboxEntry]
-        :raises SandboxError: If a path of an entry escapes *root*.
+        :raises Denied: If a path of an entry escapes *root*.
         """
 
         self.root: Path = root
@@ -136,7 +135,7 @@ class Sandbox:
             for normalized in (normalize_entry(entry, root) for entry in entries)
         )
 
-    def __getitem__(self: Self, path: PurePosixPath) -> Access:
+    def __getitem__(self: Self, path: Path) -> Access:
         """
         Return the access rights this sandbox grants for *path*.
 
@@ -147,10 +146,10 @@ class Sandbox:
         is no such ancestor.
 
         :param path: The path to resolve, relative to :attr:`root` if it is not absolute.
-        :type path: ~pathlib.PurePosixPath
+        :type path: ~pathlib.Path
         :returns: The rights granted for *path*.
         :rtype: ~sandbox.access.Access
-        :raises SandboxError: If *path* escapes :attr:`root`.
+        :raises Denied: If *path* escapes :attr:`root`.
         """
 
         key: tuple[str, ...] = normalize_path(path, self.root).parts
@@ -167,13 +166,13 @@ class Sandbox:
 
         return access
 
-    def allows(self: Self, path: PurePosixPath, access: Access) -> bool:
+    def allows(self: Self, path: Path, access: Access) -> bool:
         """
         Check that this sandbox grants every right in *access* for *path*.
 
         :param path: The path to resolve, relative to :attr:`root` if it is not
             absolute.
-        :type path: ~pathlib.PurePosixPath
+        :type path: ~pathlib.Path
         :param access: The rights to check for. Compound flags are satisfied
             only if all of their constituent rights are granted, and
             :attr:`Access.UNSPECIFIED <sandbox.access.Access.UNSPECIFIED>` is
@@ -181,7 +180,23 @@ class Sandbox:
         :type access: ~sandbox.access.Access
         :returns: :data:`True` if *path* is granted all rights in *access*.
         :rtype: bool
-        :raises SandboxError: If *path* escapes :attr:`root`.
+        :raises Denied: If *path* escapes :attr:`root`.
         """
 
         return access in self[path]
+
+    def check(self: Self, path: Path, access: Access) -> None:
+        """
+        Require that this sandbox grants every right in *access* for *path*.
+
+        :param path: The path to resolve, relative to :attr:`root` if it is not
+            absolute.
+        :type path: ~pathlib.Path
+        :param access: The rights to require.
+        :type access: ~sandbox.access.Access
+        :raises Denied: If *path* escapes :attr:`root`, or is not granted all
+            rights in *access*.
+        """
+
+        if not self.allows(path, access):
+            raise Denied(path=path)

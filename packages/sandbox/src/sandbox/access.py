@@ -23,4 +23,4 @@ class Access(enum.Flag):
     NONE = 0
     READ = enum.auto()
     WRITE = enum.auto()
-    EXEC = enum.auto()
+    EXECUTE = enum.auto()

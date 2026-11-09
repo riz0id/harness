@@ -3,7 +3,12 @@ name = "tool-io"
 version = "0.0.0"
 description = "Tool call management for the LLM harness"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+  "sandbox",
+]
+
+[tool.uv.sources]
+sandbox = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
