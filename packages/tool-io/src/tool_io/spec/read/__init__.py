@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import wraps
 from pathlib import Path
 from sandbox import Access, Sandbox
 from typing import Self, override
@@ -16,6 +17,12 @@ class ReadInput:
     limit: int | None = None
     """Most lines to return, starting at `offset`. When absent, lines are returned up to the end of the file or the size limit, whichever comes first."""
 
+    def __post_init__(self: Self) -> None:
+        if self.offset < 0:
+            raise ValueError("offset must be at least 0")
+        if self.limit is not None and self.limit < 0:
+            raise ValueError("limit must be at least 0")
+
 
 @dataclass(kw_only=True)
 class ReadResult:
@@ -29,7 +36,7 @@ class ReadResult:
     end_line: int
     """Line number one past the last line in `content`, counting from 0. Pass it as `offset` to continue reading. Equal to `start_line` when `content` is empty."""
     total_lines: int
-    """Number of lines in the whole file."""
+    """Number of lines read, which are the lines in `content`."""
     truncated: bool
     """Whether `content` stopped short of the requested range because it reached the size limit, or because a line was cut."""
 
@@ -43,6 +50,7 @@ class ReadError(Exception):
 class ReadFileError(ReadError):
     """The base class for `read` errors that concern a particular file."""
     path: Path
+    """Path of the file the error concerns, resolved against the workspace root."""
 
 
 @dataclass(kw_only=True)
@@ -65,7 +73,7 @@ class NotAFile(ReadFileError):
 
 @dataclass(kw_only=True)
 class NotText(ReadFileError):
-    """The file is not valid UTF-8 text."""
+    """A line read from the file is not valid UTF-8 text."""
 
     @override
     def __str__(self: Self) -> str:
@@ -76,7 +84,9 @@ class NotText(ReadFileError):
 class OffsetOutOfRange(ReadError):
     """`offset` is greater than `total_lines`."""
     offset: int
+    """The `offset` the call was made with."""
     total_lines: int
+    """Number of lines in the whole file."""
 
     @override
     def __str__(self: Self) -> str:
@@ -84,6 +94,7 @@ class OffsetOutOfRange(ReadError):
 
 
 class Read(ABC):
+    """Reads ranges of lines from text files in the workspace."""
 
     def __init__(self: Self, sandbox: Sandbox) -> None:
         self.sandbox: Sandbox = sandbox
@@ -99,6 +110,7 @@ class Read(ABC):
 
 
 def check_read(read: Callable[[Read, ReadInput], ReadResult]) -> Callable[[Read, ReadInput], ReadResult]:
+    @wraps(read)
     def checked(self: Read, arguments: ReadInput) -> ReadResult:
         self.sandbox.check(arguments.path, Access.READ)
         return read(self, arguments)

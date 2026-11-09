@@ -4,6 +4,8 @@ import {
   getBaseFileName,
   getDirectoryPath,
   getDoc,
+  getMaxValue,
+  getMinValue,
   getSourceLocation,
   getTypeName,
   isArrayModelType,
@@ -282,6 +284,7 @@ function renderModel(ctx: Context, model: Model): string {
   const body = [
     ...docLines(getDoc(ctx.program, model)),
     ...[...model.properties.values()].flatMap((p) => renderField(ctx, p)),
+    ...renderBounds(ctx, model),
     ...(template === undefined ? [] : renderPrint(ctx, template)),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
@@ -293,6 +296,39 @@ function renderModel(ctx: Context, model: Model): string {
   ];
   const header = bases.length ? `class ${name}(${bases.join(", ")}):` : `class ${name}:`;
   return `@dataclass(kw_only=True)\n${renderClass(header, body)}`;
+}
+
+function renderBounds(ctx: Context, model: Model): string[] {
+  const bounded = (type: Model): ModelProperty[] =>
+    [...type.properties.values()].filter(
+      (property) => getMinValue(ctx.program, property) !== undefined || getMaxValue(ctx.program, property) !== undefined,
+    );
+  const checks = bounded(model).flatMap((property) => {
+    const { name } = property;
+    const guard = property.optional && !property.defaultValue ? `self.${name} is not None and ` : "";
+    const min = getMinValue(ctx.program, property);
+    const max = getMaxValue(ctx.program, property);
+    return [
+      ...(min === undefined
+        ? []
+        : [`        if ${guard}self.${name} < ${min}:`, `            raise ValueError("${name} must be at least ${min}")`]),
+      ...(max === undefined
+        ? []
+        : [`        if ${guard}self.${name} > ${max}:`, `            raise ValueError("${name} must be at most ${max}")`]),
+    ];
+  });
+  if (!checks.length) return [];
+  let inherited = false;
+  for (let base = model.baseModel; base && !inherited; base = base.baseModel) inherited = bounded(base).length > 0;
+  addImport(ctx, "typing", "Self");
+  if (inherited) addImport(ctx, "typing", "override");
+  return [
+    "",
+    ...(inherited ? ["    @override"] : []),
+    "    def __post_init__(self: Self) -> None:",
+    ...(inherited ? ["        super().__post_init__()"] : []),
+    ...checks,
+  ];
 }
 
 function renderInterface(ctx: Context, type: Interface): string[] {
@@ -342,6 +378,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
 
 function renderCheck(ctx: Context, type: Interface, attribute: string, spec: OperationSpec): string {
   addImport(ctx, "collections.abc", "Callable");
+  addImport(ctx, "functools", "wraps");
   const { name } = spec.operation;
   const input = pyType(ctx, spec.input);
   const output = pyType(ctx, spec.output);
@@ -355,6 +392,7 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
   });
   return [
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
+    `    @wraps(${name})`,
     `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
     ...checks,
     `        return ${name}(self, arguments)`,

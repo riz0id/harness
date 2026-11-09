@@ -73,7 +73,7 @@ Tool I/O defines the tools a model can call and the types that cross the boundar
 | `content` | `string` | The lines read, joined with newlines. Lines longer than the line limit are cut short. |
 | `start_line` | `int32` | Line number of the first line in `content`, counting from 0. Equal to `offset`. |
 | `end_line` | `int32` | Line number one past the last line in `content`, counting from 0. Passed as `offset`, it continues reading. Equal to `start_line` when `content` is empty. |
-| `total_lines` | `int32` | Number of lines in the whole file. |
+| `total_lines` | `int32` | Number of lines read, which are the lines in `content`. |
 | `truncated` | `boolean` | Whether `content` stopped short of the requested range because it reached the size limit, or because a line was cut. |
 
 - Line ranges are half-open: `content` holds lines `start_line` up to, but not including, `end_line`.
@@ -85,8 +85,7 @@ ReadError                 @error, the base of every read error
 ├── ReadFileError         path: Path, the base of errors about one file
 │   ├── FileNotFound
 │   ├── NotAFile
-│   ├── NotText
-│   └── ReadDenied
+│   └── NotText
 └── OffsetOutOfRange
 ```
 
@@ -94,10 +93,9 @@ ReadError                 @error, the base of every read error
 | --- | --- | --- | --- | --- |
 | `FileNotFound` | `ReadFileError` | `path: Path` | No file exists at the path. | `no file exists at {path}` |
 | `NotAFile` | `ReadFileError` | `path: Path` | The path names a directory or another non-file entry. | `{path} is not a regular file` |
-| `NotText` | `ReadFileError` | `path: Path` | The file is not valid UTF-8 text. | `{path} is not valid UTF-8 text` |
-| `ReadDenied` | `ReadFileError` | `path: Path` | The sandbox does not grant read access to the path, or the path escapes the workspace root. | `read access to {path} is denied` |
+| `NotText` | `ReadFileError` | `path: Path` | A line read from the file is not valid UTF-8 text. | `{path} is not valid UTF-8 text` |
 | `OffsetOutOfRange` | `ReadError` | `offset: int32`, `total_lines: int32` | `offset` is greater than `total_lines`. | `offset {offset} is past the end of the file, which has {total_lines} lines` |
 
+- Access the sandbox refuses is reported by `sandbox.spec.Denied` (`path: Path`, message `access to {path} is denied`), which the sandbox package declares and `read` lists in its return type.
 - `ReadError` and `ReadFileError` are never raised themselves. `read` declares only the five concrete errors in its return type.
-
 - `offset` equal to `total_lines` is not an error. It returns empty `content` with `end_line` equal to `start_line`.

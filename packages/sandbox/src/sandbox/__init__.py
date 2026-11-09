@@ -142,7 +142,7 @@ class Sandbox:
         The entry whose path is exactly *path* decides the result if one
         exists. Otherwise the rights are inherited from the deepest ancestor of
         *path* that has a recursive :class:`~sandbox.entry.DirectoryEntry`, and
-        :attr:`Access.UNSPECIFIED <sandbox.access.Access.UNSPECIFIED>` if there
+        :attr:`Access.NONE <sandbox.access.Access.NONE>` if there
         is no such ancestor.
 
         :param path: The path to resolve, relative to :attr:`root` if it is not absolute.
@@ -175,7 +175,7 @@ class Sandbox:
         :type path: ~pathlib.Path
         :param access: The rights to check for. Compound flags are satisfied
             only if all of their constituent rights are granted, and
-            :attr:`Access.UNSPECIFIED <sandbox.access.Access.UNSPECIFIED>` is
+            :attr:`Access.NONE <sandbox.access.Access.NONE>` is
             always satisfied.
         :type access: ~sandbox.access.Access
         :returns: :data:`True` if *path* is granted all rights in *access*.

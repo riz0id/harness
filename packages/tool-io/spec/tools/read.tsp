@@ -34,7 +34,7 @@ model ReadResult {
   @doc("Line number one past the last line in `content`, counting from 0. Pass it as `offset` to continue reading. Equal to `start_line` when `content` is empty.")
   end_line: int32;
 
-  @doc("Number of lines in the whole file.")
+  @doc("Number of lines read, which are the lines in `content`.")
   total_lines: int32;
 
   @doc("Whether `content` stopped short of the requested range because it reached the size limit, or because a line was cut.")
@@ -47,6 +47,7 @@ model ReadError {}
 
 @doc("The base class for `read` errors that concern a particular file.")
 model ReadFileError extends ReadError {
+  @doc("Path of the file the error concerns, resolved against the workspace root.")
   path: Path;
 }
 
@@ -58,18 +59,22 @@ model FileNotFound extends ReadFileError {}
 @print("{path} is not a regular file")
 model NotAFile extends ReadFileError {}
 
-@doc("The file is not valid UTF-8 text.")
+@doc("A line read from the file is not valid UTF-8 text.")
 @print("{path} is not valid UTF-8 text")
 model NotText extends ReadFileError {}
 
 @doc("`offset` is greater than `total_lines`.")
 @print("offset {offset} is past the end of the file, which has {total_lines} lines")
 model OffsetOutOfRange extends ReadError {
+  @doc("The `offset` the call was made with.")
   offset: int32;
+
+  @doc("Number of lines in the whole file.")
   total_lines: int32;
 }
 
 @withContext(ToolIO.Sandbox)
+@doc("Reads ranges of lines from text files in the workspace.")
 interface Read {
   @doc("Read a range of lines from a text file in the workspace.")
   @effect(Effect.READ)
