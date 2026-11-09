@@ -43,37 +43,33 @@ model ReadResult {
 }
 
 @error
+@doc("The base error class for `read` errors.")
+model ReadError {}
+
+@doc("The base class for `read` errors that concern a particular file.")
+model ReadFileError extends ReadError {
+  path: Path;
+}
+
 @doc("No file exists at the path.")
 @print("no file exists at {path}")
-model FileNotFound {
-  path: Path;
-}
+model FileNotFound extends ReadFileError {}
 
-@error
 @doc("The path names a directory or another non-file entry.")
 @print("{path} is not a regular file")
-model NotAFile {
-  path: Path;
-}
+model NotAFile extends ReadFileError {}
 
-@error
 @doc("The file is not valid UTF-8 text.")
 @print("{path} is not valid UTF-8 text")
-model NotText {
-  path: Path;
-}
+model NotText extends ReadFileError {}
 
-@error
 @doc("The sandbox does not grant read access to the path, or the path escapes the workspace root.")
 @print("read access to {path} is denied")
-model ReadDenied {
-  path: Path;
-}
+model ReadDenied extends ReadFileError {}
 
-@error
 @doc("`offset` is greater than `total_lines`.")
 @print("offset {offset} is past the end of the file, which has {total_lines} lines")
-model OffsetOutOfRange {
+model OffsetOutOfRange extends ReadError {
   offset: int32;
   total_lines: int32;
 }

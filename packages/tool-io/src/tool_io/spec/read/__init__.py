@@ -32,9 +32,19 @@ class ReadResult:
 
 
 @dataclass(kw_only=True)
-class FileNotFound(Exception):
-    """No file exists at the path."""
+class ReadError(Exception):
+    """The base error class for `read` errors."""
+
+
+@dataclass(kw_only=True)
+class ReadFileError(ReadError):
+    """The base class for `read` errors that concern a particular file."""
     path: Path
+
+
+@dataclass(kw_only=True)
+class FileNotFound(ReadFileError):
+    """No file exists at the path."""
 
     @override
     def __str__(self: Self) -> str:
@@ -42,9 +52,8 @@ class FileNotFound(Exception):
 
 
 @dataclass(kw_only=True)
-class NotAFile(Exception):
+class NotAFile(ReadFileError):
     """The path names a directory or another non-file entry."""
-    path: Path
 
     @override
     def __str__(self: Self) -> str:
@@ -52,9 +61,8 @@ class NotAFile(Exception):
 
 
 @dataclass(kw_only=True)
-class NotText(Exception):
+class NotText(ReadFileError):
     """The file is not valid UTF-8 text."""
-    path: Path
 
     @override
     def __str__(self: Self) -> str:
@@ -62,9 +70,8 @@ class NotText(Exception):
 
 
 @dataclass(kw_only=True)
-class ReadDenied(Exception):
+class ReadDenied(ReadFileError):
     """The sandbox does not grant read access to the path, or the path escapes the workspace root."""
-    path: Path
 
     @override
     def __str__(self: Self) -> str:
@@ -72,7 +79,7 @@ class ReadDenied(Exception):
 
 
 @dataclass(kw_only=True)
-class OffsetOutOfRange(Exception):
+class OffsetOutOfRange(ReadError):
     """`offset` is greater than `total_lines`."""
     offset: int
     total_lines: int
