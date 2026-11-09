@@ -12,8 +12,9 @@ python-downloads = "never"
 
 [tool.uv.workspace]
 members = [
+  "packages/model-io",
   "packages/sandbox",
-  "packages/model-io"
+  "packages/tool-io"
 ]
 
 [dependency-groups]
@@ -29,7 +30,7 @@ docstring-code-format = true
 [tool.ty.environment]
 python = ".venv"
 python-version = "3.14"
-root = ["packages/sandbox/src", "packages/model-io/src"]
+root = ["packages/sandbox/src", "packages/model-io/src", "packages/tool-io/src"]
 extra-paths = ["stubs"]
 
 [tool.ty.src]
