@@ -6,8 +6,10 @@ A [`TypeSpec` emitter][typespec] that emits Python [`dataclasses`](https://docs.
 
 ```sh
 $ nix develop
-$ packages/typespec-python-models/node_modules/.bin/tsp compile main.tsp --emit ./packages/typespec-python-models --option typespec-python-models.output-file=models.py
+$ packages/typespec-python-models/node_modules/.bin/tsp compile main.tsp --emit ./packages/typespec-python-models
 ```
+
+The output is a `spec/` Python package. The entry file becomes `spec/__init__.py`, and every other `.tsp` file becomes `spec/<file name>/__init__.py`.
 
 ## Development
 

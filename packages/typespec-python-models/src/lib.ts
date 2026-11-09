@@ -1,16 +1,4 @@
-import { createTypeSpecLibrary, paramMessage, type JSONSchemaType } from "@typespec/compiler";
-
-export interface PythonModelsOptions {
-  "output-file"?: string;
-}
-
-const options: JSONSchemaType<PythonModelsOptions> = {
-  type: "object",
-  additionalProperties: false,
-  properties: {
-    "output-file": { type: "string", nullable: true },
-  },
-};
+import { createTypeSpecLibrary, paramMessage } from "@typespec/compiler";
 
 export const $lib = createTypeSpecLibrary({
   name: "typespec-python-models",
@@ -30,6 +18,10 @@ export const $lib = createTypeSpecLibrary({
     "duplicate-name": {
       severity: "error",
       messages: { default: paramMessage`Python name '${"name"}' is declared more than once.` },
+    },
+    "duplicate-module": {
+      severity: "error",
+      messages: { default: paramMessage`Python module '${"name"}' is generated from more than one file.` },
     },
     "unsupported-default": {
       severity: "error",
@@ -52,7 +44,6 @@ export const $lib = createTypeSpecLibrary({
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar is emitted as." },
   },
-  emitter: { options },
 });
 
 export const { reportDiagnostic } = $lib;

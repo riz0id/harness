@@ -1,9 +1,10 @@
-import { getTypeName, type Program, type Type } from "@typespec/compiler";
+import { getTypeName, type DiagnosticTarget, type Program, type Type } from "@typespec/compiler";
 import { reportDiagnostic } from "./lib.js";
 
 export interface Context {
   program: Program;
   imports: Map<string, Set<string>>;
+  module: string;
 }
 
 const KEYWORDS = new Set([
@@ -26,7 +27,7 @@ export function renderImports(ctx: Context): string {
     .join("\n");
 }
 
-export function checkIdentifier(ctx: Context, name: string, target: Type): void {
+export function checkIdentifier(ctx: Context, name: string, target: DiagnosticTarget): void {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || KEYWORDS.has(name)) {
     reportDiagnostic(ctx.program, { code: "invalid-identifier", format: { name }, target });
   }

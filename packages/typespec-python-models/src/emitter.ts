@@ -1,6 +1,8 @@
 import {
   emitFile,
+  getBaseFileName,
   getDoc,
+  getSourceLocation,
   getTypeName,
   isArrayModelType,
   isErrorModel,
@@ -20,6 +22,7 @@ import {
   type ModelProperty,
   type Namespace,
   type NumericLiteral,
+  type Program,
   type Scalar,
   type StringLiteral,
   type TemplateParameter,
@@ -37,7 +40,7 @@ import {
   type Context,
 } from "./context.js";
 import { getPrint, getPythonType, PRINT_TOKENS } from "./decorators.js";
-import { reportDiagnostic, type PythonModelsOptions } from "./lib.js";
+import { reportDiagnostic } from "./lib.js";
 
 interface Declarations {
   enums: Enum[];
@@ -72,18 +75,18 @@ const SCALARS: Record<string, string> = {
   duration: "datetime.timedelta",
 };
 
-export async function $onEmit(context: EmitContext<PythonModelsOptions>): Promise<void> {
+export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
-  const content = render({ program, imports: new Map() });
+  const modules = collect({ program, imports: new Map(), module: "" });
+  const files = [...modules].map(([module, declarations]) => ({
+    path: resolvePath(context.emitterOutputDir, "spec", ...(module ? [module] : []), "__init__.py"),
+    content: render({ program, imports: new Map(), module }, declarations),
+  }));
   if (program.hasError()) return;
-  await emitFile(program, {
-    path: resolvePath(context.emitterOutputDir, context.options["output-file"] ?? "models.py"),
-    content,
-  });
+  for (const file of files) await emitFile(program, file);
 }
 
-function render(ctx: Context): string {
-  const { enums, unions, models, scalars } = collect(ctx);
+function render(ctx: Context, { enums, unions, models, scalars }: Declarations): string {
   const blocks = [
     ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
@@ -93,33 +96,78 @@ function render(ctx: Context): string {
   return [renderImports(ctx), ...blocks].filter(Boolean).join("\n\n\n") + "\n";
 }
 
-function collect(ctx: Context): Declarations {
-  const declarations: Declarations = { enums: [], unions: [], models: [], scalars: [] };
-  const names = new Set<string>();
-  const declare = <T extends Enum | Union | Model | Scalar>(list: (T & { name: string })[], type: T): void => {
-    if (!isNamed(type) || !type.namespace || inTypeSpecNamespace(type.namespace) || isTemplateInstance(type)) return;
-    if (names.has(type.name)) {
+function collect(ctx: Context): Map<string, Declarations> {
+  const modules = new Map<string, Declarations>([["", { enums: [], unions: [], models: [], scalars: [] }]]);
+  const names = new Map<string, Set<string>>();
+  const files = new Map<string, string>();
+  for (const [path, script] of ctx.program.sourceFiles) {
+    if (path === entryFile(ctx.program) || ctx.program.getSourceFileLocationContext(script.file).type !== "project") {
+      continue;
+    }
+    const module = moduleName(path);
+    checkIdentifier(ctx, module, script);
+    if (files.has(module)) {
+      reportDiagnostic(ctx.program, { code: "duplicate-module", format: { name: module }, target: script });
+    }
+    files.set(module, path);
+  }
+  const declare = (type: Enum | Union | Model | Scalar): Declarations | undefined => {
+    if (!isNamed(type) || !type.namespace || inTypeSpecNamespace(type.namespace) || isTemplateInstance(type)) {
+      return undefined;
+    }
+    const module = moduleOf(ctx.program, type);
+    const seen = names.get(module) ?? new Set<string>();
+    if (seen.has(type.name)) {
       reportDiagnostic(ctx.program, { code: "duplicate-name", format: { name: type.name }, target: type });
     }
-    names.add(type.name);
+    seen.add(type.name);
+    names.set(module, seen);
     checkIdentifier(ctx, type.name, type);
-    list.push(type);
+    const declarations = modules.get(module) ?? { enums: [], unions: [], models: [], scalars: [] };
+    modules.set(module, declarations);
+    return declarations;
   };
   navigateTypesInNamespace(
     ctx.program.getGlobalNamespaceType(),
     {
-      enum: (type) => declare(declarations.enums, type),
-      union: (type) => declare(declarations.unions, type),
+      enum: (type) => {
+        declare(type)?.enums.push(type);
+      },
+      union: (type) => {
+        if (isNamed(type)) declare(type)?.unions.push(type);
+      },
       model: (type) => {
-        if (!isArrayModelType(type) && !isRecordModelType(type)) declare(declarations.models, type);
+        if (!isArrayModelType(type) && !isRecordModelType(type)) declare(type)?.models.push(type);
       },
       scalar: (type) => {
-        if (getPythonType(ctx.program, type) === undefined) declare(declarations.scalars, type);
+        if (getPythonType(ctx.program, type) === undefined) declare(type)?.scalars.push(type);
       },
     },
     { includeTemplateDeclaration: true },
   );
-  return declarations;
+  return modules;
+}
+
+function entryFile(program: Program): string | undefined {
+  for (const [path, script] of program.sourceFiles) {
+    if (program.getSourceFileLocationContext(script.file).type === "project") return path;
+  }
+  return undefined;
+}
+
+function moduleName(path: string): string {
+  return getBaseFileName(path).replace(/\.tsp$/, "");
+}
+
+function moduleOf(program: Program, type: Type): string {
+  const path = getSourceLocation(type).file.path;
+  return path === entryFile(program) ? "" : moduleName(path);
+}
+
+function named(ctx: Context, type: Type, name: string): string {
+  const module = moduleOf(ctx.program, type);
+  if (module !== ctx.module) addImport(ctx, ctx.module ? `..${module}` : `.${module}`, name);
+  return name;
 }
 
 function isNamed<T extends { name?: string }>(type: T): type is T & { name: string } {
@@ -275,7 +323,7 @@ function pyType(ctx: Context, type: Type): string {
         addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
         return python.slice(dot + 1);
       }
-      if (!type.namespace || !isStdNamespace(type.namespace)) return type.name;
+      if (!type.namespace || !isStdNamespace(type.namespace)) return named(ctx, type, type.name);
       for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
         if (scalar.name in SCALARS) return importScalar(ctx, SCALARS[scalar.name]);
       }
@@ -285,23 +333,28 @@ function pyType(ctx: Context, type: Type): string {
       if (isArrayModelType(type)) return `list[${pyType(ctx, type.indexer.value)}]`;
       if (isRecordModelType(type)) return `dict[str, ${pyType(ctx, type.indexer.value)}]`;
       if (!type.name) return anonymous(ctx, type);
-      if (!isTemplateInstance(type)) return type.name;
-      if (type.namespace && !inTypeSpecNamespace(type.namespace)) return pyInstance(ctx, type.name, type.templateMapper);
+      if (!isTemplateInstance(type)) return named(ctx, type, type.name);
+      if (type.namespace && !inTypeSpecNamespace(type.namespace)) {
+        return pyInstance(ctx, named(ctx, type, type.name), type.templateMapper);
+      }
       break;
     case "TemplateParameter":
       return getTypeName(type);
     case "Enum":
-      return type.name;
+      return named(ctx, type, type.name);
     case "EnumMember":
     case "String":
     case "Number":
     case "Boolean":
       addImport(ctx, "typing", "Literal");
-      return `Literal[${pyLiteral(type)}]`;
+      return `Literal[${pyLiteral(ctx, type)}]`;
     case "Tuple":
       return `tuple[${type.values.map((v) => pyType(ctx, v)).join(", ")}]`;
     case "Union": {
-      if (type.name) return isTemplateInstance(type) ? pyInstance(ctx, type.name, type.templateMapper) : type.name;
+      if (type.name) {
+        const name = named(ctx, type, type.name);
+        return isTemplateInstance(type) ? pyInstance(ctx, name, type.templateMapper) : name;
+      }
       const variants = [...type.variants.values()].map((v) => v.type);
       if (variants.every(isLiteral)) return anonymous(ctx, type);
       return variants.map((v) => pyType(ctx, v)).join(" | ");
@@ -317,16 +370,16 @@ function pyInstance(ctx: Context, name: string, mapper: TypeMapper): string {
 function pyArgument(ctx: Context, arg: Type | Value | IndeterminateEntity): string {
   if (arg.entityKind === "Type") return pyType(ctx, arg);
   if (arg.entityKind === "Indeterminate") return pyType(ctx, arg.type);
-  const python = pyValue(arg);
+  const python = pyValue(ctx, arg);
   if (python === undefined) return unsupported(ctx, arg.type);
   addImport(ctx, "typing", "Literal");
   return `Literal[${python}]`;
 }
 
-function pyValue(value: Value): string | undefined {
+function pyValue(ctx: Context, value: Value): string | undefined {
   switch (value.valueKind) {
     case "EnumValue":
-      return pyLiteral(value.value);
+      return pyLiteral(ctx, value.value);
     case "StringValue":
     case "BooleanValue":
       return pyPrimitive(value.value);
@@ -337,7 +390,7 @@ function pyValue(value: Value): string | undefined {
 }
 
 function pyDefault(ctx: Context, property: ModelProperty, value: Value): string {
-  const python = pyValue(value);
+  const python = pyValue(ctx, value);
   if (python === undefined) {
     reportDiagnostic(ctx.program, { code: "unsupported-default", format: { name: property.name }, target: property });
     return "None";
@@ -345,7 +398,7 @@ function pyDefault(ctx: Context, property: ModelProperty, value: Value): string 
   const type = property.type;
   if (type.kind === "Union" && type.name) {
     const member = unionEnumMembers(ctx, type)?.find((m) => pyPrimitive(m.value) === python);
-    if (member) return `${type.name}.${member.name}`;
+    if (member) return `${named(ctx, type, type.name)}.${member.name}`;
   }
   return python;
 }
@@ -354,8 +407,10 @@ function isLiteral(type: Type): type is LiteralType {
   return type.kind === "String" || type.kind === "Number" || type.kind === "Boolean" || type.kind === "EnumMember";
 }
 
-function pyLiteral(type: LiteralType): string {
-  return type.kind === "EnumMember" ? `${type.enum.name}.${constantName(type.name)}` : pyPrimitive(type.value);
+function pyLiteral(ctx: Context, type: LiteralType): string {
+  return type.kind === "EnumMember"
+    ? `${named(ctx, type.enum, type.enum.name)}.${constantName(type.name)}`
+    : pyPrimitive(type.value);
 }
 
 function pyPrimitive(value: string | number | boolean): string {
