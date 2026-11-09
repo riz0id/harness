@@ -24,6 +24,9 @@ docs = ["sphinx>=8.2"]
 [tool.ruff]
 line-length = 88
 
+[tool.ruff.lint]
+ignore = ["B010"]
+
 [tool.ruff.format]
 docstring-code-format = true
 
