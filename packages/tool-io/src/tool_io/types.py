@@ -6,18 +6,18 @@ from typing import Self, override
 @dataclass(kw_only=True)
 class ReadInput:
     """Arguments for one call of the read tool."""
-    path: str
+    path: Path
     """Path of the file to read. A relative path is resolved against the workspace root."""
-    offset: int = 1
+    offset: int = 0
     """Line number to start reading from, counting from 1."""
-    limit: int = 2000
+    limit: int | None = None
     """Most lines to return, starting at `offset`."""
 
 
 @dataclass(kw_only=True)
 class ReadResult:
     """A range of lines read from a text file."""
-    path: str
+    path: Path
     """The path that was read, resolved to an absolute path."""
     content: str
     """The lines read, joined with newlines. Lines longer than the line limit are cut short."""

@@ -10,22 +10,20 @@ scalar Path extends string;
 @doc("Arguments for one call of the read tool.")
 model ReadInput {
   @doc("Path of the file to read. A relative path is resolved against the workspace root.")
-  path: string;
+  path: Path;
 
   @doc("Line number to start reading from, counting from 1.")
-  @minValue(1)
-  offset?: int32 = 1;
+  @minValue(0)
+  offset?: int32 = 0;
 
   @doc("Most lines to return, starting at `offset`.")
-  @minValue(1)
-  @maxValue(2000)
-  limit?: int32 = 2000;
+  limit?: int32;
 }
 
 @doc("A range of lines read from a text file.")
 model ReadResult {
   @doc("The path that was read, resolved to an absolute path.")
-  path: string;
+  path: Path;
 
   @doc("The lines read, joined with newlines. Lines longer than the line limit are cut short.")
   content: string;
