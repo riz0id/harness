@@ -1,3 +1,7 @@
+import "typespec-python-models";
+
+using TypeSpecPythonModels;
+
 namespace ToolIO.Tools.Read;
 
 @doc("Arguments for one call of the read tool.")
@@ -38,30 +42,35 @@ model ReadResult {
 
 @error
 @doc("No file exists at the path.")
+@print("no file exists at {path}")
 model FileNotFound {
   path: string;
 }
 
 @error
 @doc("The path names a directory or another non-file entry.")
+@print("{path} is not a regular file")
 model NotAFile {
   path: string;
 }
 
 @error
 @doc("The file is not valid UTF-8 text.")
+@print("{path} is not valid UTF-8 text")
 model NotText {
   path: string;
 }
 
 @error
 @doc("The sandbox does not grant read access to the path, or the path escapes the workspace root.")
+@print("read access to {path} is denied")
 model ReadDenied {
   path: string;
 }
 
 @error
 @doc("`offset` is past the end of the file.")
+@print("offset {offset} is past the end of the file, which has {total_lines} lines")
 model OffsetOutOfRange {
   offset: int32;
   total_lines: int32;

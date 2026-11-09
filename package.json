@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "devDependencies": {
+    "typespec-python-models": "file:packages/typespec-python-models"
+  }
+}
