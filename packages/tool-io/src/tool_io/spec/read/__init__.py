@@ -1,15 +1,12 @@
-from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass
-from functools import wraps
 from pathlib import Path
-from sandbox import Access, Sandbox
 from typing import Self, override
 
 
 @dataclass(kw_only=True)
 class ReadInput:
     """Arguments for one call of the read tool."""
+
     path: Path
     """Path of the file to read. A relative path is resolved against the workspace root."""
     offset: int = 0
@@ -27,6 +24,7 @@ class ReadInput:
 @dataclass(kw_only=True)
 class ReadResult:
     """A range of lines read from a text file."""
+
     path: Path
     """The path that was read, resolved against the workspace root."""
     content: str
@@ -47,42 +45,9 @@ class ReadError(Exception):
 
 
 @dataclass(kw_only=True)
-class ReadFileError(ReadError):
-    """The base class for `read` errors that concern a particular file."""
-    path: Path
-    """Path of the file the error concerns, resolved against the workspace root."""
-
-
-@dataclass(kw_only=True)
-class FileNotFound(ReadFileError):
-    """No file exists at the path."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"no file exists at {self.path}"
-
-
-@dataclass(kw_only=True)
-class NotAFile(ReadFileError):
-    """The path names a directory or another non-file entry."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"{self.path} is not a regular file"
-
-
-@dataclass(kw_only=True)
-class NotText(ReadFileError):
-    """A line read from the file is not valid UTF-8 text."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"{self.path} is not valid UTF-8 text"
-
-
-@dataclass(kw_only=True)
 class OffsetOutOfRange(ReadError):
     """`offset` is greater than `total_lines`."""
+
     offset: int
     """The `offset` the call was made with."""
     total_lines: int
@@ -91,28 +56,3 @@ class OffsetOutOfRange(ReadError):
     @override
     def __str__(self: Self) -> str:
         return f"offset {self.offset} is past the end of the file, which has {self.total_lines} lines"
-
-
-class Read(ABC):
-    """Reads ranges of lines from text files in the workspace."""
-
-    def __init__(self: Self, sandbox: Sandbox) -> None:
-        self.sandbox: Sandbox = sandbox
-
-    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)
-        if "read" in cls.__dict__ and not getattr(cls.__dict__["read"], "__isabstractmethod__", False):
-            setattr(cls, "read", check_read(cls.__dict__["read"]))
-
-    @abstractmethod
-    def read(self: Self, arguments: ReadInput) -> ReadResult:
-        """Read a range of lines from a text file in the workspace."""
-
-
-def check_read(read: Callable[[Read, ReadInput], ReadResult]) -> Callable[[Read, ReadInput], ReadResult]:
-    @wraps(read)
-    def checked(self: Read, arguments: ReadInput) -> ReadResult:
-        self.sandbox.check(arguments.path, Access.READ)
-        return read(self, arguments)
-
-    return checked

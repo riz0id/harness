@@ -45,24 +45,6 @@ model ReadResult {
 @doc("The base error class for `read` errors.")
 model ReadError {}
 
-@doc("The base class for `read` errors that concern a particular file.")
-model ReadFileError extends ReadError {
-  @doc("Path of the file the error concerns, resolved against the workspace root.")
-  path: Path;
-}
-
-@doc("No file exists at the path.")
-@print("no file exists at {path}")
-model FileNotFound extends ReadFileError {}
-
-@doc("The path names a directory or another non-file entry.")
-@print("{path} is not a regular file")
-model NotAFile extends ReadFileError {}
-
-@doc("A line read from the file is not valid UTF-8 text.")
-@print("{path} is not valid UTF-8 text")
-model NotText extends ReadFileError {}
-
 @doc("`offset` is greater than `total_lines`.")
 @print("offset {offset} is past the end of the file, which has {total_lines} lines")
 model OffsetOutOfRange extends ReadError {
@@ -71,12 +53,4 @@ model OffsetOutOfRange extends ReadError {
 
   @doc("Number of lines in the whole file.")
   total_lines: int32;
-}
-
-@withContext(ToolIO.Sandbox)
-@doc("Reads ranges of lines from text files in the workspace.")
-interface Read {
-  @doc("Read a range of lines from a text file in the workspace.")
-  @effect(Effect.READ)
-  read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | Denied | OffsetOutOfRange;
 }
