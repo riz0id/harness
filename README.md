@@ -16,3 +16,13 @@ flowchart BT
   typespec_python_models["typespec-python-models"] --> tool_io
   typespec_python_models --> sandbox
 ```
+
+## Development
+
+### Generate Python from TypeSpec
+
+To run all TypeSpec → Python code generation, use the command:
+
+```sh
+$ nix run .#types
+```
