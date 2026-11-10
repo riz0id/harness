@@ -18,4 +18,5 @@ in
   model-io-types = final.callPackage ./packages/model-io-types.nix { };
   sandbox-types = final.callPackage ./packages/sandbox-types.nix { };
   tool-io-types = final.callPackage ./packages/tool-io-types.nix { };
+  types = final.callPackage ./packages/types.nix { };
 }

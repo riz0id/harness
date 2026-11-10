@@ -2,6 +2,7 @@ import "typespec-python-models";
 import "sandbox";
 import "./tools/read.tsp";
 import "./tools/update.tsp";
+import "./tools/write.tsp";
 import "./tools/editor.tsp";
 
 using TypeSpecPythonModels;

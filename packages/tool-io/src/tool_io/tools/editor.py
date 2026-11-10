@@ -1,9 +1,12 @@
+from pathlib import Path
 from typing import Self, override
 
 import tool_io.spec.editor as Spec
+from sandbox import normalize_path
 from tool_io.spec.errors import NotText
 from tool_io.spec.read import OffsetOutOfRange, ReadInput, ReadResult
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
+from tool_io.spec.write import PathTakenError, WriteInput, WriteResult
 
 __all__: list[str] = ["Editor"]
 
@@ -112,3 +115,28 @@ class Editor(Spec.Editor):
             )
 
         return UpdateResult(path=arguments.path, replacements=replacements)
+
+    @override
+    def write(self: Self, arguments: WriteInput) -> WriteResult:
+        """
+        Create a text file, or replace all of the text in one, in the workspace of
+        :attr:`sandbox`.
+
+        :param arguments: The arguments of the call.
+        :type arguments: ~tool_io.spec.write.WriteInput
+        :returns: The path written.
+        :rtype: ~tool_io.spec.write.WriteResult
+        :raises Denied: If the sandbox does not grant write access to the path, or
+            the path escapes the sandbox root.
+        :raises PathTakenError: If the path is already taken by an entry that is
+            not a regular file.
+        """
+
+        path: Path = normalize_path(arguments.path, self.sandbox.root)
+
+        if path.exists() and not path.is_file():
+            raise PathTakenError(path=path)
+
+        path.write_bytes(arguments.content.encode("utf-8"))
+
+        return WriteResult(path=path)
