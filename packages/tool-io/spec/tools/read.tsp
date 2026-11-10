@@ -9,6 +9,7 @@ namespace ToolIO.Tools.Read;
 model ReadInput {
   @doc("Path of the file to read. A relative path is resolved against the workspace root.")
   @sandboxed
+  @file
   path: Path;
 
   @doc("Line number to start reading from, counting from 0.")

@@ -1,12 +1,7 @@
-import os
-import posixpath
-import stat
-from pathlib import Path
 from typing import Self, override
 
-from sandbox.spec import Denied
 from tool_io.spec.editor import Editor
-from tool_io.spec.errors import FileNotFound, NotAFile, NotText
+from tool_io.spec.errors import NotText
 from tool_io.spec.read import OffsetOutOfRange, ReadInput, ReadResult
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
 
@@ -39,18 +34,6 @@ class LocalEditor(Editor):
             in the file.
         """
 
-        path: Path = Path(posixpath.normpath(self.sandbox.root / arguments.path))
-
-        try:
-            status: os.stat_result = path.stat()
-        except PermissionError:
-            raise Denied(path=path)
-        except (FileNotFoundError, NotADirectoryError):
-            raise FileNotFound(path=path)
-
-        if not stat.S_ISREG(status.st_mode):
-            raise NotAFile(path=path)
-
         stop: int | None = (
             None if arguments.limit is None else arguments.offset + arguments.limit
         )
@@ -60,7 +43,7 @@ class LocalEditor(Editor):
         truncated: bool = False
 
         try:
-            with path.open("rb") as file:
+            with arguments.path.open("rb") as file:
                 for raw in file:
                     if stop is not None and index >= stop:
                         break
@@ -81,16 +64,14 @@ class LocalEditor(Editor):
                         truncated: bool = truncated or cut != line
 
                     index: int = index + 1
-        except PermissionError:
-            raise Denied(path=path)
         except UnicodeDecodeError:
-            raise NotText(path=path)
+            raise NotText(path=arguments.path)
 
         if index < arguments.offset:
             raise OffsetOutOfRange(offset=arguments.offset, total_lines=index)
 
         return ReadResult(
-            path=path,
+            path=arguments.path,
             content="\n".join(kept),
             start_line=arguments.offset,
             end_line=arguments.offset + len(kept),
@@ -115,38 +96,19 @@ class LocalEditor(Editor):
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
         """
 
-        path: Path = Path(posixpath.normpath(self.sandbox.root / arguments.path))
-
         if arguments.old_string == arguments.new_string:
             raise NoChange(text=arguments.new_string)
 
         try:
-            status: os.stat_result = path.stat()
-        except PermissionError:
-            raise Denied(path=path)
-        except (FileNotFoundError, NotADirectoryError):
-            raise FileNotFound(path=path)
-
-        if not stat.S_ISREG(status.st_mode):
-            raise NotAFile(path=path)
-
-        try:
-            text: str = path.read_bytes().decode("utf-8")
-        except PermissionError:
-            raise Denied(path=path)
+            text: str = arguments.path.read_bytes().decode("utf-8")
         except UnicodeDecodeError:
-            raise NotText(path=path)
+            raise NotText(path=arguments.path)
 
         replacements: int = text.count(arguments.old_string)
 
         if replacements > 0:
-            try:
-                path.write_bytes(
-                    text.replace(arguments.old_string, arguments.new_string).encode(
-                        "utf-8"
-                    )
-                )
-            except PermissionError:
-                raise Denied(path=path)
+            arguments.path.write_bytes(
+                text.replace(arguments.old_string, arguments.new_string).encode("utf-8")
+            )
 
-        return UpdateResult(path=path, replacements=replacements)
+        return UpdateResult(path=arguments.path, replacements=replacements)

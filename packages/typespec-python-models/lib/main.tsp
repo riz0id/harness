@@ -20,3 +20,5 @@ extern dec effect(target: Operation, effect: valueof Effect);
 extern dec withContext(target: Interface, type: Scalar);
 
 extern dec sandboxed(target: ModelProperty);
+
+extern dec file(target: ModelProperty);

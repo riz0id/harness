@@ -1,12 +1,11 @@
-from abc import ABC, abstractmethod
-from collections.abc import Callable
-from functools import wraps
-from typing import Self
-
-from sandbox import Access, Sandbox
-
 from ..read import ReadInput, ReadResult
 from ..update import UpdateInput, UpdateResult
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import replace
+from functools import wraps
+from sandbox import Access, Sandbox
+from typing import Self
 
 
 class Editor(ABC):
@@ -17,13 +16,9 @@ class Editor(ABC):
 
     def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        if "read" in cls.__dict__ and not getattr(
-            cls.__dict__["read"], "__isabstractmethod__", False
-        ):
+        if "read" in cls.__dict__ and not getattr(cls.__dict__["read"], "__isabstractmethod__", False):
             setattr(cls, "read", check_read(cls.__dict__["read"]))
-        if "update" in cls.__dict__ and not getattr(
-            cls.__dict__["update"], "__isabstractmethod__", False
-        ):
+        if "update" in cls.__dict__ and not getattr(cls.__dict__["update"], "__isabstractmethod__", False):
             setattr(cls, "update", check_update(cls.__dict__["update"]))
 
     @abstractmethod
@@ -35,23 +30,17 @@ class Editor(ABC):
         """Replace exact text in a text file in the workspace."""
 
 
-def check_read(
-    read: Callable[[Editor, ReadInput], ReadResult],
-) -> Callable[[Editor, ReadInput], ReadResult]:
+def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Editor, ReadInput], ReadResult]:
     @wraps(read)
     def checked(self: Editor, arguments: ReadInput) -> ReadResult:
-        self.sandbox.check(arguments.path, Access.READ)
-        return read(self, arguments)
+        return read(self, replace(arguments, path=self.sandbox.check_file(arguments.path, Access.READ)))
 
     return checked
 
 
-def check_update(
-    update: Callable[[Editor, UpdateInput], UpdateResult],
-) -> Callable[[Editor, UpdateInput], UpdateResult]:
+def check_update(update: Callable[[Editor, UpdateInput], UpdateResult]) -> Callable[[Editor, UpdateInput], UpdateResult]:
     @wraps(update)
     def checked(self: Editor, arguments: UpdateInput) -> UpdateResult:
-        self.sandbox.check(arguments.path, Access.WRITE)
-        return update(self, arguments)
+        return update(self, replace(arguments, path=self.sandbox.check_file(arguments.path, Access.WRITE)))
 
     return checked

@@ -46,7 +46,7 @@ import {
   unsupported,
   type Context,
 } from "./context.js";
-import { getContext, getEffect, getPrint, getPythonType, isSandboxed, PRINT_TOKENS } from "./decorators.js";
+import { getContext, getEffect, getPrint, getPythonType, isFile, isSandboxed, PRINT_TOKENS } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
 
 interface Declarations {
@@ -67,6 +67,7 @@ interface OperationSpec {
   input: Model;
   output: Type;
   checked: ModelProperty[];
+  files: ModelProperty[];
   effect: EnumMember | undefined;
 }
 
@@ -337,7 +338,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
   addImport(ctx, "typing", "Self");
   const context = getContext(ctx.program, type);
   const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, type, operation) ?? []);
-  const checked = specs.filter((spec) => spec.checked.length > 0);
+  const checked = specs.filter((spec) => spec.checked.length > 0 || spec.files.length > 0);
   const attribute = context ? constantName(context.name).toLowerCase() : "";
   const body = [
     ...docLines(getDoc(ctx.program, type)),
@@ -390,12 +391,31 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
       ? [`        if arguments.${property.name} is not None:`, `            ${call}`]
       : [`        ${call}`];
   });
+  const files = spec.files.map((property) => {
+    const call = `self.${attribute}.check_file(arguments.${property.name}, ${effect})`;
+    return property.optional && !property.defaultValue
+      ? `${property.name}=None if arguments.${property.name} is None else ${call}`
+      : `${property.name}=${call}`;
+  });
+  if (files.length) {
+    addImport(ctx, "dataclasses", "replace");
+    addImport(ctx, "sandbox.spec", "Denied");
+  }
+  const call = files.length
+    ? [
+        `        arguments: ${input} = replace(arguments, ${files.join(", ")})`,
+        "        try:",
+        `            return ${name}(self, arguments)`,
+        "        except PermissionError:",
+        `            raise Denied(path=arguments.${spec.files[0].name})`,
+      ]
+    : [`        return ${name}(self, arguments)`];
   return [
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
     `    @wraps(${name})`,
     `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
     ...checks,
-    `        return ${name}(self, arguments)`,
+    ...call,
     "",
     "    return checked",
   ].join("\n");
@@ -412,15 +432,22 @@ function operationSpec(ctx: Context, type: Interface, operation: Operation): Ope
     reportDiagnostic(ctx.program, { code: "unsupported-operation", format: { name: operation.name }, target: operation });
     return undefined;
   }
-  const checked = [...input.properties.values()].filter((property) => isSandboxed(ctx.program, property));
+  const properties = [...input.properties.values()];
+  for (const property of properties) {
+    if (isFile(ctx.program, property) && !isSandboxed(ctx.program, property)) {
+      reportDiagnostic(ctx.program, { code: "file-not-sandboxed", format: { name: property.name }, target: property });
+    }
+  }
+  const checked = properties.filter((property) => isSandboxed(ctx.program, property) && !isFile(ctx.program, property));
+  const files = properties.filter((property) => isSandboxed(ctx.program, property) && isFile(ctx.program, property));
   const effect = getEffect(ctx.program, operation);
-  if (checked.length && effect === undefined) {
+  if ((checked.length || files.length) && effect === undefined) {
     reportDiagnostic(ctx.program, { code: "missing-effect", format: { name: operation.name }, target: operation });
   }
-  if (checked.length && getContext(ctx.program, type) === undefined) {
+  if ((checked.length || files.length) && getContext(ctx.program, type) === undefined) {
     reportDiagnostic(ctx.program, { code: "missing-context", format: { name: type.name }, target: type });
   }
-  return { operation, input, output: outputs[0], checked, effect };
+  return { operation, input, output: outputs[0], checked, files, effect };
 }
 
 function renderPrint(ctx: Context, template: string): string[] {

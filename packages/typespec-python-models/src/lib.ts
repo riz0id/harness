@@ -49,6 +49,10 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: { default: paramMessage`Interface '${"name"}' has sandboxed fields but no @withContext.` },
     },
+    "file-not-sandboxed": {
+      severity: "error",
+      messages: { default: paramMessage`Field '${"name"}' is marked @file but not @sandboxed.` },
+    },
     "missing-python-module": {
       severity: "error",
       messages: { default: paramMessage`No [tool.uv.build-backend] module-name found for '${"path"}'.` },
@@ -64,6 +68,9 @@ export const $lib = createTypeSpecLibrary({
     effect: { description: "Effect of a tool operation on its environment." },
     context: { description: "Scalar whose value an interface's generated class is constructed with." },
     sandboxed: { description: "Input fields checked against the context before an operation runs." },
+    file: {
+      description: "Input fields that must name an existing regular file, checked against the context before an operation runs.",
+    },
   },
 });
 

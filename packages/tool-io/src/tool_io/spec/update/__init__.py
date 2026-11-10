@@ -6,7 +6,6 @@ from typing import Self, override
 @dataclass(kw_only=True)
 class UpdateInput:
     """Arguments for one call of the update tool."""
-
     path: Path
     """Path of the file to update. A relative path is resolved against the workspace root."""
     old_string: str
@@ -18,7 +17,6 @@ class UpdateInput:
 @dataclass(kw_only=True)
 class UpdateResult:
     """The outcome of a successful update."""
-
     path: Path
     """The path that was updated, resolved against the workspace root."""
     replacements: int
@@ -33,7 +31,6 @@ class UpdateError(Exception):
 @dataclass(kw_only=True)
 class NoChange(UpdateError):
     """`old_string` and `new_string` are the same, so the update would change nothing."""
-
     text: str
     """The text to put in place of `old_string`. Must differ from `old_string`."""
 

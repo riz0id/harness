@@ -9,6 +9,7 @@ namespace ToolIO.Tools.Update;
 model UpdateInput {
   @doc("Path of the file to update. A relative path is resolved against the workspace root.")
   @sandboxed
+  @file
   path: Path;
 
   @doc("The exact text to replace, matched character for character, including whitespace and indentation.")

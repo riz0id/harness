@@ -6,7 +6,6 @@ from typing import Self, override
 @dataclass(kw_only=True)
 class ReadInput:
     """Arguments for one call of the read tool."""
-
     path: Path
     """Path of the file to read. A relative path is resolved against the workspace root."""
     offset: int = 0
@@ -24,7 +23,6 @@ class ReadInput:
 @dataclass(kw_only=True)
 class ReadResult:
     """A range of lines read from a text file."""
-
     path: Path
     """The path that was read, resolved against the workspace root."""
     content: str
@@ -47,7 +45,6 @@ class ReadError(Exception):
 @dataclass(kw_only=True)
 class OffsetOutOfRange(ReadError):
     """`offset` is greater than `total_lines`."""
-
     offset: int
     """The `offset` the call was made with."""
     total_lines: int

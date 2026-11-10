@@ -1,4 +1,6 @@
+import os
 import posixpath
+import stat
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -13,7 +15,7 @@ from sandbox.entry import (
     SandboxEntry,
     SymlinkEntry,
 )
-from sandbox.spec import Denied
+from sandbox.spec import Denied, FileNotFound, NotAFile
 
 __all__: list[str] = [
     "Access",
@@ -200,3 +202,36 @@ class Sandbox:
 
         if not self.allows(path, access):
             raise Denied(path=path)
+
+    def check_file(self: Self, path: Path, access: Access) -> Path:
+        """
+        Require that *path* names an existing regular file that this sandbox
+        grants every right in *access* for.
+
+        :param path: The path to resolve, relative to :attr:`root` if it is not
+            absolute.
+        :type path: ~pathlib.Path
+        :param access: The rights to require.
+        :type access: ~sandbox.access.Access
+        :returns: The normalized absolute form of *path*.
+        :rtype: ~pathlib.Path
+        :raises Denied: If *path* escapes :attr:`root`, is not granted all
+            rights in *access*, or the operating system denies access to it.
+        :raises FileNotFound: If no file exists at *path*.
+        :raises NotAFile: If *path* names a directory or another non-file entry.
+        """
+
+        resolved: Path = normalize_path(path, self.root)
+        self.check(resolved, access)
+
+        try:
+            status: os.stat_result = resolved.stat()
+        except PermissionError:
+            raise Denied(path=resolved)
+        except (FileNotFoundError, NotADirectoryError):
+            raise FileNotFound(path=resolved)
+
+        if not stat.S_ISREG(status.st_mode):
+            raise NotAFile(path=resolved)
+
+        return resolved

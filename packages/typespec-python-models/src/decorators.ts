@@ -23,6 +23,7 @@ export const $decorators = {
     effect: $effect,
     withContext: $withContext,
     sandboxed: $sandboxed,
+    file: $file,
   },
 };
 
@@ -79,6 +80,14 @@ export function $sandboxed(context: DecoratorContext, target: ModelProperty): vo
 
 export function isSandboxed(program: Program, property: ModelProperty): boolean {
   return program.stateSet($lib.stateKeys.sandboxed).has(property);
+}
+
+export function $file(context: DecoratorContext, target: ModelProperty): void {
+  context.program.stateSet($lib.stateKeys.file).add(target);
+}
+
+export function isFile(program: Program, property: ModelProperty): boolean {
+  return program.stateSet($lib.stateKeys.file).has(property);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {

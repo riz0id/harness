@@ -14,3 +14,19 @@ model Denied {
   @doc("The path that access was denied to.")
   path: Path;
 }
+
+@error
+@doc("No file exists at the path.")
+@print("no file exists at {path}")
+model FileNotFound {
+  @doc("Path the file was expected at, resolved against the workspace root.")
+  path: Path;
+}
+
+@error
+@doc("The path names a directory or another non-file entry.")
+@print("{path} is not a regular file")
+model NotAFile {
+  @doc("Path that is not a regular file, resolved against the workspace root.")
+  path: Path;
+}
