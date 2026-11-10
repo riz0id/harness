@@ -1,17 +1,17 @@
 from typing import Self, override
 
-from tool_io.spec.editor import Editor
+import tool_io.spec.editor as Spec
 from tool_io.spec.errors import NotText
 from tool_io.spec.read import OffsetOutOfRange, ReadInput, ReadResult
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
 
-__all__: list[str] = ["LocalEditor"]
+__all__: list[str] = ["Editor"]
 
 MAX_BYTES: int = 256 * 1024
 MAX_LINE_LENGTH: int = 2000
 
 
-class LocalEditor(Editor):
+class Editor(Spec.Editor):
     """
     Read and update files on the local filesystem under the root of :attr:`sandbox`.
     """
