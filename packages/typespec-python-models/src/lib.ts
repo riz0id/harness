@@ -71,6 +71,7 @@ export const $lib = createTypeSpecLibrary({
     file: {
       description: "Input fields that must name an existing regular file, checked against the context before an operation runs.",
     },
+    nonempty: { description: "String and list fields that must not be empty." },
   },
 });
 

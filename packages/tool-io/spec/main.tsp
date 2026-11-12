@@ -3,6 +3,7 @@ import "sandbox";
 import "./tools/read.tsp";
 import "./tools/update.tsp";
 import "./tools/write.tsp";
+import "./tools/search.tsp";
 import "./tools/editor.tsp";
 
 using TypeSpecPythonModels;

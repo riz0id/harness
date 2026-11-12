@@ -3,6 +3,7 @@ import "../errors.tsp";
 import "./read.tsp";
 import "./update.tsp";
 import "./write.tsp";
+import "./search.tsp";
 
 using TypeSpecPythonModels;
 using Sandbox;
@@ -10,6 +11,7 @@ using ToolIO.Errors;
 using ToolIO.Tools.Read;
 using ToolIO.Tools.Update;
 using ToolIO.Tools.Write;
+using ToolIO.Tools.Search;
 
 namespace ToolIO.Tools.TextEditor;
 
@@ -27,4 +29,8 @@ interface Editor {
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   @effect(Effect.WRITE)
   write(...WriteInput): WriteResult | PathTakenError | Denied;
+
+  @doc("Search the files in the workspace whose paths match a glob for the lines that match a regular expression.")
+  @effect(Effect.READ)
+  search(...SearchInput): SearchResult | Denied | InvalidPatternError;
 }

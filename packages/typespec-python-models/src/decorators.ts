@@ -24,6 +24,7 @@ export const $decorators = {
     withContext: $withContext,
     sandboxed: $sandboxed,
     file: $file,
+    nonempty: $nonempty,
   },
 };
 
@@ -88,6 +89,14 @@ export function $file(context: DecoratorContext, target: ModelProperty): void {
 
 export function isFile(program: Program, property: ModelProperty): boolean {
   return program.stateSet($lib.stateKeys.file).has(property);
+}
+
+export function $nonempty(context: DecoratorContext, target: ModelProperty): void {
+  context.program.stateSet($lib.stateKeys.nonempty).add(target);
+}
+
+export function isNonempty(program: Program, property: ModelProperty): boolean {
+  return program.stateSet($lib.stateKeys.nonempty).has(property);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {

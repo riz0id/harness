@@ -1,5 +1,7 @@
-from dataclasses import dataclass
+import posixpath
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Self, override
 
 from sandbox.access import Access
 
@@ -16,6 +18,24 @@ class SandboxEntry:
     path: Path
     access: Access
 
+    def normalize_entry(self: Self, root: Path) -> Self:
+        """
+        Rewrite this entry so that the paths it holds are absolute.
+
+        The path of this entry is resolved against *root* and normalized
+        lexically, without consulting the filesystem. Fields that hold no path
+        are carried over unchanged.
+
+        :param root: The directory that the paths of this entry are resolved
+            against.
+        :type root: ~pathlib.Path
+        :returns: An entry granting the same rights as this entry by absolute
+            paths.
+        :rtype: ~typing.Self
+        """
+
+        return replace(self, path=Path(posixpath.normpath(root / self.path)))
+
 
 @dataclass(frozen=True, slots=True)
 class FileEntry(SandboxEntry):
@@ -30,3 +50,25 @@ class DirectoryEntry(SandboxEntry):
 @dataclass(frozen=True, slots=True)
 class SymlinkEntry(SandboxEntry):
     target: Path
+
+    @override
+    def normalize_entry(self: Self, root: Path) -> Self:
+        """
+        Rewrite this entry so that the paths it holds are absolute.
+
+        The path of this entry is resolved against *root* and normalized
+        lexically, without consulting the filesystem. The target is resolved
+        against the directory holding the symlink, as it would be on disk.
+
+        :param root: The directory that the paths of this entry are resolved
+            against.
+        :type root: ~pathlib.Path
+        :returns: An entry granting the same rights as this entry by absolute
+            paths.
+        :rtype: ~typing.Self
+        """
+
+        path: Path = Path(posixpath.normpath(root / self.path))
+        target: Path = Path(posixpath.normpath(path.parent / self.target))
+
+        return replace(self, path=path, target=target)

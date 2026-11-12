@@ -1,10 +1,20 @@
+import errno
+import os
+import re
 from pathlib import Path
 from typing import Self, override
 
 import tool_io.spec.editor as Spec
-from sandbox import normalize_path
+from sandbox import Access
 from tool_io.spec.errors import NotText
 from tool_io.spec.read import OffsetOutOfRange, ReadInput, ReadResult
+from tool_io.spec.search import (
+    InvalidPatternError,
+    SearchInput,
+    SearchMatch,
+    SearchResult,
+    SourceLocation,
+)
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
 from tool_io.spec.write import PathTakenError, WriteInput, WriteResult
 
@@ -122,6 +132,8 @@ class Editor(Spec.Editor):
         Create a text file, or replace all of the text in one, in the workspace of
         :attr:`sandbox`.
 
+        Any parent directories of the path that do not exist are created first.
+
         :param arguments: The arguments of the call.
         :type arguments: ~tool_io.spec.write.WriteInput
         :returns: The path written.
@@ -130,13 +142,93 @@ class Editor(Spec.Editor):
             the path escapes the sandbox root.
         :raises PathTakenError: If the path is already taken by an entry that is
             not a regular file.
+        :raises NotADirectoryError: If a parent path of the path is taken by an
+            entry that is not a directory.
         """
 
-        path: Path = normalize_path(arguments.path, self.sandbox.root)
+        if arguments.path.exists() and not arguments.path.is_file():
+            raise PathTakenError(path=arguments.path)
 
-        if path.exists() and not path.is_file():
-            raise PathTakenError(path=path)
+        try:
+            arguments.path.parent.mkdir(parents=True, exist_ok=True)
+            arguments.path.write_bytes(arguments.content.encode("utf-8"))
+            return WriteResult(path=arguments.path)
+        except FileExistsError, NotADirectoryError:
+            blocking: Path = next(
+                (
+                    parent
+                    for parent in reversed(arguments.path.parents)
+                    if parent.exists() and not parent.is_dir()
+                ),
+                arguments.path.parent,
+            )
+            error: NotADirectoryError = NotADirectoryError(
+                errno.ENOTDIR, os.strerror(errno.ENOTDIR)
+            )
+            error.filename = str(blocking)
+            raise error
 
-        path.write_bytes(arguments.content.encode("utf-8"))
+    @override
+    def search(self: Self, arguments: SearchInput) -> SearchResult:
+        """
+        Search the files in the workspace of :attr:`sandbox` whose paths match a
+        glob for the lines that match a regular expression.
 
-        return WriteResult(path=path)
+        Lines are numbered from 1, and columns and offsets count characters from
+        0. Files that are not valid UTF-8 text are skipped.
+
+        :param arguments: The arguments of the call.
+        :type arguments: ~tool_io.spec.search.SearchInput
+        :returns: The matches found, ordered by path, line, and position in the
+            line, and whether they were cut short at the limit.
+        :rtype: ~tool_io.spec.search.SearchResult
+        :raises Denied: If the glob escapes the sandbox root, the sandbox does not
+            grant read access to a file it matches, or the operating system
+            denies access to one.
+        :raises InvalidPatternError: If the pattern is not a valid regular
+            expression.
+        """
+
+        try:
+            regex: re.Pattern[str] = re.compile(
+                arguments.pattern,
+                re.NOFLAG if arguments.case_sensitive else re.IGNORECASE,
+            )
+        except re.error:
+            raise InvalidPatternError(pattern=arguments.pattern)
+
+        matches: list[SearchMatch] = []
+
+        for path in sorted(self.sandbox.expand(arguments.glob, Access.READ)):
+            found: list[SearchMatch] = []
+            start: int = 0
+
+            try:
+                with path.open("rb") as file:
+                    for index, raw in enumerate(file):
+                        text: str = raw.decode("utf-8")
+                        line: str = text.removesuffix("\n").removesuffix("\r")
+
+                        for hit in regex.finditer(line):
+                            found.append(
+                                SearchMatch(
+                                    path=path,
+                                    location=SourceLocation(
+                                        line=index + 1,
+                                        column=hit.start(),
+                                        offset=start + hit.start(),
+                                    ),
+                                    text=hit.group(),
+                                )
+                            )
+
+                        start: int = start + len(text)
+            except UnicodeDecodeError:
+                continue
+
+            matches: list[SearchMatch] = matches + found
+
+            if arguments.limit is not None and len(matches) > arguments.limit:
+                return SearchResult(matches=matches[: arguments.limit], truncated=True)
+
+        return SearchResult(matches=matches, truncated=False)

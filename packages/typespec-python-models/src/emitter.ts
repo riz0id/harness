@@ -46,7 +46,16 @@ import {
   unsupported,
   type Context,
 } from "./context.js";
-import { getContext, getEffect, getPrint, getPythonType, isFile, isSandboxed, PRINT_TOKENS } from "./decorators.js";
+import {
+  getContext,
+  getEffect,
+  getPrint,
+  getPythonType,
+  isFile,
+  isNonempty,
+  isSandboxed,
+  PRINT_TOKENS,
+} from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
 
 interface Declarations {
@@ -302,7 +311,10 @@ function renderModel(ctx: Context, model: Model): string {
 function renderBounds(ctx: Context, model: Model): string[] {
   const bounded = (type: Model): ModelProperty[] =>
     [...type.properties.values()].filter(
-      (property) => getMinValue(ctx.program, property) !== undefined || getMaxValue(ctx.program, property) !== undefined,
+      (property) =>
+        getMinValue(ctx.program, property) !== undefined ||
+        getMaxValue(ctx.program, property) !== undefined ||
+        isNonempty(ctx.program, property),
     );
   const checks = bounded(model).flatMap((property) => {
     const { name } = property;
@@ -310,6 +322,9 @@ function renderBounds(ctx: Context, model: Model): string[] {
     const min = getMinValue(ctx.program, property);
     const max = getMaxValue(ctx.program, property);
     return [
+      ...(isNonempty(ctx.program, property)
+        ? [`        if ${guard}len(self.${name}) == 0:`, `            raise ValueError("${name} must not be empty")`]
+        : []),
       ...(min === undefined
         ? []
         : [`        if ${guard}self.${name} < ${min}:`, `            raise ValueError("${name} must be at least ${min}")`]),
@@ -385,37 +400,40 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
   const output = pyType(ctx, spec.output);
   const signature = `Callable[[${type.name}, ${input}], ${output}]`;
   const effect = spec.effect ? pyLiteral(ctx, spec.effect) : "None";
-  const checks = spec.checked.flatMap((property) => {
-    const call = `self.${attribute}.check(arguments.${property.name}, ${effect})`;
-    return property.optional && !property.defaultValue
-      ? [`        if arguments.${property.name} is not None:`, `            ${call}`]
-      : [`        ${call}`];
-  });
-  const files = spec.files.map((property) => {
-    const call = `self.${attribute}.check_file(arguments.${property.name}, ${effect})`;
+  const replaced = [
+    ...spec.checked.map((property) => ({ property, method: "check" })),
+    ...spec.files.map((property) => ({ property, method: "check_file" })),
+  ].map(({ property, method }) => {
+    const call = `self.${attribute}.${method}(arguments.${property.name}, ${effect})`;
     return property.optional && !property.defaultValue
       ? `${property.name}=None if arguments.${property.name} is None else ${call}`
       : `${property.name}=${call}`;
   });
-  if (files.length) {
-    addImport(ctx, "dataclasses", "replace");
-    addImport(ctx, "sandbox.spec", "Denied");
-  }
-  const call = files.length
-    ? [
-        `        arguments: ${input} = replace(arguments, ${files.join(", ")})`,
-        "        try:",
-        `            return ${name}(self, arguments)`,
-        "        except PermissionError:",
-        `            raise Denied(path=arguments.${spec.files[0].name})`,
-      ]
-    : [`        return ${name}(self, arguments)`];
+  const fallback = [...spec.checked, ...spec.files].map((property) => {
+    const path = `Path(str(arguments.${property.name}))`;
+    return property.optional && !property.defaultValue
+      ? `*([] if arguments.${property.name} is None else [${path}])`
+      : path;
+  });
+  addImport(ctx, "dataclasses", "replace");
+  addImport(ctx, "sandbox.spec", "Denied");
+  addImport(ctx, "pathlib", "Path");
+  if (spec.files.length > 0) addImport(ctx, "sandbox.spec", "FileNotFound");
   return [
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
     `    @wraps(${name})`,
     `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
-    ...checks,
-    ...call,
+    `        arguments: ${input} = replace(arguments, ${replaced.join(", ")})`,
+    "        try:",
+    `            return ${name}(self, arguments)`,
+    "        except PermissionError as error:",
+    `            raise Denied(paths=[Path(error.filename)] if error.filename is not None else [${fallback.join(", ")}])`,
+    ...(spec.files.length > 0
+      ? [
+          "        except FileNotFoundError as error:",
+          `            raise FileNotFound(path=Path(error.filename) if error.filename is not None else Path(str(arguments.${spec.files[0].name})))`,
+        ]
+      : []),
     "",
     "    return checked",
   ].join("\n");

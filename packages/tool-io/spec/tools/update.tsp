@@ -13,6 +13,7 @@ model UpdateInput {
   path: Path;
 
   @doc("The exact text to replace, matched character for character, including whitespace and indentation.")
+  @nonempty
   old_string: string;
 
   @doc("The text to put in place of `old_string`. Must differ from `old_string`.")

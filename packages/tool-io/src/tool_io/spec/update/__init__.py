@@ -13,6 +13,10 @@ class UpdateInput:
     new_string: str
     """The text to put in place of `old_string`. Must differ from `old_string`."""
 
+    def __post_init__(self: Self) -> None:
+        if len(self.old_string) == 0:
+            raise ValueError("old_string must not be empty")
+
 
 @dataclass(kw_only=True)
 class UpdateResult:

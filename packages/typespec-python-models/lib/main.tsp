@@ -22,3 +22,5 @@ extern dec withContext(target: Interface, type: Scalar);
 extern dec sandboxed(target: ModelProperty);
 
 extern dec file(target: ModelProperty);
+
+extern dec nonempty(target: ModelProperty);
