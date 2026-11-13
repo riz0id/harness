@@ -4,8 +4,7 @@ version = "0.0.0"
 description = "Dynamic sandboxing of agent filesystem access"
 requires-python = ">=3.14"
 dependencies = [
-  "pygtrie>=2.6.2", 
-  "rosetree>=0.3"
+  "pygtrie>=2.6.2",
 ]
 
 [build-system]

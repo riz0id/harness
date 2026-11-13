@@ -1,6 +1,6 @@
 # `tool-io`
 
-The `tool-io` package manages MCP tool calls made by a model.
+The `tool-io` package defines the file tools a model can call (read, update, write and search) and runs them inside a `sandbox`.
 
 ## Development
 
@@ -8,7 +8,7 @@ The `tool-io` package manages MCP tool calls made by a model.
 
 ```sh
 $ nix develop
-$ uv build --package model-io
+$ uv build --package tool-io
 ```
 
 #### Rebuild TypeSpec `dist/`

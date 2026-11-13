@@ -5,7 +5,7 @@
       "Bash(ls:*)",
       "Bash(ls *)",
       "WebSearch",
-      "Fetch"
+      "WebFetch"
     ],
     "deny": [
       "Bash(git)",

@@ -222,6 +222,18 @@ wheels = [
 ]
 
 [[package]]
+name = "httpdate"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "leapseconds" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5d/8b/d7b18d45eeee13964c4bda9eb2dd7921fa9cd3ae4f9d1373eaff8b753dd0/httpdate-1.2.0.tar.gz", hash = "sha256:6193785e6f195c080a8c2aee1c74cbffb02000be4e69b22cc6e8171a5c5783f4", size = 10839, upload-time = "2023-04-09T19:09:50.205Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/b7/bebe9e60e89b38b4f0b57e152e7bb69d0d4f1b84c190487f528d38e7f5e2/httpdate-1.2.0-py3-none-any.whl", hash = "sha256:d383a5345a32d8115ab0ff333e6522690b4ce7474efc81598dda91dd41713a0a", size = 8999, upload-time = "2023-04-09T19:09:48.713Z" },
+]
+
+[[package]]
 name = "httpx2"
 version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -411,6 +423,15 @@ wheels = [
 ]
 
 [[package]]
+name = "leapseconds"
+version = "2023.4.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7f/8d/c0699181e0c17582033e7bf0f562152d16a73338d6d7b64d79c4b4c4498c/leapseconds-2023.4.0.tar.gz", hash = "sha256:5d350d2c2177132a7699f326b39d2a3e81a1fc6c418ca72d1be2ed3ff360fa36", size = 6553, upload-time = "2023-04-09T19:02:21.943Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cf/ee/0aadd5c0af342539296f39c22935375b5edad2f9eecf1905d31b0f226afd/leapseconds-2023.4.0-py3-none-any.whl", hash = "sha256:59d38c5cbc72b70f1fc01ff1a7cd110fc4d42e7b312cce6624e5827396773026", size = 4314, upload-time = "2023-04-09T19:02:20.4Z" },
+]
+
+[[package]]
 name = "llm-harness"
 version = "0.0.0"
 source = { virtual = "." }
@@ -513,7 +534,7 @@ version = "0.0.0"
 source = { editable = "packages/model-io" }
 dependencies = [
     { name = "anthropic" },
-    { name = "sandbox" },
+    { name = "httpdate" },
 ]
 
 [package.dev-dependencies]
@@ -525,7 +546,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.6.0" },
-    { name = "sandbox", editable = "packages/sandbox" },
+    { name = "httpdate", specifier = ">=1.2.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -710,24 +731,11 @@ wheels = [
 ]
 
 [[package]]
-name = "rosetree"
-version = "0.3.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/62/36/f3be02f60561b32f6f0b95e63a30c324ca7d628c0524d9ff0e39933b1f3b/rosetree-0.3.0.tar.gz", hash = "sha256:192a871951edc2ad60aece936779398ed601a5004887744ff44d039731f86647", size = 22639, upload-time = "2026-09-13T00:21:24.701Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e3/de/cd2360c7585e6024103845fe6918b97ff980a5a62187a32bf8582daac985/rosetree-0.3.0-py3-none-any.whl", hash = "sha256:ac31587eefd4161825447bea4fa61a8d440fa8433290cb4bb7db533bc3c9a984", size = 25149, upload-time = "2026-09-13T00:21:23.599Z" },
-]
-
-[[package]]
 name = "sandbox"
 version = "0.0.0"
 source = { editable = "packages/sandbox" }
 dependencies = [
     { name = "pygtrie" },
-    { name = "rosetree" },
 ]
 
 [package.dev-dependencies]
@@ -737,10 +745,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "pygtrie", specifier = ">=2.6.2" },
-    { name = "rosetree", specifier = ">=0.3" },
-]
+requires-dist = [{ name = "pygtrie", specifier = ">=2.6.2" }]
 
 [package.metadata.requires-dev]
 dev = [

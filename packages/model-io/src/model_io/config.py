@@ -23,14 +23,18 @@ def first[T](*values: T | None, default: T) -> T:
 
 
 def expect[T](value: Any, kind: type[T], setting: str) -> T:
-    if isinstance(value, kind):
+    if isinstance(value, kind) and (kind is bool or not isinstance(value, bool)):
         return value
     else:
         raise ConfigError(setting, kind.__name__, type(value).__name__)
 
 
-def expect_number(value: Any, setting: str) -> float:
+def expect_positive_number(value: Any, setting: str) -> float:
     match value:
+        case bool():
+            raise ConfigError(setting, "float", "bool")
+        case int() | float() if value < 0:
+            raise ConfigError(setting, "non-negative", str(value))
         case int() | float():
             return float(value)
         case _:
@@ -58,7 +62,7 @@ def read_timeout(table: Any) -> Timeout:
     for name, value in settings.items():
         match name:
             case "connect" | "read" | "write" | "pool":
-                parts[name] = expect_number(value, f"timeout.{name}")
+                parts[name] = expect_positive_number(value, f"timeout.{name}")
             case _:
                 raise ConfigError(f"timeout.{name}", "a known setting", "unknown")
 
@@ -72,9 +76,14 @@ def read_retry_policy(table: Any) -> RetryPolicy:
     for name, value in settings.items():
         match name:
             case "retry_limit":
-                options[name] = expect(value, int, f"retry.{name}")
+                retry_limit: int = expect(value, int, f"retry.{name}")
+
+                if retry_limit < 0:
+                    raise ConfigError(f"retry.{name}", "non-negative", str(retry_limit))
+
+                options[name] = retry_limit
             case "base_delay" | "max_delay":
-                options[name] = expect_number(value, f"retry.{name}")
+                options[name] = expect_positive_number(value, f"retry.{name}")
             case "retryable_status_codes":
                 options[name] = frozenset(expect_list(value, int, f"retry.{name}"))
             case "retryable_error_types":
@@ -114,7 +123,9 @@ class ClientConfig:
         retry_policy: RetryPolicy | None = None,
     ) -> Self:
         file: dict[str, Any] = (
-            tomllib.loads(path.read_text()) if isinstance(path, Path) else {}
+            tomllib.loads(path.read_text(encoding="utf-8"))
+            if isinstance(path, Path)
+            else {}
         )
 
         check_settings(file)
@@ -123,7 +134,7 @@ class ClientConfig:
             api_key=expect(
                 value=first(
                     api_key,
-                    os.environ.get("ANTHROPIC_API_KEY"),
+                    os.environ.get("ANTHROPIC_API_KEY") or None,
                     file.get("api_key"),
                     default=None,
                 ),

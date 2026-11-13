@@ -1,5 +1,6 @@
 {
   lib,
+  git,
   runCommand,
   writeShellApplication,
   typespec-python-models,
@@ -38,9 +39,11 @@ let
 in
 writeShellApplication {
   inherit name;
+  runtimeInputs = [ git ];
   text = ''
-    mkdir -p ${output}
-    cp -R ${types}/spec/. ${output}
-    chmod -R u+w ${output}
+    root="$(git rev-parse --show-toplevel)"
+    mkdir -p "$root/${output}"
+    cp -R ${types}/spec/. "$root/${output}"
+    chmod -R u+w "$root/${output}"
   '';
 }
