@@ -18,7 +18,7 @@ model SearchInput {
   @doc("Whether `pattern` matches letters only in the same case.")
   case_sensitive?: boolean = false;
 
-  @doc("Most matches to return. When absent, every match is returned.")
+  @doc("Most matches to return. When absent, every match is returned, however many there are.")
   @minValue(1)
   limit?: int32;
 }
@@ -46,7 +46,7 @@ model SearchMatch {
   @doc("Location of the first character of the match.")
   location: SourceLocation;
 
-  @doc("The text that `pattern` matched.")
+  @doc("The text that `pattern` matched, in full, however long it is.")
   text: string;
 }
 

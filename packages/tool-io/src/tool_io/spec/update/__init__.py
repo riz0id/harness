@@ -7,7 +7,7 @@ from typing import Self, override
 class UpdateInput:
     """Arguments for one call of the update tool."""
     path: Path
-    """Path of the file to update. A relative path is resolved against the workspace root."""
+    """Path of the file to update. A relative path is resolved against the workspace root. The file is read and rewritten in full, however large it is."""
     old_string: str
     """The exact text to replace, matched character for character, including whitespace and indentation."""
     new_string: str

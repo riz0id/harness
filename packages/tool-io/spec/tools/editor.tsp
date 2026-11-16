@@ -1,9 +1,9 @@
 import "typespec-python-models";
 import "../errors.tsp";
-import "./read.tsp";
-import "./update.tsp";
-import "./write.tsp";
-import "./search.tsp";
+import "./editor/read.tsp";
+import "./editor/update.tsp";
+import "./editor/write.tsp";
+import "./editor/search.tsp";
 
 using TypeSpecPythonModels;
 using Sandbox;
@@ -18,7 +18,7 @@ namespace ToolIO.Tools.TextEditor;
 @withContext(ToolIO.Sandbox)
 @doc("Reads and replaces text in text files in the workspace.")
 interface Editor {
-  @doc("Read a range of lines from a text file in the workspace.")
+  @doc("Read a range of text from a text file in the workspace.")
   @effect(Effect.READ)
   read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | Denied | OffsetOutOfRange;
 

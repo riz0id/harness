@@ -14,7 +14,7 @@ class SearchInput:
     case_sensitive: bool = False
     """Whether `pattern` matches letters only in the same case."""
     limit: int | None = None
-    """Most matches to return. When absent, every match is returned."""
+    """Most matches to return. When absent, every match is returned, however many there are."""
 
     def __post_init__(self: Self) -> None:
         if self.limit is not None and self.limit < 1:
@@ -48,7 +48,7 @@ class SearchMatch:
     location: SourceLocation
     """Location of the first character of the match."""
     text: str
-    """The text that `pattern` matched."""
+    """The text that `pattern` matched, in full, however long it is."""
 
 
 @dataclass(kw_only=True)

@@ -4,8 +4,9 @@ import re
 from pathlib import Path
 from typing import Self, override
 
-import tool_io.spec.editor as Spec
 from sandbox import Access
+
+import tool_io.spec.editor as Spec
 from tool_io.spec.errors import NotText
 from tool_io.spec.read import OffsetOutOfRange, ReadInput, ReadResult
 from tool_io.spec.search import (
@@ -20,8 +21,7 @@ from tool_io.spec.write import PathTakenError, WriteInput, WriteResult
 
 __all__: list[str] = ["Editor"]
 
-MAX_BYTES: int = 256 * 1024
-MAX_LINE_LENGTH: int = 2000
+MAX_CHARACTERS: int = 256 * 1024
 
 
 class Editor(Spec.Editor):
@@ -32,63 +32,58 @@ class Editor(Spec.Editor):
     @override
     def read(self: Self, arguments: ReadInput) -> ReadResult:
         """
-        Read a range of lines from a text file in the workspace of :attr:`sandbox`.
+        Read a range of text from a text file in the workspace of :attr:`sandbox`.
 
         :param arguments: The arguments of the call.
         :type arguments: ~tool_io.spec.read.ReadInput
-        :returns: The lines read, with their range and whether they were cut short.
+        :returns: The text read, with its range and whether it was cut short.
         :rtype: ~tool_io.spec.read.ReadResult
         :raises Denied: If the sandbox does not grant read access to the path, the
             path escapes the sandbox root, or the operating system denies access.
         :raises FileNotFound: If no file exists at the path.
         :raises NotAFile: If the path names a directory or another non-file entry.
-        :raises NotText: If a line read from the file is not valid UTF-8 text.
-        :raises OffsetOutOfRange: If the offset is greater than the number of lines
-            in the file.
+        :raises NotText: If the text read from the file is not valid UTF-8 text.
+        :raises OffsetOutOfRange: If the offset is greater than the size of the file.
         """
 
-        stop: int | None = (
-            None if arguments.limit is None else arguments.offset + arguments.limit
+        budget: int = (
+            MAX_CHARACTERS
+            if arguments.limit is None
+            else min(arguments.limit, MAX_CHARACTERS)
         )
-        index: int = 0
-        kept: list[str] = []
-        size: int = 0
-        truncated: bool = False
+        capped: bool = budget != arguments.limit
+        remaining: int = arguments.offset
+        start_line: int = 0
 
         try:
-            with arguments.path.open("rb") as file:
-                for raw in file:
-                    if stop is not None and index >= stop:
-                        break
+            with arguments.path.open("r", encoding="utf-8", newline="") as file:
+                while remaining > 0:
+                    skipped: str = file.read(min(remaining, MAX_CHARACTERS))
 
-                    if index >= arguments.offset:
-                        line: str = (
-                            raw.removesuffix(b"\n").removesuffix(b"\r").decode("utf-8")
+                    if skipped == "":
+                        raise OffsetOutOfRange(
+                            offset=arguments.offset,
+                            file_size=arguments.offset - remaining,
                         )
-                        cut: str = line[:MAX_LINE_LENGTH]
-                        cost: int = len(cut.encode("utf-8")) + 1
 
-                        if size + cost > MAX_BYTES:
-                            truncated: bool = True
-                            break
+                    remaining: int = remaining - len(skipped)
+                    start_line: int = start_line + skipped.count("\n")
 
-                        kept.append(cut)
-                        size: int = size + cost
-                        truncated: bool = truncated or cut != line
-
-                    index: int = index + 1
+                content: str = file.read(budget)
+                truncated: bool = capped and file.read(1) != ""
         except UnicodeDecodeError:
             raise NotText(path=arguments.path)
 
-        if index < arguments.offset:
-            raise OffsetOutOfRange(offset=arguments.offset, total_lines=index)
+        lines: int = content.count("\n") + (
+            0 if content == "" or content.endswith("\n") else 1
+        )
 
         return ReadResult(
             path=arguments.path,
-            content="\n".join(kept),
-            start_line=arguments.offset,
-            end_line=arguments.offset + len(kept),
-            total_lines=len(kept),
+            content=content,
+            start_line=start_line,
+            end_line=start_line + lines,
+            end_offset=arguments.offset + len(content),
             truncated=truncated,
         )
 
@@ -222,13 +217,19 @@ class Editor(Spec.Editor):
                                 )
                             )
 
+                            if (
+                                arguments.limit is not None
+                                and len(matches) + len(found) > arguments.limit
+                            ):
+                                return SearchResult(
+                                    matches=(matches + found)[: arguments.limit],
+                                    truncated=True,
+                                )
+
                         start: int = start + len(text)
             except UnicodeDecodeError:
                 continue
 
             matches: list[SearchMatch] = matches + found
-
-            if arguments.limit is not None and len(matches) > arguments.limit:
-                return SearchResult(matches=matches[: arguments.limit], truncated=True)
 
         return SearchResult(matches=matches, truncated=False)

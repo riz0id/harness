@@ -5,12 +5,11 @@
       "Bash(ls:*)",
       "Bash(ls *)",
       "WebSearch",
-      "WebFetch"
+      "WebFetch",
+      "Bash(git -C /Users/jake/Documents/Programming/Python/llm-harness status)"
     ],
     "deny": [
-      "Bash(git)",
-      "Bash(git:*)",
-      "Bash(git *)"
+      "Bash(git commit:*)"
     ]
   }
 }

@@ -31,7 +31,7 @@ class Editor(ABC):
 
     @abstractmethod
     def read(self: Self, arguments: ReadInput) -> ReadResult:
-        """Read a range of lines from a text file in the workspace."""
+        """Read a range of text from a text file in the workspace."""
 
     @abstractmethod
     def update(self: Self, arguments: UpdateInput) -> UpdateResult:

@@ -1,9 +1,9 @@
 import "typespec-python-models";
 import "sandbox";
-import "./tools/read.tsp";
-import "./tools/update.tsp";
-import "./tools/write.tsp";
-import "./tools/search.tsp";
+import "./tools/editor/read.tsp";
+import "./tools/editor/update.tsp";
+import "./tools/editor/write.tsp";
+import "./tools/editor/search.tsp";
 import "./tools/editor.tsp";
 
 using TypeSpecPythonModels;
