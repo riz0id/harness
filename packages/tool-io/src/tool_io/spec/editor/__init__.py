@@ -49,13 +49,13 @@ class Editor(ABC):
 def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Editor, ReadInput], ReadResult]:
     @wraps(read)
     def checked(self: Editor, arguments: ReadInput) -> ReadResult:
-        arguments: ReadInput = replace(arguments, path=self.sandbox.check_file(arguments.path, Access.READ))
+        resolved: ReadInput = replace(arguments, path=self.sandbox.check_file(arguments.path, Access.READ))
         try:
-            return read(self, arguments)
-        except PermissionError as error:
-            raise Denied(paths=[Path(error.filename)] if error.filename is not None else [Path(str(arguments.path))])
-        except FileNotFoundError as error:
-            raise FileNotFound(path=Path(error.filename) if error.filename is not None else Path(str(arguments.path)))
+            return read(self, resolved)
+        except PermissionError:
+            raise Denied(paths=[Path(str(arguments.path))])
+        except FileNotFoundError:
+            raise FileNotFound(path=Path(str(arguments.path)))
 
     return checked
 
@@ -63,13 +63,13 @@ def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Edi
 def check_update(update: Callable[[Editor, UpdateInput], UpdateResult]) -> Callable[[Editor, UpdateInput], UpdateResult]:
     @wraps(update)
     def checked(self: Editor, arguments: UpdateInput) -> UpdateResult:
-        arguments: UpdateInput = replace(arguments, path=self.sandbox.check_file(arguments.path, Access.WRITE))
+        resolved: UpdateInput = replace(arguments, path=self.sandbox.check_file(arguments.path, Access.WRITE))
         try:
-            return update(self, arguments)
-        except PermissionError as error:
-            raise Denied(paths=[Path(error.filename)] if error.filename is not None else [Path(str(arguments.path))])
-        except FileNotFoundError as error:
-            raise FileNotFound(path=Path(error.filename) if error.filename is not None else Path(str(arguments.path)))
+            return update(self, resolved)
+        except PermissionError:
+            raise Denied(paths=[Path(str(arguments.path))])
+        except FileNotFoundError:
+            raise FileNotFound(path=Path(str(arguments.path)))
 
     return checked
 
@@ -77,11 +77,11 @@ def check_update(update: Callable[[Editor, UpdateInput], UpdateResult]) -> Calla
 def check_write(write: Callable[[Editor, WriteInput], WriteResult]) -> Callable[[Editor, WriteInput], WriteResult]:
     @wraps(write)
     def checked(self: Editor, arguments: WriteInput) -> WriteResult:
-        arguments: WriteInput = replace(arguments, path=self.sandbox.check(arguments.path, Access.WRITE))
+        resolved: WriteInput = replace(arguments, path=self.sandbox.check(arguments.path, Access.WRITE))
         try:
-            return write(self, arguments)
-        except PermissionError as error:
-            raise Denied(paths=[Path(error.filename)] if error.filename is not None else [Path(str(arguments.path))])
+            return write(self, resolved)
+        except PermissionError:
+            raise Denied(paths=[Path(str(arguments.path))])
 
     return checked
 
@@ -89,12 +89,12 @@ def check_write(write: Callable[[Editor, WriteInput], WriteResult]) -> Callable[
 def check_search(search: Callable[[Editor, SearchInput], SearchResult]) -> Callable[[Editor, SearchInput], SearchResult]:
     @wraps(search)
     def checked(self: Editor, arguments: SearchInput) -> SearchResult:
-        arguments: SearchInput = replace(arguments, glob=self.sandbox.check_file(arguments.glob, Access.READ))
+        resolved: SearchInput = replace(arguments, glob=self.sandbox.check_file(arguments.glob, Access.READ))
         try:
-            return search(self, arguments)
-        except PermissionError as error:
-            raise Denied(paths=[Path(error.filename)] if error.filename is not None else [Path(str(arguments.glob))])
-        except FileNotFoundError as error:
-            raise FileNotFound(path=Path(error.filename) if error.filename is not None else Path(str(arguments.glob)))
+            return search(self, resolved)
+        except PermissionError:
+            raise Denied(paths=[Path(str(arguments.glob))])
+        except FileNotFoundError:
+            raise FileNotFound(path=Path(str(arguments.glob)))
 
     return checked

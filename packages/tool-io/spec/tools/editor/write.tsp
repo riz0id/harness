@@ -31,3 +31,10 @@ model PathTakenError extends WriteError {
   @doc("Path of the entry, resolved against the workspace root.")
   path: Path;
 }
+
+@doc("A parent of the path is taken by an entry that is not a directory, so a file cannot be written there.")
+@print("{path} is not a directory")
+model NotADirectory extends WriteError {
+  @doc("Path of the entry that is not a directory, resolved against the workspace root.")
+  path: Path;
+}

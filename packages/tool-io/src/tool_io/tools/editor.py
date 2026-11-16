@@ -1,10 +1,8 @@
-import errno
-import os
 import re
 from pathlib import Path
 from typing import Self, override
 
-from sandbox import Access
+from sandbox import Access, Expansion
 
 import tool_io.spec.editor as Spec
 from tool_io.spec.errors import NotText
@@ -17,7 +15,12 @@ from tool_io.spec.search import (
     SourceLocation,
 )
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
-from tool_io.spec.write import PathTakenError, WriteInput, WriteResult
+from tool_io.spec.write import (
+    NotADirectory,
+    PathTakenError,
+    WriteInput,
+    WriteResult,
+)
 
 __all__: list[str] = ["Editor"]
 
@@ -38,8 +41,8 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.read.ReadInput
         :returns: The text read, with its range and whether it was cut short.
         :rtype: ~tool_io.spec.read.ReadResult
-        :raises Denied: If the sandbox does not grant read access to the path, the
-            path escapes the sandbox root, or the operating system denies access.
+        :raises Denied: If the sandbox does not grant read access to the path, or
+            the operating system denies access.
         :raises FileNotFound: If no file exists at the path.
         :raises NotAFile: If the path names a directory or another non-file entry.
         :raises NotText: If the text read from the file is not valid UTF-8 text.
@@ -96,8 +99,8 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.update.UpdateInput
         :returns: The path updated and the number of occurrences replaced.
         :rtype: ~tool_io.spec.update.UpdateResult
-        :raises Denied: If the sandbox does not grant write access to the path, the
-            path escapes the sandbox root, or the operating system denies access.
+        :raises Denied: If the sandbox does not grant write access to the path, or
+            the operating system denies access.
         :raises FileNotFound: If no file exists at the path.
         :raises NotAFile: If the path names a directory or another non-file entry.
         :raises NotText: If the file is not valid UTF-8 text.
@@ -133,12 +136,12 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.write.WriteInput
         :returns: The path written.
         :rtype: ~tool_io.spec.write.WriteResult
-        :raises Denied: If the sandbox does not grant write access to the path, or
-            the path escapes the sandbox root.
+        :raises Denied: If the sandbox does not grant write access to the path.
         :raises PathTakenError: If the path is already taken by an entry that is
             not a regular file.
-        :raises NotADirectoryError: If a parent path of the path is taken by an
+        :raises NotADirectory: If a parent path of the path is taken by an
             entry that is not a directory.
+        :raises FileNotFound: If the symlinks of the path form a cycle.
         """
 
         if arguments.path.exists() and not arguments.path.is_file():
@@ -157,11 +160,7 @@ class Editor(Spec.Editor):
                 ),
                 arguments.path.parent,
             )
-            error: NotADirectoryError = NotADirectoryError(
-                errno.ENOTDIR, os.strerror(errno.ENOTDIR)
-            )
-            error.filename = str(blocking)
-            raise error
+            raise NotADirectory(path=blocking)
 
     @override
     def search(self: Self, arguments: SearchInput) -> SearchResult:
@@ -175,11 +174,13 @@ class Editor(Spec.Editor):
         :param arguments: The arguments of the call.
         :type arguments: ~tool_io.spec.search.SearchInput
         :returns: The matches found, ordered by path, line, and position in the
-            line, and whether they were cut short at the limit.
+            line, whether they were cut short at the limit, and the files
+            skipped because the sandbox does not grant read access to them.
         :rtype: ~tool_io.spec.search.SearchResult
-        :raises Denied: If the glob escapes the sandbox root, the sandbox does not
-            grant read access to a file it matches, or the operating system
-            denies access to one.
+        :raises Denied: If the operating system denies access to a file the glob
+            matches.
+        :raises FileNotFound: If a file the glob matches is removed before it
+            is searched.
         :raises InvalidPatternError: If the pattern is not a valid regular
             expression.
         """
@@ -194,7 +195,10 @@ class Editor(Spec.Editor):
 
         matches: list[SearchMatch] = []
 
-        for path in sorted(self.sandbox.expand(arguments.glob, Access.READ)):
+        expansion: Expansion = self.sandbox.expand(arguments.glob, Access.READ)
+        denied: list[Path] = sorted(expansion.denied)
+
+        for path in sorted(expansion.allowed):
             found: list[SearchMatch] = []
             start: int = 0
 
@@ -224,6 +228,7 @@ class Editor(Spec.Editor):
                                 return SearchResult(
                                     matches=(matches + found)[: arguments.limit],
                                     truncated=True,
+                                    denied=denied,
                                 )
 
                         start: int = start + len(text)
@@ -232,4 +237,4 @@ class Editor(Spec.Editor):
 
             matches: list[SearchMatch] = matches + found
 
-        return SearchResult(matches=matches, truncated=False)
+        return SearchResult(matches=matches, truncated=False, denied=denied)

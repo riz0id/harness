@@ -13,7 +13,8 @@ class Access(enum.Flag):
         set of rights, it is contained in every other value and contributes
         nothing when combined with one.
     :cvar READ: Permission to read the contents of this file path.
-    :cvar WRITE: Permission to modify the contents of this file path.
+    :cvar WRITE: Permission to modify the contents of this file path. It
+        implies :attr:`READ`.
     :cvar EXECUTE: Permission to execute this file path.
     """
 

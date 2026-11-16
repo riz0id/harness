@@ -36,8 +36,8 @@ class UpdateError(Exception):
 class NoChange(UpdateError):
     """`old_string` and `new_string` are the same, so the update would change nothing."""
     text: str
-    """The text to put in place of `old_string`. Must differ from `old_string`."""
+    """The text that `old_string` and `new_string` were both given."""
 
     @override
     def __str__(self: Self) -> str:
-        return f"{self.text} are the same"
+        return f"old_string and new_string are both {self.text}"

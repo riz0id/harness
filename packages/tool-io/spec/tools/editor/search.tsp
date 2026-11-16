@@ -57,6 +57,9 @@ model SearchResult {
 
   @doc("Whether more matches exist than were returned, because the search reached `limit`. Always false when no `limit` was given.")
   truncated: boolean;
+
+  @doc("Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them.")
+  denied: Path[];
 }
 
 @error

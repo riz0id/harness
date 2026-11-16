@@ -33,3 +33,14 @@ class PathTakenError(WriteError):
     @override
     def __str__(self: Self) -> str:
         return f"{self.path} is taken by an entry that is not a regular file"
+
+
+@dataclass(kw_only=True)
+class NotADirectory(WriteError):
+    """A parent of the path is taken by an entry that is not a directory, so a file cannot be written there."""
+    path: Path
+    """Path of the entry that is not a directory, resolved against the workspace root."""
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.path} is not a directory"

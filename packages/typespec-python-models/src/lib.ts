@@ -69,7 +69,7 @@ export const $lib = createTypeSpecLibrary({
     context: { description: "Scalar whose value an interface's generated class is constructed with." },
     sandboxed: { description: "Input fields checked against the context before an operation runs." },
     file: {
-      description: "Input fields that must name an existing regular file, checked against the context before an operation runs.",
+      description: "Input fields that name an existing regular file, or a glob matching such files, checked against the context before an operation runs.",
     },
     nonempty: { description: "String and list fields that must not be empty." },
   },

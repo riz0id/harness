@@ -3,7 +3,13 @@ from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from typing import Self
 
-from anthropic import APIError, AsyncAnthropic
+import httpx2
+from anthropic import (
+    APIConnectionError,
+    APIError,
+    APITimeoutError,
+    AsyncAnthropic,
+)
 from anthropic.lib.streaming import AsyncMessageStream, ParsedMessageStreamEvent
 from anthropic.types import Message, MessageParam
 
@@ -58,14 +64,23 @@ class ModelClient(AsyncAnthropic):
                     received: bool = False
 
                     try:
-                        async for event in stream:
-                            match event.type:
-                                case "message_start":
-                                    received: bool = True
-                                case "content_block_start":
-                                    started: bool = True
+                        try:
+                            async for event in stream:
+                                match event.type:
+                                    case "message_start":
+                                        received: bool = True
+                                    case "content_block_start":
+                                        started: bool = True
 
-                            yield event
+                                yield event
+                        except httpx2.TimeoutException as error:
+                            raise APITimeoutError(
+                                request=stream.response.request
+                            ) from error
+                        except httpx2.TransportError as error:
+                            raise APIConnectionError(
+                                request=stream.response.request
+                            ) from error
                     except APIError as error:
                         if started:
                             raise StreamInterrupted(

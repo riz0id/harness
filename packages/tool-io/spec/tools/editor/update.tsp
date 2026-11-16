@@ -34,8 +34,8 @@ model UpdateResult {
 model UpdateError {}
 
 @doc("`old_string` and `new_string` are the same, so the update would change nothing.")
-@print("{text} are the same")
+@print("old_string and new_string are both {text}")
 model NoChange extends UpdateError {
-  @doc("The text to put in place of `old_string`. Must differ from `old_string`.")
+  @doc("The text that `old_string` and `new_string` were both given.")
   text: string;
 }

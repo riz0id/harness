@@ -295,7 +295,7 @@ function renderModel(ctx: Context, model: Model): string {
     ...docLines(getDoc(ctx.program, model)),
     ...[...model.properties.values()].flatMap((p) => renderField(ctx, p)),
     ...renderBounds(ctx, model),
-    ...(template === undefined ? [] : renderPrint(ctx, template)),
+    ...(template === undefined ? [] : renderPrint(ctx, model, template)),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
   const bases = [
@@ -423,15 +423,15 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
     `    @wraps(${name})`,
     `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
-    `        arguments: ${input} = replace(arguments, ${replaced.join(", ")})`,
+    `        resolved: ${input} = replace(arguments, ${replaced.join(", ")})`,
     "        try:",
-    `            return ${name}(self, arguments)`,
-    "        except PermissionError as error:",
-    `            raise Denied(paths=[Path(error.filename)] if error.filename is not None else [${fallback.join(", ")}])`,
+    `            return ${name}(self, resolved)`,
+    "        except PermissionError:",
+    `            raise Denied(paths=[${fallback.join(", ")}])`,
     ...(spec.files.length > 0
       ? [
-          "        except FileNotFoundError as error:",
-          `            raise FileNotFound(path=Path(error.filename) if error.filename is not None else Path(str(arguments.${spec.files[0].name})))`,
+          "        except FileNotFoundError:",
+          `            raise FileNotFound(path=Path(str(arguments.${spec.files[0].name})))`,
         ]
       : []),
     "",
@@ -468,12 +468,16 @@ function operationSpec(ctx: Context, type: Interface, operation: Operation): Ope
   return { operation, input, output: outputs[0], checked, files, effect };
 }
 
-function renderPrint(ctx: Context, template: string): string[] {
+function renderPrint(ctx: Context, model: Model, template: string): string[] {
   addImport(ctx, "typing", "Self");
   addImport(ctx, "typing", "override");
-  const text = pyPrimitive(template).replace(PRINT_TOKENS, (token: string, name?: string) =>
-    name === undefined ? token : `{self.${name}}`,
-  );
+  const text = pyPrimitive(template).replace(PRINT_TOKENS, (token: string, name?: string) => {
+    if (name === undefined) return token;
+    const type = model.properties.get(name)?.type;
+    return type?.kind === "Model" && isArrayModelType(type)
+      ? `{', '.join(str(item) for item in self.${name})}`
+      : `{self.${name}}`;
+  });
   return ["", "    @override", "    def __str__(self: Self) -> str:", `        return f${text}`];
 }
 

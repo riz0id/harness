@@ -58,6 +58,8 @@ class SearchResult:
     """The matches, ordered by path, then by line, then by position in the line."""
     truncated: bool
     """Whether more matches exist than were returned, because the search reached `limit`. Always false when no `limit` was given."""
+    denied: list[Path]
+    """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
 
 
 @dataclass(kw_only=True)

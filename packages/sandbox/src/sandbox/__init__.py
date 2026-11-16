@@ -6,7 +6,7 @@ import stat
 import sys
 import unicodedata
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from glob import iglob
 from pathlib import Path, PurePosixPath
 from typing import Self, overload
@@ -20,6 +20,7 @@ from sandbox.entry import (
     SandboxEntry,
     SymlinkEntry,
 )
+from sandbox.expansion import Expansion
 from sandbox.glob import Glob
 from sandbox.spec import Denied, FileNotFound, NotAFile
 
@@ -27,6 +28,7 @@ __all__: list[str] = [
     "Access",
     "DirectoryEntry",
     "EntryTrie",
+    "Expansion",
     "FileEntry",
     "Glob",
     "Sandbox",
@@ -55,34 +57,6 @@ def normalize_path(path: Path, root: Path) -> Path:
     """
 
     return Path(posixpath.normpath(root / path))
-
-
-def resolve_path(path: Path, root: Path = Path("/")) -> Path:
-    """
-    Resolve *path* against *root* through its symlinks.
-
-    *path* is joined onto *root* and then resolved on the filesystem,
-    following every symlink it passes through, including a final symlink whose
-    target does not exist, so a ``..`` component is resolved against the
-    directory the components before it lead to. The result holds no symlinks,
-    including any that *root* is reached through, and may lie outside *root*.
-
-    :param path: The path to resolve, relative to *root* if it is not absolute.
-    :type path: ~pathlib.Path
-    :param root: The directory that *path* is resolved against.
-    :type root: ~pathlib.Path
-    :returns: The absolute path that *path* leads to.
-    :rtype: ~pathlib.Path
-    :raises FileNotFound: If the symlinks of *path* form a cycle.
-    """
-
-    try:
-        return Path(os.path.realpath(root / path, strict=os.path.ALLOW_MISSING))
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            raise FileNotFound(path=path)
-        else:
-            raise
 
 
 class OpenHow(ctypes.Structure):
@@ -154,6 +128,15 @@ class Sandbox:
     by a sandbox carry absolute paths, whichever form the paths they were built
     from took.
 
+    A sandbox follows a symlink only if a
+    :class:`~sandbox.entry.SymlinkEntry` declares it as the filesystem has it,
+    and denies a path that passes through any other symlink. The paths of
+    entries are resolved by :meth:`resolve`, as the paths looked up are, so an
+    entry applies however the location it names is reached.
+
+    An error raised by a sandbox carries each path as the caller gave it, not
+    the path it was normalized or resolved to.
+
     :ivar root: The directory that paths are resolved against, resolved through
         its symlinks when the sandbox was constructed.
     :vartype root: ~pathlib.Path
@@ -179,22 +162,47 @@ class Sandbox:
             resolved through its symlinks once, here.
         :type root: ~pathlib.Path
         :param entries: The entries describing the rights granted by this
-            sandbox. The paths of each entry are resolved to absolute form, and
-            entries whose paths normalize to the same location are collapsed,
-            with the last such entry taking precedence. If the volume holding
-            *root* is case-insensitive, entries are keyed by their paths folded
-            by :meth:`key`.
+            sandbox. A :class:`~sandbox.entry.SymlinkEntry` is held at the
+            location of its link, and its rights are also granted at its
+            target by a recursive :class:`~sandbox.entry.DirectoryEntry`. The
+            path of every other entry is resolved by :meth:`resolve`. Entries
+            whose paths come to the same location are collapsed, with the last
+            such entry taking precedence. If the volume holding *root* is
+            case-insensitive, entries are keyed by their paths folded by
+            :meth:`key`.
         :type entries: ~collections.abc.Iterable[SandboxEntry]
+        :raises Denied: If the path of an entry passes through a symlink that
+            *entries* do not declare as the filesystem has it.
+        :raises FileNotFound: If *root* does not exist, or the symlinks that
+            the path of an entry passes through form a cycle.
         """
 
-        self.root: Path = Path(os.path.realpath(root))
+        try:
+            self.root: Path = Path(os.path.realpath(root, strict=True))
+        except FileNotFoundError:
+            raise FileNotFound(path=root)
+
         self.casefold: bool = (
             sys.platform == "darwin" and os.pathconf(self.root, PC_CASE_SENSITIVE) == 0
         )
+        normalized: list[SandboxEntry] = [
+            entry.normalize_entry(self.root) for entry in entries
+        ]
         self.entries: EntryTrie = pygtrie.Trie(
-            (self.key(normalized.path), normalized)
-            for normalized in (entry.normalize_entry(self.root) for entry in entries)
+            (self.key(entry.path), entry)
+            for entry in normalized
+            if isinstance(entry, SymlinkEntry)
         )
+
+        for entry in normalized:
+            if isinstance(entry, SymlinkEntry):
+                granted: SandboxEntry = DirectoryEntry(
+                    self.resolve(entry.target), entry.access
+                )
+            else:
+                granted: SandboxEntry = replace(entry, path=self.resolve(entry.path))
+
+            self.entries[self.key(granted.path)] = granted
 
     def key(self: Self, path: Path) -> tuple[str, ...]:
         """
@@ -268,12 +276,79 @@ class Sandbox:
 
         return access in self[path]
 
+    def resolve(self: Self, path: Path) -> Path:
+        """
+        Resolve *path* against :attr:`root` through its symlinks.
+
+        The components of *path* are walked in order. A component is followed
+        as a symlink only if the filesystem and :attr:`entries` agree on it:
+        it is a symlink, and the :class:`~sandbox.entry.SymlinkEntry` held for
+        its location names the target it has. The walk then continues from
+        that target. A component that does not exist is not a symlink.
+
+        The symlinks of *path* form a cycle if walking the target of a symlink
+        leads back to that symlink before the walk of its target has ended. A
+        symlink that is met again after the walk of its target has ended is
+        followed again.
+
+        :param path: The path to resolve, relative to :attr:`root` if it is not
+            absolute.
+        :type path: ~pathlib.Path
+        :returns: The absolute path that *path* leads to, which holds no
+            symlinks.
+        :rtype: ~pathlib.Path
+        :raises Denied: If the filesystem and :attr:`entries` disagree on
+            whether a component of *path* is a symlink, or on where it leads.
+        :raises FileNotFound: If the symlinks of *path* form a cycle.
+        """
+
+        pending: list[str | tuple[str, ...]] = [
+            *reversed((self.root / path).parts[1:])
+        ]
+        following: set[tuple[str, ...]] = set()
+        current: Path = Path("/")
+
+        while len(pending) > 0:
+            part: str | tuple[str, ...] = pending.pop()
+
+            if isinstance(part, tuple):
+                following.remove(part)
+                continue
+
+            candidate: Path = normalize_path(Path(part), current)
+            key: tuple[str, ...] = self.key(candidate)
+            entry: SandboxEntry | None = self.entries.get(key)
+            declared: Path | None = (
+                entry.target if isinstance(entry, SymlinkEntry) else None
+            )
+            actual: Path | None = (
+                normalize_path(Path(os.readlink(candidate)), current)
+                if candidate.is_symlink()
+                else None
+            )
+
+            if declared is None and actual is None:
+                current: Path = candidate
+            elif declared is None or actual is None:
+                raise Denied(paths=[path])
+            elif self.key(declared) != self.key(actual):
+                raise Denied(paths=[path])
+            elif key in following:
+                raise FileNotFound(path=path)
+            else:
+                following.add(key)
+                pending.append(key)
+                pending.extend(reversed(declared.parts[1:]))
+                current: Path = Path("/")
+
+        return current
+
     def check(self: Self, path: Path, access: Access) -> Path:
         """
         Require that this sandbox grants every right in *access* for the path
         *path* leads to.
 
-        *path* is resolved through its symlinks by :func:`resolve_path`, so the
+        *path* is resolved through its symlinks by :meth:`resolve`, so the
         rights checked are those of the path that reading or writing *path*
         would reach.
 
@@ -285,11 +360,12 @@ class Sandbox:
         :returns: The absolute path that *path* leads to.
         :rtype: ~pathlib.Path
         :raises Denied: If the path *path* leads to is not granted all rights
-            in *access*.
+            in *access*, or *path* passes through a symlink that the entries
+            of this sandbox do not declare as the filesystem has it.
         :raises FileNotFound: If the symlinks of *path* form a cycle.
         """
 
-        resolved: Path = resolve_path(path, self.root)
+        resolved: Path = self.resolve(path)
 
         if not self.allows(resolved, access):
             raise Denied(paths=[path])
@@ -305,11 +381,12 @@ class Sandbox:
     def check_file(self: Self, path: Path | Glob, access: Access) -> Path | Glob:
         """
         Require that *path* names an existing regular file that this sandbox
-        grants every right in *access* for, or, if *path* is a glob, that it does
-        not escape :attr:`root`.
+        grants every right in *access* for, or, if *path* is a glob, normalize
+        its pattern.
 
         A path that is not a glob is resolved through its symlinks by
-        :meth:`check`, so the file checked is the one *path* leads to.
+        :meth:`check`, so the file checked is the one *path* leads to. A glob
+        is not checked here: :meth:`expand` checks each file it matches.
 
         :param path: The path or glob to resolve, relative to :attr:`root` if it
             is not absolute.
@@ -317,13 +394,12 @@ class Sandbox:
         :param access: The rights to require.
         :type access: ~sandbox.access.Access
         :returns: The absolute path that *path* leads to, or, if *path* is a
-            glob, its normalized pattern relative to :attr:`root`.
+            glob, its normalized pattern, made relative to :attr:`root` if it
+            lies under :attr:`root`.
         :rtype: ~pathlib.Path | ~sandbox.glob.Glob
-        :raises Denied: If *path* is a glob that escapes :attr:`root`, or *path*
-            is not a glob and the path it leads to is not granted all rights in
-            *access*, or the operating system denies access to it. A glob
-            escapes :attr:`root` if it is absolute and does not lie under
-            :attr:`root`, or begins with ``..``.
+        :raises Denied: If *path* is not a glob and the path it leads to is not
+            granted all rights in *access*, or the operating system denies
+            access to it.
         :raises FileNotFound: If *path* is not a glob and no file exists at it.
         :raises NotAFile: If *path* is not a glob and names a directory or
             another non-file entry.
@@ -336,25 +412,22 @@ class Sandbox:
                 try:
                     status: os.stat_result = resolved.stat()
                 except PermissionError:
-                    raise Denied(paths=[resolved])
+                    raise Denied(paths=[path])
                 except FileNotFoundError, NotADirectoryError:
-                    raise FileNotFound(path=resolved)
+                    raise FileNotFound(path=path)
 
                 if not stat.S_ISREG(status.st_mode):
-                    raise NotAFile(path=resolved)
+                    raise NotAFile(path=path)
 
                 return resolved
             case Glob(pattern):
                 relative: PurePosixPath = PurePosixPath(posixpath.normpath(pattern))
+                depth: int = len(self.root.parts)
 
-                if relative.is_absolute():
-                    try:
-                        relative: PurePosixPath = relative.relative_to(self.root)
-                    except ValueError:
-                        raise Denied(paths=[Path(pattern)])
-
-                if relative.parts[:1] == ("..",):
-                    raise Denied(paths=[Path(pattern)])
+                if relative.is_absolute() and self.key(
+                    Path(*relative.parts[:depth])
+                ) == self.key(self.root):
+                    relative: PurePosixPath = PurePosixPath(*relative.parts[depth:])
 
                 return Glob(str(relative))
 
@@ -428,46 +501,49 @@ class Sandbox:
 
         return descriptor
 
-    def expand(self: Self, glob: Glob, access: Access) -> list[Path]:
+    def expand(self: Self, glob: Glob, access: Access) -> Expansion:
         """
-        Require that this sandbox grants every right in *access* for every
-        regular file *glob* matches under :attr:`root`, and return the paths of
-        those files.
+        Split the regular files *glob* matches by whether this sandbox grants
+        every right in *access* for them.
 
-        *glob* is matched under :attr:`root` without :attr:`root` being read as
-        part of the pattern, and is expanded once, so the paths returned are
-        exactly the paths that were checked. Each match is resolved through its
-        symlinks by :func:`resolve_path`, and the path it leads to is the one
-        checked and returned.
+        A relative *glob* is matched against :attr:`root` without :attr:`root`
+        being read as part of the pattern, and an absolute *glob* is matched as
+        written. *glob* is expanded once, so the paths returned are exactly the
+        paths that were checked. Each match is resolved through its
+        symlinks by :meth:`resolve`, and the path it leads to is the one
+        checked. A match that :meth:`resolve` denies is counted among the
+        files the rights are not granted for.
 
-        :param glob: The glob to expand, relative to :attr:`root`.
+        :param glob: The glob to expand, relative to :attr:`root` if it is not
+            absolute.
         :type glob: ~sandbox.glob.Glob
         :param access: The rights to require.
         :type access: ~sandbox.access.Access
-        :returns: The absolute paths that the regular files *glob* matches lead
-            to.
-        :rtype: list[~pathlib.Path]
-        :raises Denied: If a regular file *glob* matches leads to a path that is
-            not granted all rights in *access*.
+        :returns: The regular files *glob* matches, split into those that lead
+            to a path granted all rights in *access* and those that do not.
+        :rtype: ~sandbox.expansion.Expansion
         """
 
         files: dict[Path, None] = {}
         denied: list[Path] = []
 
-        for match in iglob(glob.pattern, root_dir=self.root, recursive=True):
+        for match in iglob(
+            glob.pattern, root_dir=self.root, recursive=True, include_hidden=True
+        ):
             file: Path = self.root / match
 
             if not file.is_file():
                 continue
 
-            resolved: Path = resolve_path(file)
+            try:
+                resolved: Path = self.resolve(file)
+            except Denied:
+                denied.append(file)
+                continue
 
             if self.allows(resolved, access):
                 files[resolved] = None
             else:
                 denied.append(file)
 
-        if denied:
-            raise Denied(paths=denied)
-
-        return list(files)
+        return Expansion(allowed=list(files), denied=denied)

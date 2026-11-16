@@ -49,6 +49,19 @@ class DirectoryEntry(SandboxEntry):
 
 @dataclass(frozen=True, slots=True)
 class SymlinkEntry(SandboxEntry):
+    """
+    A symlink at :attr:`path` that leads to :attr:`target`.
+
+    A sandbox follows a symlink only if it holds an entry of this class for
+    it. A symlink joins two paths, so :attr:`access` is granted alike at the
+    link and at the location it leads to. :attr:`path` is the location of the
+    link itself and must not pass through another symlink.
+
+    :ivar target: The location the symlink leads to, relative to the directory
+        holding the symlink if it is not absolute.
+    :vartype target: ~pathlib.Path
+    """
+
     target: Path
 
     @override

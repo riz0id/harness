@@ -28,9 +28,9 @@ interface Editor {
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   @effect(Effect.WRITE)
-  write(...WriteInput): WriteResult | PathTakenError | Denied;
+  write(...WriteInput): WriteResult | PathTakenError | NotADirectory | Denied | FileNotFound;
 
   @doc("Search the files in the workspace whose paths match a glob for the lines that match a regular expression.")
   @effect(Effect.READ)
-  search(...SearchInput): SearchResult | Denied | InvalidPatternError;
+  search(...SearchInput): SearchResult | Denied | InvalidPatternError | FileNotFound;
 }
