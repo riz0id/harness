@@ -106,6 +106,8 @@ const SCALARS: Record<string, string> = {
   duration: "datetime.timedelta",
 };
 
+const GENERATED_HEADER = "# Generated from TypeSpec. Do not edit.";
+
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
   const modules = collect({ program, imports: new Map(), module: "" });
@@ -125,7 +127,8 @@ function render(ctx: Context, { enums, unions, models, scalars, interfaces }: De
     ...orderModels(models).map((model) => renderModel(ctx, model)),
     ...interfaces.flatMap((type) => renderInterface(ctx, type)),
   ];
-  return [renderImports(ctx), ...blocks].filter(Boolean).join("\n\n\n") + "\n";
+  const preamble = [GENERATED_HEADER, renderImports(ctx)].filter(Boolean).join("\n\n");
+  return [preamble, ...blocks].filter(Boolean).join("\n\n\n") + "\n";
 }
 
 function collect(ctx: Context): Map<string, Declarations> {
