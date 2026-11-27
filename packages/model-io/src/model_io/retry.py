@@ -13,7 +13,7 @@ def parse_retry_after(s: str) -> int | datetime:
     if s.isascii() and s.isdigit():
         return int(s)
     else:
-        return datetime.fromtimestamp(httpdate_to_unixtime(s), UTC)
+        return datetime.fromtimestamp(httpdate_to_unixtime(s), tz=UTC)
 
 
 @dataclass(kw_only=True)
@@ -39,24 +39,29 @@ class RetryPolicy:
                 return False
 
     def delay(self: Self, error: APIError, attempt: int) -> float:
-        match error:
-            case APIStatusError() if "retry-after" in error.response.headers:
-                retry_after: int | datetime = parse_retry_after(
-                    error.response.headers["retry-after"]
-                )
+        if (
+            isinstance(error, APIStatusError)
+            and "retry-after" in error.response.headers
+        ):
+            retry_after: int | datetime | None = None
 
-                match retry_after:
-                    case int():
-                        return min(self.max_delay, retry_after)
-                    case datetime():
-                        return min(
-                            self.max_delay,
-                            (retry_after - datetime.now(UTC)).total_seconds(),
-                        )
-            case _:
-                return random.uniform(
-                    0, min(self.max_delay, self.base_delay * 2 ** (attempt - 1))
-                )
+            try:
+                retry_after = parse_retry_after(error.response.headers["retry-after"])
+            except ValueError:
+                pass
+
+            match retry_after:
+                case int():
+                    return min(self.max_delay, retry_after)
+                case datetime():
+                    return min(
+                        self.max_delay,
+                        max(0.0, (retry_after - datetime.now(UTC)).total_seconds()),
+                    )
+
+        return random.uniform(
+            0, min(self.max_delay, self.base_delay * 2 ** (attempt - 1))
+        )
 
 
 @dataclass(kw_only=True)

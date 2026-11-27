@@ -18,7 +18,7 @@ model ReadInput {
   @minValue(0)
   offset: int32 = 0;
 
-  @doc("Most characters to return, starting at `offset`. The default value 0 means no file limit.")
+  @doc("Most characters to return, starting at `offset`, up to a cap of 262144 characters. The default value 0 means the cap, and larger values are reduced to it.")
   @minValue(0)
   limit: int32 = 0;
 }

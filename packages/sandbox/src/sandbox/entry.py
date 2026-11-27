@@ -13,6 +13,26 @@ __all__: list[str] = [
 ]
 
 
+def normalize_path(path: Path, root: Path) -> Path:
+    """
+    Resolve *path* against *root*.
+
+    The result is normalized lexically, collapsing ``.``, ``..``, and
+    redundant separators without consulting the filesystem, so symlinks are
+    not followed. A relative *path* is taken to be relative to *root*, while an
+    absolute *path* is used as given. The result may lie outside *root*.
+
+    :param path: The path to resolve, relative to *root* if it is not absolute.
+    :type path: ~pathlib.Path
+    :param root: The directory that *path* is resolved against.
+    :type root: ~pathlib.Path
+    :returns: The normalized absolute form of *path*.
+    :rtype: ~pathlib.Path
+    """
+
+    return Path(posixpath.normpath(root / path))
+
+
 @dataclass(frozen=True, slots=True)
 class SandboxEntry:
     path: Path
@@ -34,7 +54,7 @@ class SandboxEntry:
         :rtype: ~typing.Self
         """
 
-        return replace(self, path=Path(posixpath.normpath(root / self.path)))
+        return replace(self, path=normalize_path(self.path, root))
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +101,7 @@ class SymlinkEntry(SandboxEntry):
         :rtype: ~typing.Self
         """
 
-        path: Path = Path(posixpath.normpath(path=root / self.path))
-        target: Path = Path(posixpath.normpath(path=path.parent / self.target))
+        path: Path = normalize_path(self.path, root)
+        target: Path = normalize_path(self.target, path.parent)
 
         return replace(self, path=path, target=target)

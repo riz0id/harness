@@ -13,8 +13,6 @@ __all__: list[str] = ["ClientConfig"]
 
 
 def first[T](*values: T | None, default: T) -> T:
-    value: T | None
-
     for value in values:
         if value is not None:
             return value

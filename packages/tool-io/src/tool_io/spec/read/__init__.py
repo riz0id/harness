@@ -12,7 +12,7 @@ class ReadInput:
     offset: int = 0
     """Offset into the file to start reading from, in characters, counting from 0. Line terminators count as characters."""
     limit: int = 0
-    """Most characters to return, starting at `offset`. The default value 0 means no file limit."""
+    """Most characters to return, starting at `offset`, up to a cap of 262144 characters. The default value 0 means the cap, and larger values are reduced to it."""
 
     def __post_init__(self: Self) -> None:
         if self.offset < 0:

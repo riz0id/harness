@@ -19,6 +19,7 @@ from sandbox.entry import (
     FileEntry,
     SandboxEntry,
     SymlinkEntry,
+    normalize_path,
 )
 from sandbox.expansion import Expansion
 from sandbox.glob import Glob
@@ -36,26 +37,6 @@ __all__: list[str] = [
 ]
 
 type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry, str]
-
-
-def normalize_path(path: Path, root: Path) -> Path:
-    """
-    Resolve *path* against *root*.
-
-    The result is normalized lexically, collapsing ``.``, ``..``, and
-    redundant separators without consulting the filesystem, so symlinks are
-    not followed. A relative *path* is taken to be relative to *root*, while an
-    absolute *path* is used as given. The result may lie outside *root*.
-
-    :param path: The path to resolve, relative to *root* if it is not absolute.
-    :type path: ~pathlib.Path
-    :param root: The directory that *path* is resolved against.
-    :type root: ~pathlib.Path
-    :returns: The normalized absolute form of *path*.
-    :rtype: ~pathlib.Path
-    """
-
-    return Path(posixpath.normpath(root / path))
 
 
 class OpenHow(ctypes.Structure):

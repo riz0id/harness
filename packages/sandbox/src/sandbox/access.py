@@ -19,22 +19,22 @@ class Access(enum.Flag):
     """
 
     NONE = 0
-    READ = enum.auto()
-    WRITE = enum.auto()
-    EXECUTE = enum.auto()
+    READ = 1
+    WRITE = 3
+    EXECUTE = 4
 
 
 def access_code(access: Access) -> int | None:
     """
     Return the access-mode flag that opens a file with the rights in *access*.
 
-    The flag is :data:`os.O_RDWR` if *access* includes both
-    :attr:`Access.READ <sandbox.access.Access.READ>` and
-    :attr:`Access.WRITE <sandbox.access.Access.WRITE>`, :data:`os.O_WRONLY` or
-    :data:`os.O_RDONLY` if it includes only one of them, and otherwise, if it
-    includes :attr:`Access.EXECUTE <sandbox.access.Access.EXECUTE>`, a flag
-    that opens the file without reading or writing it: :data:`os.O_EXEC` on
-    macOS and :data:`os.O_PATH` elsewhere.
+    The flag is :data:`os.O_RDWR` if *access* includes
+    :attr:`Access.WRITE <sandbox.access.Access.WRITE>`, which implies
+    :attr:`Access.READ <sandbox.access.Access.READ>`, :data:`os.O_RDONLY` if it
+    includes READ but not WRITE, and otherwise, if it includes
+    :attr:`Access.EXECUTE <sandbox.access.Access.EXECUTE>`, a flag that opens the
+    file without reading or writing it: :data:`os.O_EXEC` on macOS and
+    :data:`os.O_PATH` elsewhere.
 
     :param access: The rights to open a file with.
     :type access: ~sandbox.access.Access
@@ -46,12 +46,8 @@ def access_code(access: Access) -> int | None:
     """
 
     # `os.O_RDWR` opens the file for both reading and writing.
-    if Access.READ | Access.WRITE in access:
-        return os.O_RDWR
-
-    # `os.O_WRONLY` opens the file for writing only.
     if Access.WRITE in access:
-        return os.O_WRONLY
+        return os.O_RDWR
 
     # `os.O_RDONLY` opens the file for reading only. Its value is `0`.
     if Access.READ in access:

@@ -51,7 +51,6 @@ class ModelClient(AsyncAnthropic):
         request: list[MessageParam] = list(messages)
         attempt: int = 0
         stream: AsyncMessageStream[None]
-        event: ParsedMessageStreamEvent[None]
 
         while True:
             try:
@@ -93,6 +92,9 @@ class ModelClient(AsyncAnthropic):
                             snapshot: Message = stream.current_message_snapshot
                             self.ledger.record(snapshot.model, snapshot.usage)
 
+                    # anthropic 2.6.0 raises APIError only while the stream is read;
+                    # get_final_message() and the async with exit do not raise it, so
+                    # no retry can follow yielded content from here.
                     message: Message = await stream.get_final_message()
 
                     yield MessageComplete(message=message, request_id=stream.request_id)

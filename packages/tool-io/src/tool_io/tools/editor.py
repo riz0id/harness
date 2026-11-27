@@ -27,6 +27,32 @@ __all__: list[str] = ["Editor"]
 MAX_CHARACTERS: int = 256 * 1024
 
 
+def advance(location: SourceLocation, text: str) -> SourceLocation:
+    """
+    Return the location reached by reading *text* starting at *location*.
+
+    Each line feed in *text* starts a new line and resets the column to the
+    number of characters after the last one. Every character counts toward the
+    offset.
+
+    :param location: The location that *text* starts at.
+    :type location: ~tool_io.spec.source_location.SourceLocation
+    :param text: The characters read from *location*.
+    :type text: str
+    :returns: The location one past the last character of *text*.
+    :rtype: ~tool_io.spec.source_location.SourceLocation
+    """
+
+    newlines: int = text.count("\n")
+    tail: str = text.rpartition("\n")[2]
+
+    return SourceLocation(
+        line=location.line + newlines,
+        column=len(tail) if newlines else location.column + len(tail),
+        offset=location.offset + len(text),
+    )
+
+
 class Editor(Spec.Editor):
     """
     Read and update files on the local filesystem under the root of :attr:`sandbox`.
@@ -69,26 +95,14 @@ class Editor(Spec.Editor):
                         )
 
                     remaining: int = remaining - len(skipped)
-                    newlines: int = skipped.count("\n")
-                    tail: str = skipped.rpartition("\n")[2]
-                    position: SourceLocation = SourceLocation(
-                        line=position.line + newlines,
-                        column=len(tail) if newlines else position.column + len(tail),
-                        offset=position.offset + len(skipped),
-                    )
+                    position: SourceLocation = advance(position, skipped)
 
                 content: str = file.read(budget)
                 truncated: bool = capped and file.read(1) != ""
         except UnicodeDecodeError:
             raise NotText(path=arguments.path)
 
-        newlines: int = content.count("\n")
-        tail: str = content.rpartition("\n")[2]
-        end: SourceLocation = SourceLocation(
-            line=position.line + newlines,
-            column=len(tail) if newlines else position.column + len(tail),
-            offset=position.offset + len(content),
-        )
+        end: SourceLocation = advance(position, content)
 
         return ReadResult(
             path=arguments.path,
