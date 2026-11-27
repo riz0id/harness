@@ -2,6 +2,10 @@ import "typespec-python-cli";
 
 using Cli;
 
+scalar FindFormat extends string;
+scalar FileType extends string;
+scalar DebugOption extends string;
+
 enum Sign {
   @doc("greater than")
   plus: "+",
@@ -13,7 +17,7 @@ enum Sign {
 @doc("+n for greater than n, -n for less than n, n for exactly n.")
 @token("{op}{n}")
 model Numeric {
-  op?: Sign;
+  `op`?: Sign;
 
   @minValue(0)
   n: integer;

@@ -18,7 +18,7 @@ buildNpmPackage {
     ];
   };
 
-  npmDepsHash = lib.fakeHash;
+  npmDepsHash = "sha256-Jv61vkFwsO57FvnfaFuPGFl/uc3DNZWMl6626PGjY3g=";
 
   dontNpmPrune = true;
 

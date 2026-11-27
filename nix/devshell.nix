@@ -38,6 +38,9 @@ pkgs.mkShell {
     ''
       export VIRTUAL_ENV="$PWD/.venv"
       export PATH="$VIRTUAL_ENV/bin:$PATH"
+      if [ ! -e "$PWD/node_modules/typespec-python-cli" ] || [ "$PWD/package-lock.json" -nt "$PWD/node_modules/.package-lock.json" ]; then
+        npm install --prefix "$PWD" --no-audit --no-fund --silent || echo "warning: npm install failed; TypeSpec editor links may be missing" >&2
+      fi
     ''
     # manylinux wheels expect libstdc++/zlib on the loader path. No-op on Darwin.
     + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''

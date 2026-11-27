@@ -2,6 +2,11 @@ import "typespec-python-cli";
 
 using Cli;
 
+scalar Engine extends string;
+scalar When extends string;
+scalar ColorType extends string;
+scalar ColorAttribute extends string;
+
 enum ByteSizeSuffix {
   K,
   M,
@@ -70,7 +75,7 @@ model InputOptions {
     times, where all patterns given are searched, in addition to
     any patterns provided by -f/--file.
     """)
-  regexp: regex;
+  regexp?: regex;
 
   @short("-z")
   @long("--search-zip")
@@ -94,6 +99,11 @@ model SearchOptions {
   @summary("Disable Unicode mode.")
   @doc("Disable Unicode mode.")
   `no-unicode`?: boolean;
+
+  @short("-P")
+  @long("--pcre2")
+  @doc("Use PCRE2 for matching.")
+  pcre2?: boolean;
 
   #deprecated "DEPRECATED"
   @long("--auto-hybrid-regex")
@@ -125,7 +135,7 @@ model FilterOptions {
   @levels("--no-ignore", "--no-ignore --hidden", "--no-ignore --hidden --binary")
   @summary("Reduce the level of \"smart\" filtering.")
   @doc("This flag reduces the level of \"smart\" filtering. Repeated uses (up to 3) reduces the filtering even more.")
-  unrestricted: boolean;
+  unrestricted?: boolean;
 }
 
 @section("OUTPUT OPTIONS")
@@ -142,7 +152,7 @@ model OutputOptions {
   @valueName("COLOR_SPEC")
   @summary("Configure color settings and styles.")
   @doc("This flag specifies color settings for use in the output.")
-  colors: ColorSpec;
+  colors?: ColorSpec;
 }
 
 @command("rg")

@@ -319,6 +319,9 @@ function arityOf(leaf: LeafIR, context: Context): number {
 function valueOf(leaf: LeafIR, context: Context): string | undefined {
   const ty: Ty | undefined = leaf.ty;
   if (ty === undefined || ty.kind === "boolean") return undefined;
+  if (ty.kind === "list") {
+    return `[${convertText(ty.item, "item", leaf.name, leaf.minimum, leaf.maximum, context)} for item in values[0].split(${json(leaf.separator ?? ",")})]`;
+  }
   if (ty.kind === "declared") {
     const info = context.declared.get(ty.name);
     if (info?.kind === "tuple") {
@@ -434,6 +437,8 @@ function renderExpressionBlock(expression: ExpressionIR, context: Context): stri
       const tuple = declared === undefined ? undefined : context.declared.get(declared);
       if (tuple?.kind === "tuple") {
         results.push(...tuple.fields.map((field: Field) => textOf(field.ty, `value.${field.field}`, context)));
+      } else if (leaf.ty.kind === "list") {
+        results.push(`${json(leaf.separator ?? ",")}.join(${textOf(leaf.ty.item, "item", context)} for item in value)`);
       } else {
         results.push(textOf(leaf.ty, "value", context));
       }
@@ -473,33 +478,48 @@ function optionDeclaration(option: OptionIR, context: Context): string[] {
   return [`    ${line}`, ...docLines(option.doc, "    ")];
 }
 
-function optionArm(option: OptionIR, context: Context): string[] {
-  const body: string[] = [];
-  if (option.shape === "flag") {
-    body.push(`options.${option.field} = not occurrence.negated`);
-  } else if (option.shape === "count") {
-    body.push(`options.${option.field} = options.${option.field} + 1`);
-  } else {
-    const value: string =
-      option.takes === "optional"
-        ? `occurrence.value if occurrence.has_value else ${json(option.implicit ?? "")}`
-        : "occurrence.value";
-    body.push(`text: str = ${value}`);
-    if (option.shape === "single") {
-      body.push(
-        `options.${option.field} = ${convertText(option.ty, "text", option.name, option.minimum, option.maximum, context)}`,
-      );
-    } else if (option.separator !== undefined) {
-      body.push(
-        `options.${option.field}.extend(${convertText(option.ty, "item", option.name, option.minimum, option.maximum, context)} for item in text.split(${json(option.separator)}))`,
-      );
-    } else {
-      body.push(
-        `options.${option.field}.append(${convertText(option.ty, "text", option.name, option.minimum, option.maximum, context)})`,
-      );
-    }
+function typeExpression(option: OptionIR, context: Context): string {
+  if (option.shape === "repeat" && option.separator !== undefined) {
+    const item: string = convertText(option.ty, "item", option.name, option.minimum, option.maximum, context);
+    return `lambda text: [${item} for item in text.split(${json(option.separator)})]`;
   }
-  return [`            case ${json(option.field)}:`, ...body.map((line: string) => `                ${line}`)];
+  const value: string = convertText(option.ty, "text", option.name, option.minimum, option.maximum, context);
+  return `lambda text: ${value}`;
+}
+
+function addArgumentLines(option: OptionIR, context: Context): string[] {
+  const spellings: string = option.spellings.map(json).join(", ");
+  const dest: string = `dest=${json(option.field)}`;
+  if (option.shape === "flag") {
+    const primary: string =
+      option.deprecation === undefined
+        ? `    parser.add_argument(${spellings}, ${dest}, action="store_const", const=True, default=None)`
+        : `    parser.add_argument(${spellings}, ${dest}, action=cli.Deprecated, message=${json(option.deprecation)})`;
+    const negated: string[] = option.negations.map(
+      (negation: string) =>
+        `    parser.add_argument(${json(negation)}, ${dest}, action="store_const", const=False, default=None)`,
+    );
+    return [primary, ...negated];
+  }
+  if (option.shape === "count") {
+    return [`    parser.add_argument(${spellings}, ${dest}, action="count", default=None)`];
+  }
+  const parts: string[] = [spellings, dest];
+  if (option.shape === "repeat") {
+    parts.push(option.separator === undefined ? 'action="append"' : 'action="extend"');
+  }
+  if (option.takes === "optional") {
+    parts.push('nargs="?"', `const=(${typeExpression(option, context)})(${json(option.implicit ?? "")})`);
+  }
+  parts.push(`type=${typeExpression(option, context)}`, "default=None");
+  return [`    parser.add_argument(${parts.join(", ")})`];
+}
+
+function optionArgument(option: OptionIR): string {
+  const access: string = `namespace.${option.field}`;
+  if (option.shape === "count") return `${option.field}=${access} or 0`;
+  if (option.shape === "repeat") return `${option.field}=${access} or []`;
+  return `${option.field}=${access}`;
 }
 
 function renderOption(option: OptionIR, context: Context): string[] {
@@ -563,7 +583,7 @@ function commandBlock(command: CommandIR, expression: ExpressionIR | undefined, 
 
   const flags: string[] = command.options.map(
     (option: OptionIR) =>
-      `    cli.Flag(name=${json(option.field)}, spellings=${tupleOf(option.spellings.map(json))}, takes=${json(option.takes)}, negations=${tupleOf(option.negations.map(json))}, deprecation=${option.deprecation === undefined ? "None" : json(option.deprecation)}),`,
+      `    cli.Flag(spellings=${tupleOf(option.spellings.map(json))}, takes=${json(option.takes)}, implicit=${option.implicit === undefined ? "None" : json(option.implicit)}),`,
   );
   blocks.push([`${prefix}_FLAGS: tuple[cli.Flag, ...] = (`, ...flags, ")"].join("\n"));
 
@@ -608,15 +628,35 @@ function commandBlock(command: CommandIR, expression: ExpressionIR | undefined, 
     ].join("\n"),
   );
 
-  const parse: string[] = [];
-  parse.push(`def parse_${command.name}(argv: Sequence[str]) -> ${name}Invocation:`);
-  parse.push(`    scanned: cli.Scan = cli.scan(argv, ${prefix}_FLAGS, leading=${command.leading ? "True" : "False"})`);
-  parse.push(`    options: ${name}Options = ${name}Options()`);
-  if (command.options.length > 0) {
-    parse.push("    for occurrence in scanned.occurrences:");
-    parse.push("        match occurrence.name:");
-    for (const option of command.options) parse.push(...optionArm(option, context));
+  const positional: string =
+    expressionForm === undefined
+      ? "operands"
+      : (context.declared
+          .get(expressionForm.name)
+          ?.fields.find((field: Field) => field.name !== expressionForm.expression)?.field ?? "starting_point");
+  const parse: string[] = [
+    `def build_${command.name}_parser() -> cli.Parser:`,
+    `    parser: cli.Parser = cli.Parser(prog=${json(command.name)})`,
+    ...command.options.flatMap((option: OptionIR) => addArgumentLines(option, context)),
+    `    parser.add_argument(${json(positional)}, nargs="*")`,
+    "    return parser",
+    "",
+    "",
+    `def parse_${command.name}(argv: Sequence[str]) -> ${name}Invocation:`,
+  ];
+  if (expressionForm === undefined) {
+    parse.push(
+      `    namespace: argparse.Namespace = build_${command.name}_parser().parse_intermixed_args(cli.normalize(argv, ${prefix}_FLAGS))`,
+    );
+  } else {
+    parse.push(`    head: tuple[list[str], list[str]] = cli.split_head(argv, ${prefix}_FLAGS)`);
+    parse.push(
+      `    namespace: argparse.Namespace = build_${command.name}_parser().parse_args(cli.normalize(head[0], ${prefix}_FLAGS))`,
+    );
   }
+  parse.push(`    options: ${name}Options = ${name}Options(`);
+  for (const option of command.options) parse.push(`        ${optionArgument(option)},`);
+  parse.push("    )");
   for (const option of command.options) {
     if (option.shape === "count" && option.maximumCount !== undefined) {
       parse.push(`    if options.${option.field} > ${option.maximumCount}:`);
@@ -626,16 +666,15 @@ function commandBlock(command: CommandIR, expression: ExpressionIR | undefined, 
 
   if (expressionForm !== undefined && expression !== undefined) {
     const fields: Field[] = context.declared.get(expressionForm.name)?.fields ?? [];
-    parse.push("    found: tuple[list[str], int] = cli.operands_until_expression(argv, scanned.index)");
     parse.push(
-      `    expression: ${expression.name} | None = None if found[1] == len(argv) else cli.parse_expression(argv, found[1], EXPRESSION)`,
+      `    expression: ${expression.name} | None = None if len(head[1]) == 0 else cli.parse_expression(head[1], 0, EXPRESSION)`,
     );
     const values: string[] = fields.map((field: Field) =>
-      field.name === expressionForm.expression ? "expression" : "found[0]",
+      field.name === expressionForm.expression ? "expression" : `namespace.${field.field}`,
     );
     parse.push(`    form: ${expressionForm.name} = ${expressionForm.name}(${fields.map((field: Field, index: number) => `${field.field}=${values[index]}`).join(", ")})`);
   } else {
-    parse.push(`    form: ${formType} = cli.select_form(${prefix}_FORMS, scanned.operands, options)`);
+    parse.push(`    form: ${formType} = cli.select_form(${prefix}_FORMS, namespace.operands, options)`);
   }
 
   for (const option of command.options) {
@@ -664,7 +703,7 @@ function commandBlock(command: CommandIR, expression: ExpressionIR | undefined, 
       }
     }
   }
-  parse.push(`    return ${name}Invocation(options=options, form=form, notes=scanned.notes)`);
+  parse.push(`    return ${name}Invocation(options=options, form=form, notes=namespace.notes)`);
   blocks.push(parse.join("\n"));
 
   const render: string[] = [];
@@ -689,6 +728,7 @@ function commandBlock(command: CommandIR, expression: ExpressionIR | undefined, 
 
 function importLines(body: string, module: ModuleIR, context: Context): string[] {
   const standard: string[] = [];
+  if (body.includes("argparse.")) standard.push("import argparse");
   if (/\bre\./.test(body)) standard.push("import re");
   if (body.includes("Sequence[")) standard.push("from collections.abc import Sequence");
   const dataclassNames: string[] = [];
@@ -724,8 +764,8 @@ export function renderModule(module: ModuleIR, declared: DeclaredMap): string {
   const context: Context = { declared, refs: new Set<string>() };
   const blocks: string[] = [];
   for (const enumIR of module.enums) blocks.push(enumBlock(enumIR));
-  for (const union of module.unions) blocks.push(unionBlock(union, context));
   for (const model of module.models) blocks.push(modelBlock(model, context));
+  for (const union of module.unions) blocks.push(unionBlock(union, context));
   if (module.expression !== undefined) {
     blocks.push(expressionBlock(module.expression, context));
     blocks.push(grammarBlock(module.expression, context));

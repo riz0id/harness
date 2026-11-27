@@ -104,7 +104,6 @@ export interface CommandIR {
   model: string;
   doc: string | undefined;
   summary: string | undefined;
-  leading: boolean;
   options: OptionIR[];
   forms: FormRef[];
 }
@@ -140,6 +139,7 @@ export interface LeafIR {
   doc: string | undefined;
   ty: Ty | undefined;
   template: string;
+  separator: string | undefined;
   words: Expansion[];
   bindings: Record<string, string[]>;
   minimum: number | undefined;
@@ -458,6 +458,7 @@ function expressionIR(program: Program, model: Model, operatorsEnum: Enum): Expr
       doc: getDoc(program, property),
       ty,
       template: words[0] ?? "",
+      separator: strings(program, property, "separator")[0],
       words: expansionsOf(words, bindings),
       bindings,
       minimum: getMinValue(program, property),
@@ -515,7 +516,6 @@ function commandIR(
     model: model.name,
     doc: getDoc(program, model),
     summary,
-    leading: strings(program, model, "order")[0] === "strict",
     options,
     forms: formRefs,
   };

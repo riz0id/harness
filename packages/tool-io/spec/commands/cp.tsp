@@ -1,3 +1,10 @@
+import "typespec-python-cli";
+
+using Cli;
+
+scalar Attribute extends string;
+scalar Reflink extends string;
+
 model Cp {
   @short("-a")
   @long("--archive")
@@ -14,6 +21,7 @@ model Cp {
   @separator(",")
   @value("optional")
   @valueName("ATTR_LIST")
+  @implicit("mode,ownership,timestamps")
   @doc("preserve the specified attributes")
   preserve?: Attribute[];
 

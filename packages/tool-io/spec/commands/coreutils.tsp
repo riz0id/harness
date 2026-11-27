@@ -76,6 +76,7 @@ model BackupParams {
   @long("--backup")
   @value("optional")
   @valueName("CONTROL")
+  @implicit("existing")
   @doc("make a backup of each existing destination file")
   backup?: Backup;
 
