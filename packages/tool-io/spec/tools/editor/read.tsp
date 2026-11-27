@@ -1,7 +1,9 @@
 import "typespec-python-models";
+import "../source_location.tsp";
 
 using TypeSpecPythonModels;
 using Sandbox;
+using ToolIO.Tools;
 
 namespace ToolIO.Tools.Read;
 
@@ -29,14 +31,11 @@ model ReadResult {
   @doc("The text read, starting at `offset`.")
   content: string;
 
-  @doc("Line number of the first line in `content`, counting from 0.")
-  start_line: int32;
+  @doc("Position of the first character in `content`.")
+  start: SourceLocation;
 
-  @doc("Line number one past the last line in `content`, counting from 0. Equal to `start_line` when `content` is empty.")
-  end_line: int32;
-
-  @doc("Offset into the file one past the last character read, in the same units as `offset`. Pass it as `offset` to continue reading. Equal to `offset` when `content` is empty.")
-  end_offset: int32;
+  @doc("Position one past the last character in `content`, which is where a read continues from. Equal to `start` when `content` is empty.")
+  end: SourceLocation;
 
   @doc("Whether `content` stopped short of the requested range because it reached the size limit.")
   truncated: boolean;

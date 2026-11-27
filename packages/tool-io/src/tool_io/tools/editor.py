@@ -12,8 +12,8 @@ from tool_io.spec.search import (
     SearchInput,
     SearchMatch,
     SearchResult,
-    SourceLocation,
 )
+from tool_io.spec.source_location import SourceLocation
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
 from tool_io.spec.write import (
     NotADirectory,
@@ -55,7 +55,7 @@ class Editor(Spec.Editor):
         )
         capped: bool = budget != arguments.limit
         remaining: int = arguments.offset
-        start_line: int = 0
+        position: SourceLocation = SourceLocation(line=1, column=0, offset=0)
 
         try:
             with arguments.path.open("r", encoding="utf-8", newline="") as file:
@@ -69,23 +69,32 @@ class Editor(Spec.Editor):
                         )
 
                     remaining: int = remaining - len(skipped)
-                    start_line: int = start_line + skipped.count("\n")
+                    newlines: int = skipped.count("\n")
+                    tail: str = skipped.rpartition("\n")[2]
+                    position: SourceLocation = SourceLocation(
+                        line=position.line + newlines,
+                        column=len(tail) if newlines else position.column + len(tail),
+                        offset=position.offset + len(skipped),
+                    )
 
                 content: str = file.read(budget)
                 truncated: bool = capped and file.read(1) != ""
         except UnicodeDecodeError:
             raise NotText(path=arguments.path)
 
-        lines: int = content.count("\n") + (
-            0 if content == "" or content.endswith("\n") else 1
+        newlines: int = content.count("\n")
+        tail: str = content.rpartition("\n")[2]
+        end: SourceLocation = SourceLocation(
+            line=position.line + newlines,
+            column=len(tail) if newlines else position.column + len(tail),
+            offset=position.offset + len(content),
         )
 
         return ReadResult(
             path=arguments.path,
             content=content,
-            start_line=start_line,
-            end_line=start_line + lines,
-            end_offset=arguments.offset + len(content),
+            start=position,
+            end=end,
             truncated=truncated,
         )
 

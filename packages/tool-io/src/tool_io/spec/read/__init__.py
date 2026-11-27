@@ -1,3 +1,4 @@
+from ..source_location import SourceLocation
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self, override
@@ -27,12 +28,10 @@ class ReadResult:
     """The path that was read, resolved against the workspace root."""
     content: str
     """The text read, starting at `offset`."""
-    start_line: int
-    """Line number of the first line in `content`, counting from 0."""
-    end_line: int
-    """Line number one past the last line in `content`, counting from 0. Equal to `start_line` when `content` is empty."""
-    end_offset: int
-    """Offset into the file one past the last character read, in the same units as `offset`. Pass it as `offset` to continue reading. Equal to `offset` when `content` is empty."""
+    start: SourceLocation
+    """Position of the first character in `content`."""
+    end: SourceLocation
+    """Position one past the last character in `content`, which is where a read continues from. Equal to `start` when `content` is empty."""
     truncated: bool
     """Whether `content` stopped short of the requested range because it reached the size limit."""
 
