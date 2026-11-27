@@ -14,12 +14,12 @@ class SearchInput:
     """Regular expression matched against each line of each file searched."""
     case_sensitive: bool = False
     """Whether `pattern` matches letters only in the same case."""
-    limit: int | None = None
-    """Most matches to return. When absent, every match is returned, however many there are."""
+    limit: int = 0
+    """Most matches to return. The default value 0 means no limit."""
 
     def __post_init__(self: Self) -> None:
-        if self.limit is not None and self.limit < 1:
-            raise ValueError("limit must be at least 1")
+        if self.limit < 0:
+            raise ValueError("limit must be at least 0")
 
 
 @dataclass(kw_only=True)
@@ -39,7 +39,7 @@ class SearchResult:
     matches: list[SearchMatch]
     """The matches, ordered by path, then by line, then by position in the line."""
     truncated: bool
-    """Whether more matches exist than were returned, because the search reached `limit`. Always false when no `limit` was given."""
+    """Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0."""
     denied: list[Path]
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
 

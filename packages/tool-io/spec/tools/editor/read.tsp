@@ -16,11 +16,11 @@ model ReadInput {
 
   @doc("Offset into the file to start reading from, in characters, counting from 0. Line terminators count as characters.")
   @minValue(0)
-  offset?: int32 = 0;
+  offset: int32 = 0;
 
-  @doc("Most characters to return, starting at `offset`. When absent, characters are returned up to the end of the file or the size limit, whichever comes first.")
+  @doc("Most characters to return, starting at `offset`. The default value 0 means no file limit.")
   @minValue(0)
-  limit?: int32;
+  limit: int32 = 0;
 }
 
 @doc("A range of text read from a text file.")

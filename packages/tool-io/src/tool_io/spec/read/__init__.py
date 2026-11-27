@@ -11,13 +11,13 @@ class ReadInput:
     """Path of the file to read. A relative path is resolved against the workspace root."""
     offset: int = 0
     """Offset into the file to start reading from, in characters, counting from 0. Line terminators count as characters."""
-    limit: int | None = None
-    """Most characters to return, starting at `offset`. When absent, characters are returned up to the end of the file or the size limit, whichever comes first."""
+    limit: int = 0
+    """Most characters to return, starting at `offset`. The default value 0 means no file limit."""
 
     def __post_init__(self: Self) -> None:
         if self.offset < 0:
             raise ValueError("offset must be at least 0")
-        if self.limit is not None and self.limit < 0:
+        if self.limit < 0:
             raise ValueError("limit must be at least 0")
 
 

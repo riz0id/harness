@@ -20,9 +20,9 @@ model SearchInput {
   @doc("Whether `pattern` matches letters only in the same case.")
   case_sensitive?: boolean = false;
 
-  @doc("Most matches to return. When absent, every match is returned, however many there are.")
-  @minValue(1)
-  limit?: int32;
+  @doc("Most matches to return. The default value 0 means no limit.")
+  @minValue(0)
+  limit: int32 = 0;
 }
 
 @doc("A match of `pattern` in a line of a file.")
@@ -42,7 +42,7 @@ model SearchResult {
   @doc("The matches, ordered by path, then by line, then by position in the line.")
   matches: SearchMatch[];
 
-  @doc("Whether more matches exist than were returned, because the search reached `limit`. Always false when no `limit` was given.")
+  @doc("Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0.")
   truncated: boolean;
 
   @doc("Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them.")

@@ -50,7 +50,7 @@ class Editor(Spec.Editor):
 
         budget: int = (
             MAX_CHARACTERS
-            if arguments.limit is None
+            if arguments.limit == 0
             else min(arguments.limit, MAX_CHARACTERS)
         )
         capped: bool = budget != arguments.limit
@@ -229,7 +229,7 @@ class Editor(Spec.Editor):
                             )
 
                             if (
-                                arguments.limit is not None
+                                arguments.limit != 0
                                 and len(matches) + len(found) > arguments.limit
                             ):
                                 return SearchResult(
