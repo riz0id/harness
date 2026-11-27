@@ -81,7 +81,7 @@ class SymlinkEntry(SandboxEntry):
         :rtype: ~typing.Self
         """
 
-        path: Path = Path(posixpath.normpath(root / self.path))
-        target: Path = Path(posixpath.normpath(path.parent / self.target))
+        path: Path = Path(posixpath.normpath(path=root / self.path))
+        target: Path = Path(posixpath.normpath(path=path.parent / self.target))
 
         return replace(self, path=path, target=target)

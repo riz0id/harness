@@ -302,9 +302,7 @@ class Sandbox:
         :raises FileNotFound: If the symlinks of *path* form a cycle.
         """
 
-        pending: list[str | tuple[str, ...]] = [
-            *reversed((self.root / path).parts[1:])
-        ]
+        pending: list[str | tuple[str, ...]] = [*reversed((self.root / path).parts[1:])]
         following: set[tuple[str, ...]] = set()
         current: Path = Path("/")
 
@@ -329,9 +327,11 @@ class Sandbox:
 
             if declared is None and actual is None:
                 current: Path = candidate
-            elif declared is None or actual is None:
-                raise Denied(paths=[path])
-            elif self.key(declared) != self.key(actual):
+            elif (
+                declared is None
+                or actual is None
+                or self.key(declared) != self.key(actual)
+            ):
                 raise Denied(paths=[path])
             elif key in following:
                 raise FileNotFound(path=path)
@@ -367,10 +367,10 @@ class Sandbox:
 
         resolved: Path = self.resolve(path)
 
-        if not self.allows(resolved, access):
+        if self.allows(resolved, access):
+            return resolved
+        else:
             raise Denied(paths=[path])
-
-        return resolved
 
     @overload
     def check_file(self: Self, path: Path, access: Access) -> Path: ...
@@ -415,10 +415,10 @@ class Sandbox:
                 except FileNotFoundError, NotADirectoryError:
                     raise FileNotFound(path=path)
 
-                if not stat.S_ISREG(status.st_mode):
+                if stat.S_ISREG(status.st_mode):
+                    return resolved
+                else:
                     raise FileNotFound(path=path)
-
-                return resolved
             case Glob(pattern):
                 relative: PurePosixPath = PurePosixPath(posixpath.normpath(pattern))
                 depth: int = len(self.root.parts)
