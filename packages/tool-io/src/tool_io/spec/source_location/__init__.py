@@ -1,3 +1,5 @@
+# Generated from TypeSpec. Do not edit.
+
 from dataclasses import dataclass
 from typing import Self
 

@@ -1,3 +1,5 @@
+# Generated from TypeSpec. Do not edit.
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self, override

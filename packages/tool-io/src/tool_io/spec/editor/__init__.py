@@ -1,3 +1,5 @@
+# Generated from TypeSpec. Do not edit.
+
 from ..read import ReadInput, ReadResult
 from ..search import SearchInput, SearchResult
 from ..update import UpdateInput, UpdateResult

@@ -1,3 +1,5 @@
+# Generated from TypeSpec. Do not edit.
+
 from ..source_location import SourceLocation
 from dataclasses import dataclass
 from pathlib import Path
