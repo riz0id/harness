@@ -1,7 +1,9 @@
 import "typespec-python-models";
+import "../source_location.tsp";
 
 using TypeSpecPythonModels;
 using Sandbox;
+using ToolIO.Tools;
 
 namespace ToolIO.Tools.Search;
 
@@ -21,21 +23,6 @@ model SearchInput {
   @doc("Most matches to return. When absent, every match is returned, however many there are.")
   @minValue(1)
   limit?: int32;
-}
-
-@doc("A position in a text file.")
-model SourceLocation {
-  @doc("Line number of the line the position is in, counting from 1.")
-  @minValue(1)
-  line: int32;
-
-  @doc("Position in the line, counting characters from 0.")
-  @minValue(0)
-  column: int32;
-
-  @doc("Position in the file, counting characters from 0, including line endings.")
-  @minValue(0)
-  offset: int32;
 }
 
 @doc("A match of `pattern` in a line of a file.")
