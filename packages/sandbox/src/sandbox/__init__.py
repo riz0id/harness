@@ -22,7 +22,7 @@ from sandbox.entry import (
 )
 from sandbox.expansion import Expansion
 from sandbox.glob import Glob
-from sandbox.spec import Denied, FileNotFound, NotAFile
+from sandbox.spec import Denied, FileNotFound
 
 __all__: list[str] = [
     "Access",
@@ -400,9 +400,8 @@ class Sandbox:
         :raises Denied: If *path* is not a glob and the path it leads to is not
             granted all rights in *access*, or the operating system denies
             access to it.
-        :raises FileNotFound: If *path* is not a glob and no file exists at it.
-        :raises NotAFile: If *path* is not a glob and names a directory or
-            another non-file entry.
+        :raises FileNotFound: If *path* is not a glob and no regular file exists
+            at it.
         """
 
         match path:
@@ -417,7 +416,7 @@ class Sandbox:
                     raise FileNotFound(path=path)
 
                 if not stat.S_ISREG(status.st_mode):
-                    raise NotAFile(path=path)
+                    raise FileNotFound(path=path)
 
                 return resolved
             case Glob(pattern):
@@ -457,10 +456,8 @@ class Sandbox:
             component of that path changes to a symbolic link
             after the check, the file has more than one hard link, or the
             operating system denies access to it.
-        :raises FileNotFound: If no file exists at *filepath*, or the symlinks
-            of *filepath* form a cycle.
-        :raises NotAFile: If *filepath* names a directory, a FIFO, a socket, or
-            another non-file entry.
+        :raises FileNotFound: If no regular file exists at *filepath*, or the
+            symlinks of *filepath* form a cycle.
         """
 
         mode: int | None = access_code(access)
@@ -479,13 +476,13 @@ class Sandbox:
         except FileNotFoundError, NotADirectoryError:
             raise FileNotFound(path=filepath)
         except IsADirectoryError:
-            raise NotAFile(path=filepath)
+            raise FileNotFound(path=filepath)
         except OSError as error:
             match error.errno:
                 case errno.ELOOP | errno.EROFS | errno.ETXTBSY:
                     raise Denied(paths=[filepath])
                 case errno.ENXIO | errno.EOPNOTSUPP:
-                    raise NotAFile(path=filepath)
+                    raise FileNotFound(path=filepath)
                 case _:
                     raise
 
@@ -493,7 +490,7 @@ class Sandbox:
 
         if not stat.S_ISREG(status.st_mode):
             os.close(descriptor)
-            raise NotAFile(path=filepath)
+            raise FileNotFound(path=filepath)
 
         if status.st_nlink > 1:
             os.close(descriptor)

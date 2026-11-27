@@ -20,11 +20,11 @@ namespace ToolIO.Tools.TextEditor;
 interface Editor {
   @doc("Read a range of text from a text file in the workspace.")
   @effect(Effect.READ)
-  read(...ReadInput): ReadResult | FileNotFound | NotAFile | NotText | Denied | OffsetOutOfRange;
+  read(...ReadInput): ReadResult | FileNotFound | NotText | Denied | OffsetOutOfRange;
 
   @doc("Replace exact text in a text file in the workspace.")
   @effect(Effect.WRITE)
-  update(...UpdateInput): UpdateResult | FileNotFound | NotAFile | NotText | NoChange | Denied;
+  update(...UpdateInput): UpdateResult | FileNotFound | NotText | NoChange | Denied;
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   @effect(Effect.WRITE)

@@ -21,17 +21,9 @@ model Denied {
 }
 
 @error
-@doc("No file exists at the path.")
-@print("no file exists at {path}")
+@doc("No regular file exists at the path.")
+@print("no regular file exists at {path}")
 model FileNotFound {
   @doc("Path the file was expected at, as the caller gave it.")
-  path: Path;
-}
-
-@error
-@doc("The path names a directory or another non-file entry.")
-@print("{path} is not a regular file")
-model NotAFile {
-  @doc("Path that is not a regular file, as the caller gave it.")
   path: Path;
 }

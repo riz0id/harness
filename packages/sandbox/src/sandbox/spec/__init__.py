@@ -20,21 +20,10 @@ class Denied(Exception):
 
 @dataclass(kw_only=True)
 class FileNotFound(Exception):
-    """No file exists at the path."""
+    """No regular file exists at the path."""
     path: Path
     """Path the file was expected at, as the caller gave it."""
 
     @override
     def __str__(self: Self) -> str:
-        return f"no file exists at {self.path}"
-
-
-@dataclass(kw_only=True)
-class NotAFile(Exception):
-    """The path names a directory or another non-file entry."""
-    path: Path
-    """Path that is not a regular file, as the caller gave it."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"{self.path} is not a regular file"
+        return f"no regular file exists at {self.path}"

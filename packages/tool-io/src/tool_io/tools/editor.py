@@ -43,8 +43,7 @@ class Editor(Spec.Editor):
         :rtype: ~tool_io.spec.read.ReadResult
         :raises Denied: If the sandbox does not grant read access to the path, or
             the operating system denies access.
-        :raises FileNotFound: If no file exists at the path.
-        :raises NotAFile: If the path names a directory or another non-file entry.
+        :raises FileNotFound: If no regular file exists at the path.
         :raises NotText: If the text read from the file is not valid UTF-8 text.
         :raises OffsetOutOfRange: If the offset is greater than the size of the file.
         """
@@ -101,8 +100,7 @@ class Editor(Spec.Editor):
         :rtype: ~tool_io.spec.update.UpdateResult
         :raises Denied: If the sandbox does not grant write access to the path, or
             the operating system denies access.
-        :raises FileNotFound: If no file exists at the path.
-        :raises NotAFile: If the path names a directory or another non-file entry.
+        :raises FileNotFound: If no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
         """
