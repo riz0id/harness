@@ -294,9 +294,7 @@ class Sandbox:
                 entry.target if isinstance(entry, SymlinkEntry) else None
             )
             actual: Path | None = (
-                normalize_path(Path(os.readlink(candidate)), current)
-                if candidate.is_symlink()
-                else None
+                current / os.readlink(candidate) if candidate.is_symlink() else None
             )
 
             if declared is None and actual is None:

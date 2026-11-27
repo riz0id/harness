@@ -102,6 +102,6 @@ class SymlinkEntry(SandboxEntry):
         """
 
         path: Path = normalize_path(self.path, root)
-        target: Path = normalize_path(self.target, path.parent)
+        target: Path = path.parent / self.target
 
         return replace(self, path=path, target=target)

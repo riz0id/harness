@@ -128,21 +128,31 @@ class ClientConfig:
 
         check_settings(file)
 
+        key: str | None = first(
+            api_key,
+            os.environ.get("ANTHROPIC_API_KEY") or None,
+            file.get("api_key"),
+            default=None,
+        )
+
+        if key is None:
+            raise ConfigError(
+                "api_key",
+                "set by argument, ANTHROPIC_API_KEY, or the config file",
+                "nothing",
+            )
+
+        env_base_url: str | None = os.environ.get("ANTHROPIC_BASE_URL")
+
+        if env_base_url == "":
+            env_base_url: str | None = cls.base_url
+
         return cls(
-            api_key=expect(
-                value=first(
-                    api_key,
-                    os.environ.get("ANTHROPIC_API_KEY") or None,
-                    file.get("api_key"),
-                    default=None,
-                ),
-                kind=str,
-                setting="api_key",
-            ),
+            api_key=expect(value=key, kind=str, setting="api_key"),
             base_url=expect(
                 value=first(
                     base_url,
-                    os.environ.get("ANTHROPIC_BASE_URL"),
+                    env_base_url,
                     file.get("base_url"),
                     default=cls.base_url,
                 ),
@@ -154,8 +164,12 @@ class ClientConfig:
                 kind=str,
                 setting="betas",
             ),
-            timeout=first(timeout, default=read_timeout(file.get("timeout"))),
-            retry_policy=first(
-                retry_policy, default=read_retry_policy(file.get("retry"))
+            timeout=(
+                timeout if timeout is not None else read_timeout(file.get("timeout"))
+            ),
+            retry_policy=(
+                retry_policy
+                if retry_policy is not None
+                else read_retry_policy(file.get("retry"))
             ),
         )
