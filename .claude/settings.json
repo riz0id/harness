@@ -15,7 +15,10 @@
       "Bash(git -C /Users/jake/Documents/Programming/Python/llm-harness status)"
     ],
     "deny": [
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(command)",
+      "Bash(command *)",
+      "Bash(command:*)"
     ]
   }
 }
