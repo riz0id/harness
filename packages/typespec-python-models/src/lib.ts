@@ -64,7 +64,7 @@ export const $lib = createTypeSpecLibrary({
   },
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
-    pythonType: { description: "Dotted path of the Python type a scalar is emitted as." },
+    pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
     effect: { description: "Effect of a tool operation on its environment." },
     context: { description: "Scalar whose value an interface's generated class is constructed with." },
     sandboxed: { description: "Input fields checked against the context before an operation runs." },

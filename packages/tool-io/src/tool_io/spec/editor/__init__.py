@@ -8,7 +8,7 @@ from dataclasses import replace
 from functools import wraps
 from pathlib import Path
 from sandbox import Access, Sandbox
-from sandbox.spec import Denied, FileNotFound
+from sandbox.spec import Denied
 from typing import Self
 
 
@@ -54,8 +54,6 @@ def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Edi
             return read(self, resolved)
         except PermissionError:
             raise Denied(paths=[Path(str(arguments.path))])
-        except FileNotFoundError:
-            raise FileNotFound(path=Path(str(arguments.path)))
 
     return checked
 
@@ -68,8 +66,6 @@ def check_update(update: Callable[[Editor, UpdateInput], UpdateResult]) -> Calla
             return update(self, resolved)
         except PermissionError:
             raise Denied(paths=[Path(str(arguments.path))])
-        except FileNotFoundError:
-            raise FileNotFound(path=Path(str(arguments.path)))
 
     return checked
 
@@ -94,7 +90,5 @@ def check_search(search: Callable[[Editor, SearchInput], SearchResult]) -> Calla
             return search(self, resolved)
         except PermissionError:
             raise Denied(paths=[Path(str(arguments.glob))])
-        except FileNotFoundError:
-            raise FileNotFound(path=Path(str(arguments.glob)))
 
     return checked

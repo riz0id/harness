@@ -16,14 +16,3 @@ class Denied(Exception):
     @override
     def __str__(self: Self) -> str:
         return f"access to {', '.join(str(item) for item in self.paths)} is denied"
-
-
-@dataclass(kw_only=True)
-class FileNotFound(Exception):
-    """No regular file exists at the path."""
-    path: Path
-    """Path the file was expected at, as the caller gave it."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"no regular file exists at {self.path}"

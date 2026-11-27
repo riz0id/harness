@@ -22,7 +22,7 @@ from sandbox.entry import (
 )
 from sandbox.expansion import Expansion
 from sandbox.glob import Glob
-from sandbox.spec import Denied, FileNotFound
+from sandbox.spec import Denied
 
 __all__: list[str] = [
     "Access",
@@ -134,9 +134,6 @@ class Sandbox:
     entries are resolved by :meth:`resolve`, as the paths looked up are, so an
     entry applies however the location it names is reached.
 
-    An error raised by a sandbox carries each path as the caller gave it, not
-    the path it was normalized or resolved to.
-
     :ivar root: The directory that paths are resolved against, resolved through
         its symlinks when the sandbox was constructed.
     :vartype root: ~pathlib.Path
@@ -173,14 +170,11 @@ class Sandbox:
         :type entries: ~collections.abc.Iterable[SandboxEntry]
         :raises Denied: If the path of an entry passes through a symlink that
             *entries* do not declare as the filesystem has it.
-        :raises FileNotFound: If *root* does not exist, or the symlinks that
+        :raises FileNotFoundError: If *root* does not exist, or the symlinks that
             the path of an entry passes through form a cycle.
         """
 
-        try:
-            self.root: Path = Path(os.path.realpath(root, strict=True))
-        except FileNotFoundError:
-            raise FileNotFound(path=root)
+        self.root: Path = Path(os.path.realpath(root, strict=True))
 
         self.casefold: bool = (
             sys.platform == "darwin" and os.pathconf(self.root, PC_CASE_SENSITIVE) == 0
@@ -299,7 +293,7 @@ class Sandbox:
         :rtype: ~pathlib.Path
         :raises Denied: If the filesystem and :attr:`entries` disagree on
             whether a component of *path* is a symlink, or on where it leads.
-        :raises FileNotFound: If the symlinks of *path* form a cycle.
+        :raises FileNotFoundError: If the symlinks of *path* form a cycle.
         """
 
         pending: list[str | tuple[str, ...]] = [*reversed((self.root / path).parts[1:])]
@@ -334,7 +328,9 @@ class Sandbox:
             ):
                 raise Denied(paths=[path])
             elif key in following:
-                raise FileNotFound(path=path)
+                raise FileNotFoundError(
+                    errno.ENOENT, os.strerror(errno.ENOENT), str(path)
+                )
             else:
                 following.add(key)
                 pending.append(key)
@@ -362,7 +358,7 @@ class Sandbox:
         :raises Denied: If the path *path* leads to is not granted all rights
             in *access*, or *path* passes through a symlink that the entries
             of this sandbox do not declare as the filesystem has it.
-        :raises FileNotFound: If the symlinks of *path* form a cycle.
+        :raises FileNotFoundError: If the symlinks of *path* form a cycle.
         """
 
         resolved: Path = self.resolve(path)
@@ -400,7 +396,7 @@ class Sandbox:
         :raises Denied: If *path* is not a glob and the path it leads to is not
             granted all rights in *access*, or the operating system denies
             access to it.
-        :raises FileNotFound: If *path* is not a glob and no regular file exists
+        :raises FileNotFoundError: If *path* is not a glob and no regular file exists
             at it.
         """
 
@@ -412,13 +408,13 @@ class Sandbox:
                     status: os.stat_result = resolved.stat()
                 except PermissionError:
                     raise Denied(paths=[path])
-                except FileNotFoundError, NotADirectoryError:
-                    raise FileNotFound(path=path)
 
                 if stat.S_ISREG(status.st_mode):
                     return resolved
                 else:
-                    raise FileNotFound(path=path)
+                    raise FileNotFoundError(
+                        errno.ENOENT, os.strerror(errno.ENOENT), str(path)
+                    )
             case Glob(pattern):
                 relative: PurePosixPath = PurePosixPath(posixpath.normpath(pattern))
                 depth: int = len(self.root.parts)
@@ -456,7 +452,7 @@ class Sandbox:
             component of that path changes to a symbolic link
             after the check, the file has more than one hard link, or the
             operating system denies access to it.
-        :raises FileNotFound: If no regular file exists at *filepath*, or the
+        :raises FileNotFoundError: If no regular file exists at *filepath*, or the
             symlinks of *filepath* form a cycle.
         """
 
@@ -474,15 +470,21 @@ class Sandbox:
         except PermissionError:
             raise Denied(paths=[filepath])
         except FileNotFoundError, NotADirectoryError:
-            raise FileNotFound(path=filepath)
+            raise FileNotFoundError(
+                errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
+            )
         except IsADirectoryError:
-            raise FileNotFound(path=filepath)
+            raise FileNotFoundError(
+                errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
+            )
         except OSError as error:
             match error.errno:
                 case errno.ELOOP | errno.EROFS | errno.ETXTBSY:
                     raise Denied(paths=[filepath])
                 case errno.ENXIO | errno.EOPNOTSUPP:
-                    raise FileNotFound(path=filepath)
+                    raise FileNotFoundError(
+                        errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
+                    )
                 case _:
                     raise
 
@@ -490,7 +492,9 @@ class Sandbox:
 
         if not stat.S_ISREG(status.st_mode):
             os.close(descriptor)
-            raise FileNotFound(path=filepath)
+            raise FileNotFoundError(
+                errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
+            )
 
         if status.st_nlink > 1:
             os.close(descriptor)

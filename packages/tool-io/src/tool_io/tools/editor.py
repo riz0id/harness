@@ -43,7 +43,7 @@ class Editor(Spec.Editor):
         :rtype: ~tool_io.spec.read.ReadResult
         :raises Denied: If the sandbox does not grant read access to the path, or
             the operating system denies access.
-        :raises FileNotFound: If no regular file exists at the path.
+        :raises FileNotFoundError: If no regular file exists at the path.
         :raises NotText: If the text read from the file is not valid UTF-8 text.
         :raises OffsetOutOfRange: If the offset is greater than the size of the file.
         """
@@ -100,7 +100,7 @@ class Editor(Spec.Editor):
         :rtype: ~tool_io.spec.update.UpdateResult
         :raises Denied: If the sandbox does not grant write access to the path, or
             the operating system denies access.
-        :raises FileNotFound: If no regular file exists at the path.
+        :raises FileNotFoundError: If no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
         """
@@ -139,7 +139,7 @@ class Editor(Spec.Editor):
             not a regular file.
         :raises NotADirectory: If a parent path of the path is taken by an
             entry that is not a directory.
-        :raises FileNotFound: If the symlinks of the path form a cycle.
+        :raises FileNotFoundError: If the symlinks of the path form a cycle.
         """
 
         if arguments.path.exists() and not arguments.path.is_file():
@@ -177,7 +177,7 @@ class Editor(Spec.Editor):
         :rtype: ~tool_io.spec.search.SearchResult
         :raises Denied: If the operating system denies access to a file the glob
             matches.
-        :raises FileNotFound: If a file the glob matches is removed before it
+        :raises FileNotFoundError: If a file the glob matches is removed before it
             is searched.
         :raises InvalidPatternError: If the pattern is not a valid regular
             expression.

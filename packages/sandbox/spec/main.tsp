@@ -21,9 +21,18 @@ model Denied {
 }
 
 @error
+@pythonType("builtins.FileNotFoundError")
 @doc("No regular file exists at the path.")
-@print("no regular file exists at {path}")
-model FileNotFound {
+model FileNotFoundError {
+  @doc("The error number, errno.ENOENT.")
+  errno: int32;
+
+  @doc("The operating system's description of errno.")
+  strerror: string;
+
   @doc("Path the file was expected at, as the caller gave it.")
-  path: Path;
+  filename: string;
+
+  @doc("The second path of a two-path operation. The sandbox never sets it.")
+  filename2?: string;
 }

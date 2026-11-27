@@ -179,7 +179,9 @@ function collect(ctx: Context): Map<string, Declarations> {
         if (isNamed(type)) declare(type)?.unions.push(type);
       },
       model: (type) => {
-        if (!isArrayModelType(type) && !isRecordModelType(type)) declare(type)?.models.push(type);
+        if (!isArrayModelType(type) && !isRecordModelType(type) && getPythonType(ctx.program, type) === undefined) {
+          declare(type)?.models.push(type);
+        }
       },
       scalar: (type) => {
         if (getPythonType(ctx.program, type) === undefined) declare(type)?.scalars.push(type);
@@ -418,7 +420,6 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
   addImport(ctx, "dataclasses", "replace");
   addImport(ctx, "sandbox.spec", "Denied");
   addImport(ctx, "pathlib", "Path");
-  if (spec.files.length > 0) addImport(ctx, "sandbox.spec", "FileNotFound");
   return [
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
     `    @wraps(${name})`,
@@ -428,12 +429,6 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
     `            return ${name}(self, resolved)`,
     "        except PermissionError:",
     `            raise Denied(paths=[${fallback.join(", ")}])`,
-    ...(spec.files.length > 0
-      ? [
-          "        except FileNotFoundError:",
-          `            raise FileNotFound(path=Path(str(arguments.${spec.files[0].name})))`,
-        ]
-      : []),
     "",
     "    return checked",
   ].join("\n");
@@ -574,7 +569,9 @@ function pyType(ctx: Context, type: Type): string {
       }
       break;
     }
-    case "Model":
+    case "Model": {
+      const python = getPythonType(ctx.program, type);
+      if (python !== undefined) return importPython(ctx, python);
       if (isArrayModelType(type)) return `list[${pyType(ctx, type.indexer.value)}]`;
       if (isRecordModelType(type)) return `dict[str, ${pyType(ctx, type.indexer.value)}]`;
       if (!type.name) return anonymous(ctx, type);
@@ -583,6 +580,7 @@ function pyType(ctx: Context, type: Type): string {
         return pyInstance(ctx, named(ctx, type, type.name), type.templateMapper);
       }
       break;
+    }
     case "TemplateParameter":
       return getTypeName(type);
     case "Enum":

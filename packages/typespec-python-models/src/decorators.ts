@@ -44,7 +44,7 @@ export function getPrint(program: Program, model: Model): string | undefined {
   return program.stateMap($lib.stateKeys.print).get(model);
 }
 
-export function $pythonType(context: DecoratorContext, target: Scalar | Enum, name: string): void {
+export function $pythonType(context: DecoratorContext, target: Scalar | Enum | Model, name: string): void {
   if (!PYTHON_TYPE.test(name)) {
     reportDiagnostic(context.program, {
       code: "invalid-python-type",
@@ -55,7 +55,7 @@ export function $pythonType(context: DecoratorContext, target: Scalar | Enum, na
   context.program.stateMap($lib.stateKeys.pythonType).set(target, name);
 }
 
-export function getPythonType(program: Program, type: Scalar | Enum): string | undefined {
+export function getPythonType(program: Program, type: Scalar | Enum | Model): string | undefined {
   return program.stateMap($lib.stateKeys.pythonType).get(type);
 }
 
