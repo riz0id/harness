@@ -6,9 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from functools import wraps
-from pathlib import Path
 from sandbox import Access, Sandbox
-from sandbox.spec import Denied
 from typing import Self
 
 
@@ -50,10 +48,7 @@ def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Edi
     @wraps(read)
     def checked(self: Editor, arguments: ReadInput) -> ReadResult:
         resolved: ReadInput = replace(arguments, path=self.sandbox.check_file(arguments.path, Access.READ))
-        try:
-            return read(self, resolved)
-        except PermissionError:
-            raise Denied(paths=[Path(str(arguments.path))])
+        return read(self, resolved)
 
     return checked
 
@@ -62,10 +57,7 @@ def check_update(update: Callable[[Editor, UpdateInput], UpdateResult]) -> Calla
     @wraps(update)
     def checked(self: Editor, arguments: UpdateInput) -> UpdateResult:
         resolved: UpdateInput = replace(arguments, path=self.sandbox.check_file(arguments.path, Access.WRITE))
-        try:
-            return update(self, resolved)
-        except PermissionError:
-            raise Denied(paths=[Path(str(arguments.path))])
+        return update(self, resolved)
 
     return checked
 
@@ -74,10 +66,7 @@ def check_write(write: Callable[[Editor, WriteInput], WriteResult]) -> Callable[
     @wraps(write)
     def checked(self: Editor, arguments: WriteInput) -> WriteResult:
         resolved: WriteInput = replace(arguments, path=self.sandbox.check(arguments.path, Access.WRITE))
-        try:
-            return write(self, resolved)
-        except PermissionError:
-            raise Denied(paths=[Path(str(arguments.path))])
+        return write(self, resolved)
 
     return checked
 
@@ -86,9 +75,6 @@ def check_search(search: Callable[[Editor, SearchInput], SearchResult]) -> Calla
     @wraps(search)
     def checked(self: Editor, arguments: SearchInput) -> SearchResult:
         resolved: SearchInput = replace(arguments, glob=self.sandbox.check_file(arguments.glob, Access.READ))
-        try:
-            return search(self, resolved)
-        except PermissionError:
-            raise Denied(paths=[Path(str(arguments.glob))])
+        return search(self, resolved)
 
     return checked

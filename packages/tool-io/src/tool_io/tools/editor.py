@@ -41,7 +41,7 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.read.ReadInput
         :returns: The text read, with its range and whether it was cut short.
         :rtype: ~tool_io.spec.read.ReadResult
-        :raises Denied: If the sandbox does not grant read access to the path, or
+        :raises PermissionError: If the sandbox does not grant read access to the path, or
             the operating system denies access.
         :raises FileNotFoundError: If no regular file exists at the path.
         :raises NotText: If the text read from the file is not valid UTF-8 text.
@@ -98,7 +98,7 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.update.UpdateInput
         :returns: The path updated and the number of occurrences replaced.
         :rtype: ~tool_io.spec.update.UpdateResult
-        :raises Denied: If the sandbox does not grant write access to the path, or
+        :raises PermissionError: If the sandbox does not grant write access to the path, or
             the operating system denies access.
         :raises FileNotFoundError: If no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
@@ -134,7 +134,7 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.write.WriteInput
         :returns: The path written.
         :rtype: ~tool_io.spec.write.WriteResult
-        :raises Denied: If the sandbox does not grant write access to the path.
+        :raises PermissionError: If the sandbox does not grant write access to the path.
         :raises PathTakenError: If the path is already taken by an entry that is
             not a regular file.
         :raises NotADirectory: If a parent path of the path is taken by an
@@ -175,7 +175,7 @@ class Editor(Spec.Editor):
             line, whether they were cut short at the limit, and the files
             skipped because the sandbox does not grant read access to them.
         :rtype: ~tool_io.spec.search.SearchResult
-        :raises Denied: If the operating system denies access to a file the glob
+        :raises PermissionError: If the operating system denies access to a file the glob
             matches.
         :raises FileNotFoundError: If a file the glob matches is removed before it
             is searched.

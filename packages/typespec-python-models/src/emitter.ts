@@ -411,24 +411,13 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
       ? `${property.name}=None if arguments.${property.name} is None else ${call}`
       : `${property.name}=${call}`;
   });
-  const fallback = [...spec.checked, ...spec.files].map((property) => {
-    const path = `Path(str(arguments.${property.name}))`;
-    return property.optional && !property.defaultValue
-      ? `*([] if arguments.${property.name} is None else [${path}])`
-      : path;
-  });
   addImport(ctx, "dataclasses", "replace");
-  addImport(ctx, "sandbox.spec", "Denied");
-  addImport(ctx, "pathlib", "Path");
   return [
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
     `    @wraps(${name})`,
     `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
     `        resolved: ${input} = replace(arguments, ${replaced.join(", ")})`,
-    "        try:",
-    `            return ${name}(self, resolved)`,
-    "        except PermissionError:",
-    `            raise Denied(paths=[${fallback.join(", ")}])`,
+    `        return ${name}(self, resolved)`,
     "",
     "    return checked",
   ].join("\n");

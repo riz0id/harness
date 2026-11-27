@@ -22,7 +22,6 @@ from sandbox.entry import (
 )
 from sandbox.expansion import Expansion
 from sandbox.glob import Glob
-from sandbox.spec import Denied
 
 __all__: list[str] = [
     "Access",
@@ -168,7 +167,7 @@ class Sandbox:
             case-insensitive, entries are keyed by their paths folded by
             :meth:`key`.
         :type entries: ~collections.abc.Iterable[SandboxEntry]
-        :raises Denied: If the path of an entry passes through a symlink that
+        :raises PermissionError: If the path of an entry passes through a symlink that
             *entries* do not declare as the filesystem has it.
         :raises FileNotFoundError: If *root* does not exist, or the symlinks that
             the path of an entry passes through form a cycle.
@@ -291,7 +290,7 @@ class Sandbox:
         :returns: The absolute path that *path* leads to, which holds no
             symlinks.
         :rtype: ~pathlib.Path
-        :raises Denied: If the filesystem and :attr:`entries` disagree on
+        :raises PermissionError: If the filesystem and :attr:`entries` disagree on
             whether a component of *path* is a symlink, or on where it leads.
         :raises FileNotFoundError: If the symlinks of *path* form a cycle.
         """
@@ -326,7 +325,9 @@ class Sandbox:
                 or actual is None
                 or self.key(declared) != self.key(actual)
             ):
-                raise Denied(paths=[path])
+                raise PermissionError(
+                    errno.EACCES, os.strerror(errno.EACCES), str(path)
+                )
             elif key in following:
                 raise FileNotFoundError(
                     errno.ENOENT, os.strerror(errno.ENOENT), str(path)
@@ -355,7 +356,7 @@ class Sandbox:
         :type access: ~sandbox.access.Access
         :returns: The absolute path that *path* leads to.
         :rtype: ~pathlib.Path
-        :raises Denied: If the path *path* leads to is not granted all rights
+        :raises PermissionError: If the path *path* leads to is not granted all rights
             in *access*, or *path* passes through a symlink that the entries
             of this sandbox do not declare as the filesystem has it.
         :raises FileNotFoundError: If the symlinks of *path* form a cycle.
@@ -366,7 +367,9 @@ class Sandbox:
         if self.allows(resolved, access):
             return resolved
         else:
-            raise Denied(paths=[path])
+            raise PermissionError(
+                errno.EACCES, os.strerror(errno.EACCES), str(path)
+            )
 
     @overload
     def check_file(self: Self, path: Path, access: Access) -> Path: ...
@@ -393,7 +396,7 @@ class Sandbox:
             glob, its normalized pattern, made relative to :attr:`root` if it
             lies under :attr:`root`.
         :rtype: ~pathlib.Path | ~sandbox.glob.Glob
-        :raises Denied: If *path* is not a glob and the path it leads to is not
+        :raises PermissionError: If *path* is not a glob and the path it leads to is not
             granted all rights in *access*, or the operating system denies
             access to it.
         :raises FileNotFoundError: If *path* is not a glob and no regular file exists
@@ -407,7 +410,9 @@ class Sandbox:
                 try:
                     status: os.stat_result = resolved.stat()
                 except PermissionError:
-                    raise Denied(paths=[path])
+                    raise PermissionError(
+                        errno.EACCES, os.strerror(errno.EACCES), str(path)
+                    )
 
                 if stat.S_ISREG(status.st_mode):
                     return resolved
@@ -446,7 +451,7 @@ class Sandbox:
         :type access: ~sandbox.access.Access
         :returns: The descriptor of the opened file, owned by the caller.
         :rtype: int
-        :raises Denied: If *access* is
+        :raises PermissionError: If *access* is
             :attr:`Access.NONE <sandbox.access.Access.NONE>`, the path
             *filepath* leads to is not granted every right in *access*, a
             component of that path changes to a symbolic link
@@ -459,7 +464,9 @@ class Sandbox:
         mode: int | None = access_code(access)
 
         if mode is None:
-            raise Denied(paths=[filepath])
+            raise PermissionError(
+                errno.EACCES, os.strerror(errno.EACCES), str(filepath)
+            )
 
         resolved: Path = self.check_file(filepath, access)
 
@@ -468,7 +475,9 @@ class Sandbox:
                 resolved, mode | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
             )
         except PermissionError:
-            raise Denied(paths=[filepath])
+            raise PermissionError(
+                errno.EACCES, os.strerror(errno.EACCES), str(filepath)
+            )
         except FileNotFoundError, NotADirectoryError:
             raise FileNotFoundError(
                 errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
@@ -480,7 +489,9 @@ class Sandbox:
         except OSError as error:
             match error.errno:
                 case errno.ELOOP | errno.EROFS | errno.ETXTBSY:
-                    raise Denied(paths=[filepath])
+                    raise PermissionError(
+                        errno.EACCES, os.strerror(errno.EACCES), str(filepath)
+                    )
                 case errno.ENXIO | errno.EOPNOTSUPP:
                     raise FileNotFoundError(
                         errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
@@ -498,7 +509,9 @@ class Sandbox:
 
         if status.st_nlink > 1:
             os.close(descriptor)
-            raise Denied(paths=[filepath])
+            raise PermissionError(
+                errno.EACCES, os.strerror(errno.EACCES), str(filepath)
+            )
 
         return descriptor
 
@@ -538,7 +551,7 @@ class Sandbox:
 
             try:
                 resolved: Path = self.resolve(file)
-            except Denied:
+            except PermissionError:
                 denied.append(file)
                 continue
 
