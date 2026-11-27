@@ -1,6 +1,6 @@
 # `tool-io`
 
-The `tool-io` package defines the file tools a model can call (read, update, write and search) and runs them inside a `sandbox`.
+The `tool-io` package defines MCP tooling integration and built-in tools.
 
 ## Development
 
