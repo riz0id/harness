@@ -1,4 +1,4 @@
-import "@llm-harness/typespec-cli";
+import "typespec-python-cli";
 import "./coreutils.tsp";
 
 using Cli;

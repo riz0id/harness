@@ -1,4 +1,4 @@
-import "@llm-harness/typespec-cli";
+import "typespec-python-cli";
 
 using Cli;
 

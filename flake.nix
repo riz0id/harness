@@ -44,6 +44,11 @@
           program = pkgs.lib.getExe pkgs.sandbox-types;
         };
 
+        tool-io-commands = {
+          type = "app";
+          program = pkgs.lib.getExe pkgs.tool-io-commands;
+        };
+
         tool-io-types = {
           type = "app";
           program = pkgs.lib.getExe pkgs.tool-io-types;

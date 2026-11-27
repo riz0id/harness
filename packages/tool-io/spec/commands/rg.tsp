@@ -1,3 +1,7 @@
+import "typespec-python-cli";
+
+using Cli;
+
 enum ByteSizeSuffix {
   K,
   M,
