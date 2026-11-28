@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 from typing import Self, override
 
-from sandbox import Access, Expansion
+from sandbox import Expansion
 
 import tool_io.spec.editor as Spec
 from tool_io.spec.errors import NotText
@@ -216,7 +216,7 @@ class Editor(Spec.Editor):
 
         matches: list[SearchMatch] = []
 
-        expansion: Expansion = self.sandbox.expand(arguments.glob, Access.READ)
+        expansion: Expansion = self.expand_search_glob(arguments.glob)
         denied: list[Path] = sorted(expansion.denied)
 
         for path in sorted(expansion.allowed):

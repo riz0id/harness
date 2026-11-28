@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from functools import wraps
-from sandbox import Access, Sandbox
+from sandbox import Access, Expansion, Glob, Sandbox
 from typing import Self
 
 
@@ -44,6 +44,10 @@ class Editor(ABC):
     @abstractmethod
     def search(self: Self, arguments: SearchInput) -> SearchResult:
         """Search the files in the workspace whose paths match a glob for the lines that match a regular expression."""
+
+    def expand_search_glob(self: Self, glob: Glob) -> Expansion:
+        self.sandbox.check(glob.start, Access.READ)
+        return self.sandbox.expand(glob, Access.READ)
 
 
 def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Editor, ReadInput], ReadResult]:

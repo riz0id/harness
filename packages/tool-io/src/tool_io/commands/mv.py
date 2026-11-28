@@ -1,11 +1,18 @@
 # Generated from TypeSpec. Do not edit.
 
 import argparse
-from collections.abc import Sequence
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import wraps
+from pathlib import Path
+from typing import Self
+
+from sandbox import Access, Sandbox
 
 from .. import cli
-from .coreutils import Backup, MoveInto, MoveIntoTarget, Rename, Update
+from .coreutils import Backup, MoveInto, MoveIntoTarget, Rename, Update, check_move_into, check_move_into_target, check_rename
+from .result import CommandResult
 
 
 MV_FLAGS: tuple[cli.Flag, ...] = (
@@ -183,3 +190,38 @@ def render_mv(invocation: MvInvocation) -> list[str]:
     elif isinstance(form, MoveIntoTarget):
         argv.extend(form.source)
     return argv
+
+
+def check_mv(sandbox: Sandbox, invocation: MvInvocation) -> None:
+    options: MvOptions = invocation.options
+    if options.target_directory is not None:
+        sandbox.check(Path(options.target_directory), Access.WRITE)
+    form: Rename | MoveInto | MoveIntoTarget = invocation.form
+    if isinstance(form, Rename):
+        check_rename(sandbox, form)
+    elif isinstance(form, MoveInto):
+        check_move_into(sandbox, form)
+    elif isinstance(form, MoveIntoTarget):
+        check_move_into_target(sandbox, form)
+
+
+class Mv(ABC):
+    def __init__(self: Self, sandbox: Sandbox) -> None:
+        self.sandbox: Sandbox = sandbox
+
+    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if "run" in cls.__dict__ and not getattr(cls.__dict__["run"], "__isabstractmethod__", False):
+            setattr(cls, "run", checked_mv(cls.__dict__["run"]))
+
+    @abstractmethod
+    def run(self: Self, invocation: MvInvocation) -> CommandResult: ...
+
+
+def checked_mv(run: Callable[[Mv, MvInvocation], CommandResult]) -> Callable[[Mv, MvInvocation], CommandResult]:
+    @wraps(run)
+    def checked(self: Mv, invocation: MvInvocation) -> CommandResult:
+        check_mv(self.sandbox, invocation)
+        return run(self, invocation)
+
+    return checked

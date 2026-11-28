@@ -31,6 +31,7 @@ let
     chmod -R u+w spec
     mkdir node_modules
     ln -s ${typespec-python-models} node_modules/typespec-python-models
+    ln -s ${../packages/typespec-access} node_modules/typespec-access
     ${lib.concatMapStrings install (lib.filter (library: library != package) libraries)}
     ${typespec-python-models}/node_modules/.bin/tsp compile spec/main.tsp \
       --emit ${typespec-python-models} \

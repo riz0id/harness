@@ -15,6 +15,7 @@ let
     chmod -R u+w spec
     mkdir node_modules
     ln -s ${typespec-python-cli} node_modules/typespec-python-cli
+    ln -s ${../../packages/typespec-access} node_modules/typespec-access
     ${typespec-python-cli}/node_modules/.bin/tsp compile spec/commands/main.tsp \
       --emit ${typespec-python-cli} \
       --option typespec-python-cli.emitter-output-dir=$out

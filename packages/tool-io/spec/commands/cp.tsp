@@ -19,16 +19,13 @@ model Cp {
 
   @long("--preserve")
   @separator(",")
-  @value("optional")
   @valueName("ATTR_LIST")
   @implicit("mode,ownership,timestamps")
   @doc("preserve the specified attributes")
   preserve?: Attribute[];
 
   @long("--reflink")
-  @value("optional")
   @implicit("always")
-  @default("auto")
   @valueName("WHEN")
   @doc("control clone/CoW copies.")
   reflink?: Reflink;

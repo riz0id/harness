@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from pathlib import Path
 from typing import Self
+
+from sandbox import Access, Sandbox
 
 from .. import cli
 
@@ -74,3 +77,19 @@ class MoveIntoTarget:
 
 
 TransferForms = Rename | MoveInto | MoveIntoTarget
+
+
+def check_rename(sandbox: Sandbox, value: Rename) -> None:
+    sandbox.check(Path(value.source), Access.WRITE)
+    sandbox.check(Path(value.dest), Access.WRITE)
+
+
+def check_move_into(sandbox: Sandbox, value: MoveInto) -> None:
+    for item in value.source:
+        sandbox.check(Path(item), Access.WRITE)
+    sandbox.check(Path(value.directory), Access.WRITE)
+
+
+def check_move_into_target(sandbox: Sandbox, value: MoveIntoTarget) -> None:
+    for item in value.source:
+        sandbox.check(Path(item), Access.WRITE)

@@ -2,12 +2,18 @@
 
 import argparse
 import re
-from collections.abc import Sequence
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import wraps
+from pathlib import Path
 from typing import Literal, Self
 
+from sandbox import Access, Sandbox
+
 from .. import cli
+from .result import CommandResult
 
 
 class ByteSizeSuffix(StrEnum):
@@ -249,3 +255,43 @@ def render_rg(invocation: RgInvocation) -> list[str]:
     elif isinstance(form, SearchByOption):
         argv.extend(form.path)
     return argv
+
+
+def check_search(sandbox: Sandbox, value: Search) -> None:
+    for item in value.path:
+        sandbox.check(Path(item), Access.READ)
+
+
+def check_search_by_option(sandbox: Sandbox, value: SearchByOption) -> None:
+    for item in value.path:
+        sandbox.check(Path(item), Access.READ)
+
+
+def check_rg(sandbox: Sandbox, invocation: RgInvocation) -> None:
+    form: Search | SearchByOption = invocation.form
+    if isinstance(form, Search):
+        check_search(sandbox, form)
+    elif isinstance(form, SearchByOption):
+        check_search_by_option(sandbox, form)
+
+
+class Rg(ABC):
+    def __init__(self: Self, sandbox: Sandbox) -> None:
+        self.sandbox: Sandbox = sandbox
+
+    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if "run" in cls.__dict__ and not getattr(cls.__dict__["run"], "__isabstractmethod__", False):
+            setattr(cls, "run", checked_rg(cls.__dict__["run"]))
+
+    @abstractmethod
+    def run(self: Self, invocation: RgInvocation) -> CommandResult: ...
+
+
+def checked_rg(run: Callable[[Rg, RgInvocation], CommandResult]) -> Callable[[Rg, RgInvocation], CommandResult]:
+    @wraps(run)
+    def checked(self: Rg, invocation: RgInvocation) -> CommandResult:
+        check_rg(self.sandbox, invocation)
+        return run(self, invocation)
+
+    return checked

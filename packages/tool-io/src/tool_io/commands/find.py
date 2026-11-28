@@ -2,12 +2,18 @@
 
 import argparse
 import re
-from collections.abc import Sequence
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import wraps
+from pathlib import Path
 from typing import Literal, Self
 
+from sandbox import Access, Sandbox
+
 from .. import cli
+from .result import CommandResult
 
 
 class Sign(StrEnum):
@@ -350,3 +356,63 @@ def render_find(invocation: FindInvocation) -> list[str]:
     if form.expression is not None:
         argv.extend(render_expression(form.expression))
     return argv
+
+
+def check_fprintf(sandbox: Sandbox, value: Fprintf) -> None:
+    sandbox.check(Path(value.file), Access.WRITE)
+
+
+def check_find_operands(sandbox: Sandbox, value: FindOperands) -> None:
+    for item in value.starting_point:
+        sandbox.check(Path(item), Access.READ)
+    if value.expression is not None:
+        check_expr(sandbox, value.expression)
+
+
+def check_expr(sandbox: Sandbox, node: Expr) -> None:
+    match node:
+        case ExprParen(expr=inner):
+            check_expr(sandbox, inner)
+        case ExprNot(expr=inner):
+            check_expr(sandbox, inner)
+        case ExprAnd(left=left, right=right):
+            check_expr(sandbox, left)
+            check_expr(sandbox, right)
+        case ExprOr(left=left, right=right):
+            check_expr(sandbox, left)
+            check_expr(sandbox, right)
+        case ExprList(left=left, right=right):
+            check_expr(sandbox, left)
+            check_expr(sandbox, right)
+        case ExprNewerXy(value=value):
+            sandbox.check(Path(value), Access.READ)
+        case ExprFiles0From(value=value):
+            sandbox.check(Path(value), Access.READ)
+        case ExprFprintf(value=value):
+            check_fprintf(sandbox, value)
+
+
+def check_find(sandbox: Sandbox, invocation: FindInvocation) -> None:
+    check_find_operands(sandbox, invocation.form)
+
+
+class Find(ABC):
+    def __init__(self: Self, sandbox: Sandbox) -> None:
+        self.sandbox: Sandbox = sandbox
+
+    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if "run" in cls.__dict__ and not getattr(cls.__dict__["run"], "__isabstractmethod__", False):
+            setattr(cls, "run", checked_find(cls.__dict__["run"]))
+
+    @abstractmethod
+    def run(self: Self, invocation: FindInvocation) -> CommandResult: ...
+
+
+def checked_find(run: Callable[[Find, FindInvocation], CommandResult]) -> Callable[[Find, FindInvocation], CommandResult]:
+    @wraps(run)
+    def checked(self: Find, invocation: FindInvocation) -> CommandResult:
+        check_find(self.sandbox, invocation)
+        return run(self, invocation)
+
+    return checked

@@ -1,6 +1,9 @@
 import "typespec-python-cli";
+import "typespec-access";
+import "./result.tsp";
 
 using Cli;
+using TypeSpecAccess;
 
 scalar FindFormat extends string;
 scalar FileType extends string;
@@ -33,6 +36,7 @@ union Exec {
 
 @tuple
 model Fprintf {
+  @access(Access.WRITE)
   file: path;
   format: FindFormat;
 }
@@ -52,7 +56,6 @@ enum ExprOperator {
   list,
 }
 
-@section("Operators")
 model Operators<T> {
   @word("(")
   @close(")")
@@ -64,7 +67,6 @@ model Operators<T> {
   not?: T;
 }
 
-@section("Tests")
 model NumericTests<T> {
   @word("-amin")
   @doc("File was last accessed less than, more than or exactly n minutes ago.")
@@ -75,7 +77,6 @@ model NumericTests<T> {
   mtime?: T;
 }
 
-@section("Tests")
 model Tests {
   @word("-name")
   @doc("Base of file name matches shell pattern pattern.")
@@ -93,10 +94,10 @@ model Tests {
   @word("-newer{X}{Y}")
   @vars(#{ X: #["a", "B", "c", "m"], Y: #["a", "B", "c", "m"] })
   @doc("Succeeds if timestamp X of the file being considered is newer than timestamp Y of the file reference.")
+  @access(Access.READ)
   `newer-xy`?: path;
 }
 
-@section("Global options")
 model GlobalOptions {
   @word("-maxdepth")
   @minValue(0)
@@ -104,13 +105,12 @@ model GlobalOptions {
   maxdepth?: integer;
 
   @word("-files0-from")
-  @stdin("-")
   @conflicts(FindOperands.`starting-point`)
   @doc("Read the starting points from file instead of getting them on the command line.")
+  @access(Access.READ)
   `files0-from`?: path;
 }
 
-@section("Actions")
 model Actions {
   @word("-print")
   @doc("True; print the full file name on the standard output, followed by a newline.")
@@ -134,7 +134,6 @@ model Expr {
   ...Actions;
 }
 
-@exclusive("symlinks")
 model Symlinks {
   @short("-P")
   @doc("Never follow symbolic links.  This is the default behaviour.")
@@ -152,19 +151,18 @@ model Symlinks {
 @form
 model FindOperands {
   @count("*")
-  @default(".")
   @doc("Root of a directory tree to search.")
+  @access(Access.READ)
   `starting-point`: path;
 
-  @default("-print")
   @doc("What to match and what to do with each match.")
   expression?: Expr;
 }
 
 @command("find")
 @summary("search for files in a directory hierarchy")
-@order("strict")
 @forms(FindOperands)
+@returns(CommandResult)
 model Find {
   ...Symlinks;
 

@@ -7,6 +7,7 @@ import {
   type EnumIR,
   type ExpressionIR,
   type Field,
+  type FormRef,
   type LeafIR,
   type ModelIR,
   type ModuleIR,
@@ -18,6 +19,7 @@ import {
 interface Context {
   declared: DeclaredMap;
   refs: Set<string>;
+  checks: Set<string>;
 }
 
 const HEADER = "# Generated from TypeSpec. Do not edit.";
@@ -726,20 +728,184 @@ function commandBlock(command: CommandIR, expression: ExpressionIR | undefined, 
   return blocks.join("\n\n\n");
 }
 
+function snake(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+}
+
+function indentLines(lines: string[], indent: string): string[] {
+  return lines.map((line: string) => `${indent}${line}`);
+}
+
+function checkValue(ty: Ty, access: string | undefined, expression: string, context: Context): string[] {
+  if (access !== undefined && ty.kind === "string") {
+    return [`sandbox.check(Path(${expression}), Access.${access})`];
+  }
+  if (ty.kind === "declared" && context.declared.get(ty.name)?.checked === true) {
+    context.checks.add(ty.name);
+    return [`check_${snake(ty.name)}(sandbox, ${expression})`];
+  }
+  return [];
+}
+
+function checkLines(
+  ty: Ty,
+  access: string | undefined,
+  repeated: boolean,
+  optional: boolean,
+  expression: string,
+  context: Context,
+): string[] {
+  if (repeated || ty.kind === "list") {
+    const item: Ty = ty.kind === "list" ? ty.item : ty;
+    const body: string[] = checkValue(item, access, "item", context);
+    return body.length === 0 ? [] : [`for item in ${expression}:`, ...indentLines(body, "    ")];
+  }
+  const body: string[] = checkValue(ty, access, expression, context);
+  return optional && body.length > 0 ? [`if ${expression} is not None:`, ...indentLines(body, "    ")] : body;
+}
+
+function fieldCheckLines(field: Field, owner: string, context: Context): string[] {
+  return checkLines(
+    field.ty,
+    field.access,
+    field.repeat !== undefined,
+    field.optional,
+    `${owner}.${field.field}`,
+    context,
+  );
+}
+
+function optionCheckLines(option: OptionIR, context: Context): string[] {
+  return checkLines(
+    option.ty,
+    option.access,
+    option.shape === "repeat",
+    option.shape === "single",
+    `options.${option.field}`,
+    context,
+  );
+}
+
+function leafCheckLines(leaf: LeafIR, context: Context): string[] {
+  if (leaf.ty === undefined || leaf.ty.kind === "boolean") return [];
+  return checkLines(leaf.ty, leaf.access, false, false, "value", context);
+}
+
+function modelCheckBlock(model: ModelIR, context: Context): string | undefined {
+  if (context.declared.get(model.name)?.checked !== true) return undefined;
+  const body: string[] = model.fields.flatMap((field: Field) => fieldCheckLines(field, "value", context));
+  if (body.length === 0) return undefined;
+  return [
+    `def check_${snake(model.name)}(sandbox: Sandbox, value: ${model.name}) -> None:`,
+    ...indentLines(body, "    "),
+  ].join("\n");
+}
+
+function expressionCheckBlock(expression: ExpressionIR, context: Context): string | undefined {
+  if (context.declared.get(expression.name)?.checked !== true) return undefined;
+  const name: string = `check_${snake(expression.name)}`;
+  const cases: string[] = [];
+  const add = (pattern: string, body: string[]): void => {
+    cases.push(`        case ${pattern}:`, ...indentLines(body, "            "));
+  };
+  for (const group of expression.groups) add(`${group.className}(expr=inner)`, [`${name}(sandbox, inner)`]);
+  for (const prefix of expression.prefixes) add(`${prefix.className}(expr=inner)`, [`${name}(sandbox, inner)`]);
+  for (const operator of expression.operators) {
+    add(`${operator.className}(left=left, right=right)`, [`${name}(sandbox, left)`, `${name}(sandbox, right)`]);
+  }
+  for (const leaf of expression.leaves) {
+    const body: string[] = leafCheckLines(leaf, context);
+    if (body.length > 0) add(`${leaf.className}(value=value)`, body);
+  }
+  return [`def ${name}(sandbox: Sandbox, node: ${expression.name}) -> None:`, "    match node:", ...cases].join("\n");
+}
+
+function commandCheckBlock(command: CommandIR, context: Context): string | undefined {
+  const name: string = command.model;
+  const body: string[] = [];
+  const optionLines: string[] = command.options.flatMap((option: OptionIR) => optionCheckLines(option, context));
+  if (optionLines.length > 0) body.push(`options: ${name}Options = invocation.options`, ...optionLines);
+  const forms: FormRef[] = command.forms.filter((form: FormRef) => context.declared.get(form.name)?.checked === true);
+  for (const form of forms) context.checks.add(form.name);
+  if (command.forms.length === 1) {
+    for (const form of forms) body.push(`check_${snake(form.name)}(sandbox, invocation.form)`);
+  } else if (forms.length > 0) {
+    body.push(`form: ${command.forms.map((form: FormRef) => form.name).join(" | ")} = invocation.form`);
+    forms.forEach((form: FormRef, index: number) => {
+      body.push(`${index === 0 ? "if" : "elif"} isinstance(form, ${form.name}):`, `    check_${snake(form.name)}(sandbox, form)`);
+    });
+  }
+  if (body.length === 0) return undefined;
+  return [
+    `def check_${command.name}(sandbox: Sandbox, invocation: ${name}Invocation) -> None:`,
+    ...indentLines(body, "    "),
+  ].join("\n");
+}
+
+function commandBaseBlock(command: CommandIR, checked: boolean, context: Context): string | undefined {
+  if (command.result === undefined) return undefined;
+  const name: string = command.model;
+  const result: string = command.result;
+  const invocation: string = `${name}Invocation`;
+  const handler: string = `checked_${command.name}`;
+  context.refs.add(result);
+  const lines: string[] = [
+    `class ${name}(ABC):`,
+    "    def __init__(self: Self, sandbox: Sandbox) -> None:",
+    "        self.sandbox: Sandbox = sandbox",
+  ];
+  if (checked) {
+    lines.push(
+      "",
+      "    def __init_subclass__(cls: type[Self], **kwargs: object) -> None:",
+      "        super().__init_subclass__(**kwargs)",
+      '        if "run" in cls.__dict__ and not getattr(cls.__dict__["run"], "__isabstractmethod__", False):',
+      `            setattr(cls, "run", ${handler}(cls.__dict__["run"]))`,
+    );
+  }
+  lines.push("", "    @abstractmethod", `    def run(self: Self, invocation: ${invocation}) -> ${result}: ...`);
+  if (checked) {
+    lines.push(
+      "",
+      "",
+      `def ${handler}(run: Callable[[${name}, ${invocation}], ${result}]) -> Callable[[${name}, ${invocation}], ${result}]:`,
+      "    @wraps(run)",
+      `    def checked(self: ${name}, invocation: ${invocation}) -> ${result}:`,
+      `        check_${command.name}(self.sandbox, invocation)`,
+      "        return run(self, invocation)",
+      "",
+      "    return checked",
+    );
+  }
+  return lines.join("\n");
+}
+
 function importLines(body: string, module: ModuleIR, context: Context): string[] {
   const standard: string[] = [];
   if (body.includes("argparse.")) standard.push("import argparse");
   if (/\bre\./.test(body)) standard.push("import re");
-  if (body.includes("Sequence[")) standard.push("from collections.abc import Sequence");
+  if (/\bABC\b/.test(body)) standard.push("from abc import ABC, abstractmethod");
+  const collections: string[] = [];
+  if (body.includes("Callable[")) collections.push("Callable");
+  if (body.includes("Sequence[")) collections.push("Sequence");
+  if (collections.length > 0) standard.push(`from collections.abc import ${collections.join(", ")}`);
   const dataclassNames: string[] = [];
   if (body.includes("@dataclass")) dataclassNames.push("dataclass");
   if (body.includes("field(default_factory")) dataclassNames.push("field");
   if (dataclassNames.length > 0) standard.push(`from dataclasses import ${dataclassNames.join(", ")}`);
   if (body.includes("(StrEnum)")) standard.push("from enum import StrEnum");
+  if (/@wraps\(/.test(body)) standard.push("from functools import wraps");
+  if (/\bPath\(/.test(body)) standard.push("from pathlib import Path");
   const typingNames: string[] = [];
   if (/\bLiteral\[/.test(body)) typingNames.push("Literal");
   if (/\bSelf\b/.test(body)) typingNames.push("Self");
   if (typingNames.length > 0) standard.push(`from typing import ${typingNames.join(", ")}`);
+
+  const third: string[] = [];
+  const sandboxNames: string[] = [];
+  if (body.includes("Access.")) sandboxNames.push("Access");
+  if (body.includes("sandbox: Sandbox")) sandboxNames.push("Sandbox");
+  if (sandboxNames.length > 0) third.push(`from sandbox import ${sandboxNames.join(", ")}`);
 
   const local: string[] = [];
   if (body.includes("cli.")) local.push("from .. import cli");
@@ -749,19 +915,27 @@ function importLines(body: string, module: ModuleIR, context: Context): string[]
     if (info === undefined || info.module === module.name) continue;
     foreign.set(info.module, [...(foreign.get(info.module) ?? []), name]);
   }
+  for (const name of context.checks) {
+    const info = context.declared.get(name);
+    if (info === undefined || info.module === module.name) continue;
+    foreign.set(info.module, [...(foreign.get(info.module) ?? []), `check_${snake(name)}`]);
+  }
   for (const moduleName of [...foreign.keys()].sort()) {
     const names: string[] = [...(foreign.get(moduleName) ?? [])].sort();
     local.push(`from .${moduleName} import ${names.join(", ")}`);
   }
 
-  const lines: string[] = [...standard];
-  if (standard.length > 0 && local.length > 0) lines.push("");
-  lines.push(...local);
+  const lines: string[] = [];
+  for (const group of [standard, third, local]) {
+    if (group.length === 0) continue;
+    if (lines.length > 0) lines.push("");
+    lines.push(...group);
+  }
   return lines;
 }
 
 export function renderModule(module: ModuleIR, declared: DeclaredMap): string {
-  const context: Context = { declared, refs: new Set<string>() };
+  const context: Context = { declared, refs: new Set<string>(), checks: new Set<string>() };
   const blocks: string[] = [];
   for (const enumIR of module.enums) blocks.push(enumBlock(enumIR));
   for (const model of module.models) blocks.push(modelBlock(model, context));
@@ -772,6 +946,20 @@ export function renderModule(module: ModuleIR, declared: DeclaredMap): string {
     blocks.push(renderExpressionBlock(module.expression, context));
   }
   for (const command of module.commands) blocks.push(commandBlock(command, module.expression, context));
+  for (const model of module.models) {
+    const block: string | undefined = modelCheckBlock(model, context);
+    if (block !== undefined) blocks.push(block);
+  }
+  if (module.expression !== undefined) {
+    const block: string | undefined = expressionCheckBlock(module.expression, context);
+    if (block !== undefined) blocks.push(block);
+  }
+  for (const command of module.commands) {
+    const check: string | undefined = commandCheckBlock(command, context);
+    if (check !== undefined) blocks.push(check);
+    const base: string | undefined = commandBaseBlock(command, check !== undefined, context);
+    if (base !== undefined) blocks.push(base);
+  }
   const body: string = `${blocks.join("\n\n\n")}\n`;
   const imports: string[] = importLines(body, module, context);
   const head: string[] = imports.length > 0 ? [HEADER, "", ...imports] : [HEADER];
