@@ -1,0 +1,80 @@
+start: item*
+
+?item: import_decl
+     | using_decl
+     | augment
+     | declaration
+     | SEMI
+
+import_decl: IMPORT STRING SEMI
+using_decl: USING dotted SEMI
+augment: AT_AT dotted call_args? SEMI
+
+declaration: DOC* annotation* decl
+?annotation: decorator | directive
+decorator: AT dotted call_args?
+directive: HASH NAME directive_arg* NEWLINE
+?directive_arg: STRING | NAME
+call_args: LPAR (expr (COMMA expr)*)? RPAR
+
+?decl: namespace_decl
+     | model_decl
+     | scalar_decl
+     | enum_decl
+     | union_decl
+     | interface_decl
+     | operation_decl
+     | alias_decl
+
+namespace_decl: NAMESPACE dotted (SEMI | LBRACE item* RBRACE)
+
+model_decl: MODEL NAME template_params? (EXTENDS expr)? model_body
+          | MODEL NAME template_params? IS expr (model_body | SEMI)
+model_body: LBRACE (member (sep member)* sep?)? RBRACE
+member: DOC* annotation* (spread | model_property)
+model_property: name QMARK? COLON expr (EQUAL expr)?
+spread: ELLIPSIS reference
+
+scalar_decl: SCALAR NAME template_params? (EXTENDS reference)? SEMI
+
+enum_decl: ENUM NAME LBRACE (enum_member (sep enum_member)* sep?)? RBRACE
+enum_member: DOC* annotation* (spread | name (COLON enum_value)?)
+enum_value: STRING | NUMBER
+
+union_decl: UNION NAME template_params? (EXTENDS expr)? LBRACE (variant (sep variant)* sep?)? RBRACE
+variant: DOC* annotation* ((name COLON)? expr)
+
+interface_decl: INTERFACE NAME template_params? (EXTENDS reference (COMMA reference)*)? LBRACE (operation_member SEMI)* RBRACE
+operation_member: DOC* annotation* OP? NAME template_params? signature
+
+operation_decl: OP NAME template_params? (signature | IS reference) SEMI
+signature: LPAR (parameter (COMMA parameter)*)? RPAR COLON expr
+parameter: NAME QMARK? COLON expr
+
+alias_decl: ALIAS NAME template_params? EQUAL expr SEMI
+
+template_params: LESS template_param (COMMA template_param)* GREATER
+template_param: NAME (EXTENDS intersect)? (EQUAL expr)?
+
+?expr: union_type
+?union_type: intersect (VBAR intersect)*
+?intersect: array_type (AMP array_type)*
+?array_type: primary array_suffix*
+array_suffix: LSQB RSQB
+?primary: reference | literal | builtin | model_expression | tuple_type | paren_type
+model_expression: model_body
+builtin: VOID | NEVER | UNKNOWN
+literal: STRING | NUMBER | TRUE | FALSE
+tuple_type: LSQB (expr (COMMA expr)* COMMA?)? RSQB
+paren_type: LPAR expr RPAR
+
+reference: dotted (LESS template_arg (COMMA template_arg)* GREATER)?
+?template_arg: named_argument | expr
+named_argument: NAME EQUAL expr
+dotted: NAME (DOT NAME)*
+name: NAME | STRING
+sep: SEMI | COMMA
+
+%declare DOC NEWLINE NAME STRING NUMBER
+%declare IMPORT USING MODEL SCALAR NAMESPACE OP ENUM ALIAS IS INTERFACE UNION EXTENDS TRUE FALSE VOID NEVER UNKNOWN
+%declare LBRACE RBRACE LPAR RPAR LSQB RSQB LESS GREATER COMMA SEMI COLON DOT QMARK EQUAL VBAR AMP AT AT_AT HASH ELLIPSIS

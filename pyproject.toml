@@ -15,7 +15,8 @@ members = [
   "packages/model-io",
   "packages/sandbox",
   "packages/shell-lang",
-  "packages/tool-io"
+  "packages/tool-io",
+  "packages/typespec-parser"
 ]
 
 [dependency-groups]
@@ -34,7 +35,7 @@ docstring-code-format = true
 [tool.ty.environment]
 python = ".venv"
 python-version = "3.14"
-root = ["packages/sandbox/src", "packages/model-io/src", "packages/shell-lang/src", "packages/tool-io/src"]
+root = ["packages/sandbox/src", "packages/model-io/src", "packages/shell-lang/src", "packages/tool-io/src", "packages/typespec-parser/src"]
 extra-paths = ["stubs"]
 
 [tool.ty.src]
