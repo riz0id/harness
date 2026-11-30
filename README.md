@@ -19,6 +19,13 @@ flowchart BT
 
 ## Development
 
+### Documentation
+
+```sh
+$ uv sync --all-packages
+$ uv run --group docs sphinx-build -b html docs docs/_build/html
+```
+
 ### Generate Python from TypeSpec
 
 To run all TypeSpec → Python code generation, use the command:

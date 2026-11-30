@@ -19,17 +19,19 @@ extensions = [
     "sphinx.ext.napoleon",
 ]
 
-exclude_patterns = ["_build", "api/modules.rst"]
+exclude_patterns = ["_build", "api/*/modules.rst"]
 
 apidoc_modules = [
     {
-        "path": str(src),
-        "destination": "api",
+        "path": str(pkg),
+        "destination": f"api/{pkg.name}",
         "separate_modules": True,
         "module_first": True,
         "automodule_options": {"members", "show-inheritance", "undoc-members"},
     }
     for src in SRC_DIRS
+    for pkg in sorted(src.iterdir())
+    if (pkg / "__init__.py").is_file()
 ]
 
 autodoc_member_order = "bysource"

@@ -28,7 +28,7 @@ class MessageComplete:
     request_id: str | None
 
 
-type StreamEvent = ParsedMessageStreamEvent[None] | Retrying | MessageComplete
+type StreamEvent = ParsedMessageStreamEvent | Retrying | MessageComplete
 
 
 class ModelClient(AsyncAnthropic):
