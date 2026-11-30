@@ -13,7 +13,7 @@ from typing import Self, overload
 
 import pygtrie
 
-from sandbox.access import Access, access_code
+from sandbox.access import access_code
 from sandbox.entry import (
     DirectoryEntry,
     FileEntry,
@@ -23,6 +23,7 @@ from sandbox.entry import (
 )
 from sandbox.expansion import Expansion
 from sandbox.glob import Glob
+from sandbox.spec import Access
 
 __all__: list[str] = [
     "Access",
@@ -95,7 +96,7 @@ class Sandbox:
     """
     An access-control policy for filesystem paths resolved against *root*.
 
-    A sandbox maps paths to the :class:`~sandbox.access.Access` rights granted
+    A sandbox maps paths to the :class:`~sandbox.spec.Access` rights granted
     for them. Rights are described by :class:`~sandbox.entry.SandboxEntry`
     values held in a trie keyed by the absolute path components of each entry.
     Lookups resolve a path against the entries along its prefix chain, so a
@@ -209,13 +210,13 @@ class Sandbox:
         The entry whose path is exactly *path* decides the result if one
         exists. Otherwise the rights are inherited from the deepest ancestor of
         *path* that has a recursive :class:`~sandbox.entry.DirectoryEntry`, and
-        :attr:`Access.NONE <sandbox.access.Access.NONE>` if there
+        :attr:`Access.NONE <sandbox.spec.Access.NONE>` if there
         is no such ancestor.
 
         :param path: The path to resolve, relative to :attr:`root` if it is not absolute.
         :type path: ~pathlib.Path
         :returns: The rights granted for *path*.
-        :rtype: ~sandbox.access.Access
+        :rtype: ~sandbox.spec.Access
         """
 
         key: tuple[str, ...] = self.key(normalize_path(path, self.root))
@@ -241,9 +242,9 @@ class Sandbox:
         :type path: ~pathlib.Path
         :param access: The rights to check for. Compound flags are satisfied
             only if all of their constituent rights are granted, and
-            :attr:`Access.NONE <sandbox.access.Access.NONE>` is
+            :attr:`Access.NONE <sandbox.spec.Access.NONE>` is
             always satisfied.
-        :type access: ~sandbox.access.Access
+        :type access: ~sandbox.spec.Access
         :returns: :data:`True` if *path* is granted all rights in *access*.
         :rtype: bool
         """
@@ -332,7 +333,7 @@ class Sandbox:
             absolute.
         :type path: ~pathlib.Path
         :param access: The rights to require.
-        :type access: ~sandbox.access.Access
+        :type access: ~sandbox.spec.Access
         :returns: The absolute path that *path* leads to.
         :rtype: ~pathlib.Path
         :raises PermissionError: If the path *path* leads to is not granted all rights
@@ -370,7 +371,7 @@ class Sandbox:
             is not absolute.
         :type path: ~pathlib.Path | ~sandbox.glob.Glob
         :param access: The rights to require.
-        :type access: ~sandbox.access.Access
+        :type access: ~sandbox.spec.Access
         :returns: The absolute path that *path* leads to, or, if *path* is a
             glob, its normalized pattern, made relative to :attr:`root` if it
             lies under :attr:`root`.
@@ -419,19 +420,19 @@ class Sandbox:
         :meth:`check_file`, and the path it leads to is opened without following any
         symlink, so the file opened is the one checked. The descriptor is open
         for reading if *access* includes
-        :attr:`Access.READ <sandbox.access.Access.READ>`, for writing if it
-        includes :attr:`Access.WRITE <sandbox.access.Access.WRITE>`, and for
+        :attr:`Access.READ <sandbox.spec.Access.READ>`, for writing if it
+        includes :attr:`Access.WRITE <sandbox.spec.Access.WRITE>`, and for
         execution only otherwise.
 
         :param filepath: The path to open, relative to :attr:`root` if it is not
             absolute.
         :type filepath: ~pathlib.Path
         :param access: The rights to open *filepath* with.
-        :type access: ~sandbox.access.Access
+        :type access: ~sandbox.spec.Access
         :returns: The descriptor of the opened file, owned by the caller.
         :rtype: int
         :raises PermissionError: If *access* is
-            :attr:`Access.NONE <sandbox.access.Access.NONE>`, the path
+            :attr:`Access.NONE <sandbox.spec.Access.NONE>`, the path
             *filepath* leads to is not granted every right in *access*, a
             component of that path changes to a symbolic link
             after the check, the file has more than one hard link, or the
@@ -511,7 +512,7 @@ class Sandbox:
             absolute.
         :type glob: ~sandbox.glob.Glob
         :param access: The rights to require.
-        :type access: ~sandbox.access.Access
+        :type access: ~sandbox.spec.Access
         :returns: The regular files *glob* matches, split into those that lead
             to a path granted all rights in *access* and those that do not.
         :rtype: ~sandbox.expansion.Expansion

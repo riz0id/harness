@@ -5,7 +5,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from functools import wraps
-from sandbox import Access, Sandbox
+from sandbox import Sandbox
+from sandbox.spec import Access
 from typing import Self
 
 

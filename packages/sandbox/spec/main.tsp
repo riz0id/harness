@@ -1,8 +1,31 @@
 import "typespec-python-models";
 
+using TypeSpec.Reflection;
 using TypeSpecPythonModels;
 
 namespace Sandbox;
+
+@pythonType("enum.Flag")
+enum Flag {}
+
+@doc("The access rights that a sandbox grants for a file path.")
+enum Access {
+  ...Flag,
+
+  @doc("No permissions are granted for this file path. Being the empty set of rights, it is contained in every other value and contributes nothing when combined with one.")
+  NONE: 0,
+
+  @doc("Permission to read the contents of this file path.")
+  READ: 1,
+
+  @doc("Permission to modify the contents of this file path. It implies `READ`.")
+  WRITE: 3,
+
+  @doc("Permission to execute this file path.")
+  EXECUTE: 4,
+}
+
+extern dec effect(target: Operation, effect: valueof Access);
 
 @pythonType("pathlib.Path")
 scalar Path extends string;

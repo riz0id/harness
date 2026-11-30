@@ -20,11 +20,13 @@ export const $decorators = {
   TypeSpecPythonModels: {
     print: $print,
     pythonType: $pythonType,
-    effect: $effect,
     withContext: $withContext,
     sandboxed: $sandboxed,
     file: $file,
     nonempty: $nonempty,
+  },
+  Sandbox: {
+    effect: $effect,
   },
 };
 

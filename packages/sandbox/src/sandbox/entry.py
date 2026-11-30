@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Self, override
 
-from sandbox.access import Access
+from sandbox.spec import Access
 
 __all__: list[str] = [
     "DirectoryEntry",

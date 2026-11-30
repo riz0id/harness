@@ -12,7 +12,5 @@ using TypeSpecPythonModels;
 
 namespace ToolIO;
 
-@@pythonType(Effect, "sandbox.Access");
-
 @pythonType("sandbox.Sandbox")
 scalar Sandbox;

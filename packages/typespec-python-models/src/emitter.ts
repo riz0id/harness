@@ -121,7 +121,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
 
 function render(ctx: Context, { enums, unions, models, scalars, interfaces }: Declarations): string {
   const blocks = [
-    ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type))),
+    ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
     ...orderModels(models).map((model) => renderModel(ctx, model)),
@@ -484,7 +484,7 @@ function renderUnion(ctx: Context, union: Union & { name: string }): string {
   const name = `${union.name}${typeParameters(ctx, union)}`;
   if (union.variants.size === 0) return renderClass(`class ${name}:`, docLines(doc));
   const members = unionEnumMembers(ctx, union);
-  if (members) return renderEnum(ctx, union.name, doc, members);
+  if (members) return renderEnum(ctx, union.name, doc, members, []);
   return `type ${name} = ${[...union.variants.values()].map((v) => pyType(ctx, v.type)).join(" | ")}`;
 }
 
@@ -505,13 +505,13 @@ function renderScalar(ctx: Context, scalar: Scalar): string {
   return `type ${scalar.name} = ${scalar.baseScalar ? pyType(ctx, scalar.baseScalar) : unsupported(ctx, scalar)}`;
 }
 
-function renderEnum(ctx: Context, name: string, doc: string | undefined, members: EnumMemberSpec[]): string {
-  const base = members.every((m) => typeof m.value === "string")
+function renderEnum(ctx: Context, name: string, doc: string | undefined, members: EnumMemberSpec[], bases: string[]): string {
+  const inferred = members.every((m) => typeof m.value === "string")
     ? "StrEnum"
     : members.every((m) => Number.isInteger(m.value))
       ? "IntEnum"
       : "Enum";
-  addImport(ctx, "enum", base);
+  if (!bases.length) addImport(ctx, "enum", inferred);
   const body = [
     ...docLines(doc),
     ...members.flatMap((m) => {
@@ -519,7 +519,7 @@ function renderEnum(ctx: Context, name: string, doc: string | undefined, members
       return [`    ${m.name} = ${pyPrimitive(m.value)}`, ...docLines(m.doc)];
     }),
   ];
-  return renderClass(`class ${name}(${base}):`, body);
+  return renderClass(`class ${name}(${bases.length ? bases.join(", ") : inferred}):`, body);
 }
 
 function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
@@ -529,6 +529,14 @@ function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
     doc: getDoc(ctx.program, member),
     target: member,
   }));
+}
+
+function enumBases(ctx: Context, type: Enum): string[] {
+  return (type.node?.members ?? []).flatMap((member) => {
+    if (!("target" in member)) return [];
+    const target = ctx.program.checker.getTypeForNode(member.target);
+    return target.kind === "Enum" && getPythonType(ctx.program, target) !== undefined ? [enumName(ctx, target)] : [];
+  });
 }
 
 function unionEnumMembers(ctx: Context, union: Union): EnumMemberSpec[] | undefined {
