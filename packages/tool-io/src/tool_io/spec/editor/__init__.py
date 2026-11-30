@@ -13,7 +13,7 @@ from typing import Self
 
 
 class Editor(ABC):
-    """Reads and replaces text in text files in the workspace."""
+    """Reads, searches, writes, and replaces text in text files in the workspace."""
 
     def __init__(self: Self, sandbox: Sandbox) -> None:
         self.sandbox: Sandbox = sandbox

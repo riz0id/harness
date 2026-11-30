@@ -1,6 +1,6 @@
 # Generated from TypeSpec. Do not edit.
 
-from ..source_location import SourceLocation
+from ..source_location import SourceSpan
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self, override
@@ -29,11 +29,9 @@ class ReadResult:
     path: Path
     """The path that was read, resolved against the workspace root."""
     content: str
-    """The text read, starting at `offset`."""
-    start: SourceLocation
-    """Position of the first character in `content`."""
-    end: SourceLocation
-    """Position one past the last character in `content`, which is where a read continues from. Equal to `start` when `content` is empty."""
+    """The text read, covered by `span`."""
+    span: SourceSpan
+    """Range of `content` in the file. The span ends one past the last character in `content`, which is where a read continues from. Its end equals its start when `content` is empty."""
     truncated: bool
     """Whether `content` stopped short of the requested range because it reached the size limit."""
 

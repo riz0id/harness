@@ -28,14 +28,11 @@ model ReadResult {
   @doc("The path that was read, resolved against the workspace root.")
   path: Path;
 
-  @doc("The text read, starting at `offset`.")
+  @doc("The text read, covered by `span`.")
   content: string;
 
-  @doc("Position of the first character in `content`.")
-  start: SourceLocation;
-
-  @doc("Position one past the last character in `content`, which is where a read continues from. Equal to `start` when `content` is empty.")
-  end: SourceLocation;
+  @doc("Range of `content` in the file. The span ends one past the last character in `content`, which is where a read continues from. Its end equals its start when `content` is empty.")
+  span: SourceSpan;
 
   @doc("Whether `content` stopped short of the requested range because it reached the size limit.")
   truncated: boolean;

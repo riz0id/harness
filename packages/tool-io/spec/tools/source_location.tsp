@@ -14,3 +14,12 @@ model SourceLocation {
   @minValue(0)
   offset: int32;
 }
+
+@doc("A range of text in a text file, from the position of its first character up to the position one past its last character.")
+model SourceSpan {
+  @doc("Position of the first character in the span.")
+  start: SourceLocation;
+
+  @doc("Position one past the last character in the span.")
+  end: SourceLocation;
+}

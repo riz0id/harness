@@ -5,6 +5,15 @@ from typing import Self
 
 
 @dataclass(kw_only=True)
+class SourceSpan:
+    """A range of text in a text file, from the position of its first character up to the position one past its last character."""
+    start: SourceLocation
+    """Position of the first character in the span."""
+    end: SourceLocation
+    """Position one past the last character in the span."""
+
+
+@dataclass(kw_only=True)
 class SourceLocation:
     """A position in a text file."""
     line: int

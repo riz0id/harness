@@ -24,7 +24,7 @@ class UpdateInput:
 class UpdateResult:
     """The outcome of a successful update."""
     path: Path
-    """The path that was updated, resolved against the workspace root."""
+    """The path that was updated, resolved against the workspace root. The file is left unchanged when `replacements` is 0."""
     replacements: int
     """Number of occurrences of `old_string` that were replaced."""
 

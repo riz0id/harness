@@ -22,7 +22,7 @@ model UpdateInput {
 
 @doc("The outcome of a successful update.")
 model UpdateResult {
-  @doc("The path that was updated, resolved against the workspace root.")
+  @doc("The path that was updated, resolved against the workspace root. The file is left unchanged when `replacements` is 0.")
   path: Path;
 
   @doc("Number of occurrences of `old_string` that were replaced.")

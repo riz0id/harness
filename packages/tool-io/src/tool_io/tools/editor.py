@@ -13,7 +13,7 @@ from tool_io.spec.search import (
     SearchMatch,
     SearchResult,
 )
-from tool_io.spec.source_location import SourceLocation
+from tool_io.spec.source_location import SourceLocation, SourceSpan
 from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
 from tool_io.spec.write import (
     NotADirectory,
@@ -107,8 +107,7 @@ class Editor(Spec.Editor):
         return ReadResult(
             path=arguments.path,
             content=content,
-            start=position,
-            end=end,
+            span=SourceSpan(start=position, end=end),
             truncated=truncated,
         )
 
