@@ -26,7 +26,6 @@ buildNpmPackage {
     runHook preInstall
     mkdir -p $out
     cp -r package.json dist lib node_modules $out/
-    ln -s ${../../packages/typespec-access} $out/node_modules/typespec-access
     runHook postInstall
   '';
 }

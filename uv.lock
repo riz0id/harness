@@ -7,9 +7,7 @@ members = [
     "llm-harness",
     "model-io",
     "sandbox",
-    "shell-lang",
     "tool-io",
-    "typespec-parser",
 ]
 
 [[package]]
@@ -425,15 +423,6 @@ wheels = [
 ]
 
 [[package]]
-name = "lark"
-version = "1.3.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/da/34/28fff3ab31ccff1fd4f6c7c7b0ceb2b6968d8ea4950663eadcb5720591a0/lark-1.3.1.tar.gz", hash = "sha256:b426a7a6d6d53189d318f2b6236ab5d6429eaf09259f1ca33eb716eed10d2905", size = 382732, upload-time = "2025-10-27T18:25:56.653Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/82/3d/14ce75ef66813643812f3093ab17e46d3a206942ce7376d31ec2d36229e7/lark-1.3.1-py3-none-any.whl", hash = "sha256:c629b661023a014c37da873b4ff58a817398d12635d3bbb2c5a03be7fe5d1e12", size = 113151, upload-time = "2025-10-27T18:25:54.882Z" },
-]
-
-[[package]]
 name = "leapseconds"
 version = "2023.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -767,25 +756,6 @@ dev = [
 ]
 
 [[package]]
-name = "shell-lang"
-version = "0.0.0"
-source = { editable = "packages/shell-lang" }
-dependencies = [
-    { name = "lark" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "lark", specifier = ">=1.3.1" }]
-
-[package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
-
-[[package]]
 name = "sniffio"
 version = "1.3.1"
 source = { registry = "https://pypi.org/simple" }
@@ -900,7 +870,6 @@ version = "0.0.0"
 source = { editable = "packages/tool-io" }
 dependencies = [
     { name = "sandbox" },
-    { name = "shell-lang" },
 ]
 
 [package.dev-dependencies]
@@ -910,10 +879,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "sandbox", editable = "packages/sandbox" },
-    { name = "shell-lang", editable = "packages/shell-lang" },
-]
+requires-dist = [{ name = "sandbox", editable = "packages/sandbox" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -928,29 +894,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
-]
-
-[[package]]
-name = "typespec-parser"
-version = "0.0.0"
-source = { editable = "packages/typespec-parser" }
-dependencies = [
-    { name = "lark" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "hypothesis" },
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "lark", specifier = ">=1.3.1" }]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "hypothesis", specifier = ">=6" },
-    { name = "pytest", specifier = ">=8" },
 ]
 
 [[package]]

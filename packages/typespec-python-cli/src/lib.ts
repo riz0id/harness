@@ -9,6 +9,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Option '${"name"}' must be optional, because the flag can be absent.`,
       },
     },
+    "missing-implicit": {
+      severity: "error",
+      messages: {
+        default: paramMessage`Option '${"name"}' takes an optional value but has no @implicit value.`,
+      },
+    },
     "no-spelling": {
       severity: "error",
       messages: {
@@ -37,12 +43,6 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: {
         default: paramMessage`Command '${"name"}' declares no @forms.`,
-      },
-    },
-    "path-without-access": {
-      severity: "error",
-      messages: {
-        default: paramMessage`Field '${"name"}' is a path but has no @access.`,
       },
     },
   },

@@ -1,5 +1,4 @@
 import "typespec-python-models";
-import "typespec-access";
 import "sandbox";
 import "./tools/editor/read.tsp";
 import "./tools/editor/update.tsp";
@@ -10,11 +9,10 @@ import "./tools/terminal/run.tsp";
 import "./tools/terminal.tsp";
 
 using TypeSpecPythonModels;
-using TypeSpecAccess;
 
 namespace ToolIO;
 
-@@pythonType(Access, "sandbox.Access");
+@@pythonType(Effect, "sandbox.Access");
 
 @pythonType("sandbox.Sandbox")
 scalar Sandbox;

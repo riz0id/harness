@@ -1,8 +1,6 @@
 import "../dist/src/index.js";
-import "typespec-access";
 
 using TypeSpec.Reflection;
-using TypeSpecAccess;
 
 namespace TypeSpecPythonModels;
 
@@ -10,7 +8,14 @@ extern dec print(target: Model, template: valueof string);
 
 extern dec pythonType(target: Scalar | Enum | Model, name: valueof string);
 
-extern dec effect(target: Operation, effect: valueof Access);
+enum Effect {
+  NONE,
+  READ,
+  WRITE,
+  EXECUTE,
+}
+
+extern dec effect(target: Operation, effect: valueof Effect);
 
 extern dec withContext(target: Interface, type: Scalar);
 

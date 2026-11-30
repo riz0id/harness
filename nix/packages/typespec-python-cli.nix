@@ -18,7 +18,7 @@ buildNpmPackage {
     ];
   };
 
-  npmDepsHash = "sha256-Jv61vkFwsO57FvnfaFuPGFl/uc3DNZWMl6626PGjY3g=";
+  npmDepsHash = lib.fakeHash;
 
   dontNpmPrune = true;
 
@@ -26,7 +26,6 @@ buildNpmPackage {
     runHook preInstall
     mkdir -p $out
     cp -r package.json dist lib node_modules $out/
-    ln -s ${../../packages/typespec-access} $out/node_modules/typespec-access
     runHook postInstall
   '';
 }

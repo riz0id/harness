@@ -1,10 +1,10 @@
 import "typespec-python-cli";
 import "./coreutils.tsp";
-import "./result.tsp";
 
 using Cli;
 using Coreutils;
 
+@exclusive("overwrite")
 model Overwrite {
   @short("-f")
   @long("--force")
@@ -25,7 +25,6 @@ model Overwrite {
 @command("mv")
 @summary("Rename SOURCE to DEST, or move SOURCE(s) to DIRECTORY.")
 @forms(TransferForms)
-@returns(CommandResult)
 @note("If you specify more than one of -i, -f, -n, only the final one takes effect.")
 model Mv {
   ...BackupParams;

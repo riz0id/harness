@@ -1,14 +1,6 @@
 import "typespec-python-cli";
-import "typespec-access";
-import "./result.tsp";
 
 using Cli;
-using TypeSpecAccess;
-
-scalar Engine extends string;
-scalar When extends string;
-scalar ColorType extends string;
-scalar ColorAttribute extends string;
 
 enum ByteSizeSuffix {
   K,
@@ -54,7 +46,6 @@ model Search {
     recursively. File paths specified on the command line
     override glob and ignore rules.
     """)
-  @access(Access.READ)
   path: path;
 }
 
@@ -64,10 +55,10 @@ model SearchByOption {
   @count("*")
   @summary("A file or directory to search.")
   @doc("A file or directory to search.")
-  @access(Access.READ)
   path: path;
 }
 
+@section("INPUT OPTIONS")
 model InputOptions {
   @short("-e")
   @long("--regexp")
@@ -79,7 +70,7 @@ model InputOptions {
     times, where all patterns given are searched, in addition to
     any patterns provided by -f/--file.
     """)
-  regexp?: regex;
+  regexp: regex;
 
   @short("-z")
   @long("--search-zip")
@@ -89,8 +80,10 @@ model InputOptions {
   `search-zip`?: boolean;
 }
 
+@section("SEARCH OPTIONS")
 model SearchOptions {
   @long("--engine")
+  @default("default")
   @overrides(SearchOptions.pcre2, SearchOptions.`auto-hybrid-regex`)
   @summary("Specify which regex engine to use.")
   @doc("Specify which regular expression engine to use.")
@@ -102,11 +95,6 @@ model SearchOptions {
   @doc("Disable Unicode mode.")
   `no-unicode`?: boolean;
 
-  @short("-P")
-  @long("--pcre2")
-  @doc("Use PCRE2 for matching.")
-  pcre2?: boolean;
-
   #deprecated "DEPRECATED"
   @long("--auto-hybrid-regex")
   @negate("--no-auto-hybrid-regex")
@@ -115,6 +103,7 @@ model SearchOptions {
   `auto-hybrid-regex`?: boolean;
 }
 
+@section("FILTER OPTIONS")
 model FilterOptions {
   @short("-d")
   @long("--max-depth", "--maxdepth")
@@ -136,11 +125,13 @@ model FilterOptions {
   @levels("--no-ignore", "--no-ignore --hidden", "--no-ignore --hidden --binary")
   @summary("Reduce the level of \"smart\" filtering.")
   @doc("This flag reduces the level of \"smart\" filtering. Repeated uses (up to 3) reduces the filtering even more.")
-  unrestricted?: boolean;
+  unrestricted: boolean;
 }
 
+@section("OUTPUT OPTIONS")
 model OutputOptions {
   @long("--color")
+  @default("auto")
   @valueName("WHEN")
   @summary("When to use color.")
   @doc("This flag controls when to use colors.")
@@ -151,13 +142,12 @@ model OutputOptions {
   @valueName("COLOR_SPEC")
   @summary("Configure color settings and styles.")
   @doc("This flag specifies color settings for use in the output.")
-  colors?: ColorSpec;
+  colors: ColorSpec;
 }
 
 @command("rg")
 @summary("ripgrep (rg) recursively searches the current directory for lines matching a regex pattern.")
 @forms(Search, SearchByOption)
-@returns(CommandResult)
 model Rg {
   ...InputOptions;
   ...SearchOptions;

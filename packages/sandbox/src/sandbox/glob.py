@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Self, override
 
 __all__: list[str] = ["Glob"]
@@ -36,15 +35,3 @@ class Glob:
         """
 
         return self.pattern
-
-    @property
-    def start(self: Self) -> Path:
-        parts: list[str] = []
-
-        for part in Path(self.pattern).parts:
-            if any(character in part for character in "*?["):
-                break
-
-            parts.append(part)
-
-        return Path(*parts)

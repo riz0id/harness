@@ -10,7 +10,6 @@ import {
   isTemplateDeclaration,
   navigateProgram,
   type Enum,
-  type EnumValue,
   type Model,
   type ModelProperty,
   type Program,
@@ -39,7 +38,6 @@ export interface Field {
   doc: string | undefined;
   minimum: number | undefined;
   maximum: number | undefined;
-  access: string | undefined;
 }
 
 export interface EnumMemberIR {
@@ -93,7 +91,6 @@ export interface OptionIR {
   maximum: number | undefined;
   deprecation: string | undefined;
   conflicts: string[];
-  access: string | undefined;
 }
 
 export interface FormRef {
@@ -107,9 +104,9 @@ export interface CommandIR {
   model: string;
   doc: string | undefined;
   summary: string | undefined;
+  leading: boolean;
   options: OptionIR[];
   forms: FormRef[];
-  result: string | undefined;
 }
 
 export interface OperatorIR {
@@ -143,13 +140,11 @@ export interface LeafIR {
   doc: string | undefined;
   ty: Ty | undefined;
   template: string;
-  separator: string | undefined;
   words: Expansion[];
   bindings: Record<string, string[]>;
   minimum: number | undefined;
   maximum: number | undefined;
   conflicts: string[];
-  access: string | undefined;
 }
 
 export interface ExpressionIR {
@@ -178,7 +173,6 @@ export interface DeclaredInfo {
   values: string[];
   fields: Field[];
   variants: VariantIR[];
-  checked: boolean;
 }
 
 export type DeclaredMap = Map<string, DeclaredInfo>;
@@ -197,8 +191,6 @@ const PYTHON_KEYWORDS: ReadonlySet<string> = new Set([
 const INTEGER_SCALARS: ReadonlySet<string> = new Set([
   "integer", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "safeint",
 ]);
-
-const LIBRARY_NAMESPACES: ReadonlySet<string> = new Set(["Cli", "TypeSpecAccess"]);
 
 export function identifier(name: string): string {
   const snake: string = name.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase();
@@ -255,8 +247,7 @@ function tyOf(program: Program, type: Type): Ty | undefined {
   }
 }
 
-function moduleOf(type: Enum | Union | Model): string | undefined {
-  if (LIBRARY_NAMESPACES.has(type.namespace?.name ?? "")) return undefined;
+function moduleOf(type: Type): string | undefined {
   const location = getSourceLocation(type);
   if (location === undefined) return undefined;
   const path: string = location.file.path;
@@ -291,23 +282,6 @@ function repeatOf(program: Program, property: ModelProperty): "*" | "+" | undefi
   return count === "*" || count === "+" ? count : undefined;
 }
 
-function accessOf(program: Program, property: ModelProperty): string | undefined {
-  const mode: EnumValue | undefined = argumentsOf(program, property, "access")?.[0] as EnumValue | undefined;
-  return mode?.value.name;
-}
-
-function isPathType(type: Type): boolean {
-  return type.kind === "Scalar" && type.name === "path";
-}
-
-function accessFor(program: Program, property: ModelProperty): string | undefined {
-  const access: string | undefined = accessOf(program, property);
-  if (access === undefined && isPathType(property.type)) {
-    reportDiagnostic(program, { code: "path-without-access", format: { name: property.name }, target: property });
-  }
-  return access;
-}
-
 function fieldIR(program: Program, property: ModelProperty): Field | undefined {
   const ty: Ty | undefined = tyOf(program, property.type);
   if (ty === undefined) {
@@ -323,7 +297,6 @@ function fieldIR(program: Program, property: ModelProperty): Field | undefined {
     doc: getDoc(program, property),
     minimum: getMinValue(program, property),
     maximum: getMaxValue(program, property),
-    access: accessFor(program, property),
   };
 }
 
@@ -401,16 +374,20 @@ function optionIR(program: Program, property: ModelProperty): OptionIR | undefin
       : ty.kind === "list" || count !== undefined || separator !== undefined
         ? "repeat"
         : "single";
+  const valueMode: string | undefined = strings(program, property, "value")[0];
   const attach: string | undefined = strings(program, property, "attach")[0];
-  const implicit: string | undefined = strings(program, property, "implicit")[0];
   const takes: OptionIR["takes"] =
     shape === "flag" || shape === "count"
       ? "none"
       : attach === "adjacent"
         ? "adjacent"
-        : implicit !== undefined
+        : valueMode === "optional"
           ? "optional"
           : "required";
+  const implicit: string | undefined = strings(program, property, "implicit")[0];
+  if (takes === "optional" && implicit === undefined) {
+    reportDiagnostic(program, { code: "missing-implicit", format: { name: property.name }, target: property });
+  }
   const itemTy: Ty = shape === "repeat" && ty.kind === "list" ? ty.item : ty;
   const conflicts: string[] = (argumentsOf(program, property, "conflicts") ?? []).map(
     (other) => (other as ModelProperty).name,
@@ -434,7 +411,6 @@ function optionIR(program: Program, property: ModelProperty): OptionIR | undefin
     maximum: getMaxValue(program, property),
     deprecation: deprecated?.message,
     conflicts,
-    access: accessFor(program, property),
   };
 }
 
@@ -482,7 +458,6 @@ function expressionIR(program: Program, model: Model, operatorsEnum: Enum): Expr
       doc: getDoc(program, property),
       ty,
       template: words[0] ?? "",
-      separator: strings(program, property, "separator")[0],
       words: expansionsOf(words, bindings),
       bindings,
       minimum: getMinValue(program, property),
@@ -490,7 +465,6 @@ function expressionIR(program: Program, model: Model, operatorsEnum: Enum): Expr
       conflicts: ((argumentsOf(program, property, "conflicts") ?? []) as ModelProperty[]).map(
         (other: ModelProperty) => other.name,
       ),
-      access: accessFor(program, property),
     });
   }
   return { name: model.name, doc: getDoc(program, model), operators, groups, prefixes, leaves };
@@ -536,15 +510,14 @@ function commandIR(
     seen.add(spelling);
   }
   const summary: string | undefined = getSummary(program, model);
-  const returned: Model | undefined = argumentsOf(program, model, "returns")?.[0] as Model | undefined;
   return {
     name,
     model: model.name,
     doc: getDoc(program, model),
     summary,
+    leading: strings(program, model, "order")[0] === "strict",
     options,
     forms: formRefs,
-    result: returned?.name,
   };
 }
 
@@ -601,11 +574,6 @@ export function buildModules(program: Program): BuildResult {
   for (const entry of unions.values()) {
     for (const variant of entry.value.variants.values()) mark(tyOf(program, variant.type));
   }
-  for (const entry of models.values()) {
-    if (!isCommand(entry.value)) continue;
-    const returned: Model | undefined = argumentsOf(program, entry.value, "returns")?.[0] as Model | undefined;
-    if (returned !== undefined) mark({ kind: "declared", name: returned.name });
-  }
 
   const moduleNames: string[] = [
     ...new Set([...enums.values(), ...unions.values(), ...models.values()].map((entry) => entry.module)),
@@ -641,34 +609,6 @@ export function buildModules(program: Program): BuildResult {
     };
   });
 
-  const reaching: Set<string> = new Set<string>();
-  const reachesTy = (ty: Ty | undefined): boolean => {
-    if (ty?.kind === "list") return reachesTy(ty.item);
-    return ty?.kind === "declared" && reaching.has(ty.name);
-  };
-  let grew: boolean = true;
-  while (grew) {
-    grew = false;
-    for (const module of modules) {
-      for (const model of module.models) {
-        if (reaching.has(model.name)) continue;
-        if (model.fields.some((field: Field) => field.access !== undefined || reachesTy(field.ty))) {
-          reaching.add(model.name);
-          grew = true;
-        }
-      }
-      const expression: ExpressionIR | undefined = module.expression;
-      if (
-        expression !== undefined
-        && !reaching.has(expression.name)
-        && expression.leaves.some((leaf: LeafIR) => leaf.access !== undefined || reachesTy(leaf.ty))
-      ) {
-        reaching.add(expression.name);
-        grew = true;
-      }
-    }
-  }
-
   const declaredIn: DeclaredMap = new Map<string, DeclaredInfo>();
   for (const module of modules) {
     for (const enumIR of module.enums) {
@@ -678,18 +618,10 @@ export function buildModules(program: Program): BuildResult {
         values: enumIR.members.map((member: EnumMemberIR) => member.value),
         fields: [],
         variants: [],
-        checked: false,
       });
     }
     for (const unionIR of module.unions) {
-      declaredIn.set(unionIR.name, {
-        module: module.name,
-        kind: "union",
-        values: [],
-        fields: [],
-        variants: unionIR.variants,
-        checked: false,
-      });
+      declaredIn.set(unionIR.name, { module: module.name, kind: "union", values: [], fields: [], variants: unionIR.variants });
     }
     for (const modelIRValue of module.models) {
       const kind: DeclaredKind = modelIRValue.token !== undefined
@@ -699,24 +631,10 @@ export function buildModules(program: Program): BuildResult {
           : modelIRValue.form
             ? "form"
             : "model";
-      declaredIn.set(modelIRValue.name, {
-        module: module.name,
-        kind,
-        values: [],
-        fields: modelIRValue.fields,
-        variants: [],
-        checked: reaching.has(modelIRValue.name),
-      });
+      declaredIn.set(modelIRValue.name, { module: module.name, kind, values: [], fields: modelIRValue.fields, variants: [] });
     }
     if (module.expression !== undefined) {
-      declaredIn.set(module.expression.name, {
-        module: module.name,
-        kind: "expression",
-        values: [],
-        fields: [],
-        variants: [],
-        checked: reaching.has(module.expression.name),
-      });
+      declaredIn.set(module.expression.name, { module: module.name, kind: "expression", values: [], fields: [], variants: [] });
     }
   }
 

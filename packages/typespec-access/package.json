@@ -1,6 +1,0 @@
-{
-  "name": "typespec-access",
-  "version": "0.0.0",
-  "private": true,
-  "tspMain": "lib/main.tsp"
-}

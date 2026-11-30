@@ -1,8 +1,6 @@
 import "typespec-python-cli";
-import "typespec-access";
 
 using Cli;
-using TypeSpecAccess;
 
 namespace Coreutils;
 
@@ -43,11 +41,9 @@ enum Update {
 @form
 model Rename {
   @doc("File to copy or move.")
-  @access(Access.WRITE)
   source: path;
 
   @doc("Destination name.")
-  @access(Access.WRITE)
   dest: path;
 }
 
@@ -55,12 +51,10 @@ model Rename {
 model MoveInto {
   @count("+")
   @doc("Files to copy or move.")
-  @access(Access.WRITE)
   source: path;
 
   @kind("dir")
   @doc("Directory to put them in.")
-  @access(Access.WRITE)
   directory: path;
 }
 
@@ -69,7 +63,6 @@ model MoveInto {
 model MoveIntoTarget {
   @count("+")
   @doc("Files to copy or move.")
-  @access(Access.WRITE)
   source: path;
 }
 
@@ -81,8 +74,8 @@ union TransferForms {
 
 model BackupParams {
   @long("--backup")
+  @value("optional")
   @valueName("CONTROL")
-  @implicit("existing")
   @doc("make a backup of each existing destination file")
   backup?: Backup;
 
@@ -93,13 +86,16 @@ model BackupParams {
   @short("-S")
   @long("--suffix")
   @valueName("SUFFIX")
+  @default("~")
   @doc("override the usual backup suffix")
   suffix?: string;
 }
 
 model UpdateParams {
   @long("--update")
+  @value("optional")
   @implicit("older")
+  @default("all")
   @doc("control which existing files are updated")
   update?: Update;
 
@@ -115,7 +111,6 @@ model TargetParams {
   @kind("dir")
   @valueName("DIRECTORY")
   @doc("all SOURCE arguments go into DIRECTORY")
-  @access(Access.WRITE)
   `target-directory`?: path;
 
   @short("-T")

@@ -77,7 +77,6 @@ interface OperationSpec {
   output: Type;
   checked: ModelProperty[];
   files: ModelProperty[];
-  expanded: ModelProperty[];
   effect: EnumMember | undefined;
 }
 
@@ -391,23 +390,10 @@ function renderInterface(ctx: Context, type: Interface): string[] {
         ...(doc.length ? doc : ["        ..."]),
       ];
     }),
-    ...specs.flatMap((spec) => spec.expanded.flatMap((property) => renderExpand(ctx, attribute, spec, property))),
   ];
   return [
     renderClass(`class ${type.name}(ABC):`, body),
     ...checked.map((spec) => renderCheck(ctx, type, attribute, spec)),
-  ];
-}
-
-function renderExpand(ctx: Context, attribute: string, spec: OperationSpec, property: ModelProperty): string[] {
-  addImport(ctx, "sandbox", "Expansion");
-  const effect = spec.effect ? pyLiteral(ctx, spec.effect) : "None";
-  const { name } = property;
-  return [
-    "",
-    `    def expand_${spec.operation.name}_${name}(self: Self, ${name}: ${pyType(ctx, property.type)}) -> Expansion:`,
-    `        self.${attribute}.check(${name}.start, ${effect})`,
-    `        return self.${attribute}.expand(${name}, ${effect})`,
   ];
 }
 
@@ -459,17 +445,14 @@ function operationSpec(ctx: Context, type: Interface, operation: Operation): Ope
   }
   const checked = properties.filter((property) => isSandboxed(ctx.program, property) && !isFile(ctx.program, property));
   const files = properties.filter((property) => isSandboxed(ctx.program, property) && isFile(ctx.program, property));
-  const expanded = properties.filter(
-    (property) => property.type.kind === "Scalar" && getPythonType(ctx.program, property.type) === "sandbox.Glob",
-  );
   const effect = getEffect(ctx.program, operation);
-  if ((checked.length || files.length || expanded.length) && effect === undefined) {
+  if ((checked.length || files.length) && effect === undefined) {
     reportDiagnostic(ctx.program, { code: "missing-effect", format: { name: operation.name }, target: operation });
   }
-  if ((checked.length || files.length || expanded.length) && getContext(ctx.program, type) === undefined) {
+  if ((checked.length || files.length) && getContext(ctx.program, type) === undefined) {
     reportDiagnostic(ctx.program, { code: "missing-context", format: { name: type.name }, target: type });
   }
-  return { operation, input, output: outputs[0], checked, files, expanded, effect };
+  return { operation, input, output: outputs[0], checked, files, effect };
 }
 
 function renderPrint(ctx: Context, model: Model, template: string): string[] {
