@@ -1,3 +1,6 @@
+
+[typespec]: https://typespec.io/
+
 # `typespec-python-models`
 
 A [`TypeSpec` emitter][typespec] that emits Python [`dataclasses`](https://docs.python.org/3/library/dataclasses.html) from [`TypeSpec` specifications][typespec].
@@ -20,5 +23,3 @@ $ nix develop
 $ npm install --prefix packages/typespec-python-models
 $ npm run build --prefix packages/typespec-python-models
 ```
-
-[typespec]: https://typespec.io/
