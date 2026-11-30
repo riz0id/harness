@@ -65,7 +65,12 @@ function typeSchema(program: Program, type: Type, inlining: Set<Model>): Schema 
       if (type.name) break;
       return { anyOf: [...type.variants.values()].map((variant) => typeSchema(program, variant.type, inlining)) };
   }
-  reportDiagnostic(program, { code: "unsupported-schema-type", format: { name: getTypeName(type) }, target: type });
+  reportDiagnostic(program, {
+    code: "unsupported-type",
+    messageId: "schema",
+    format: { name: getTypeName(type) },
+    target: type,
+  });
   return {};
 }
 

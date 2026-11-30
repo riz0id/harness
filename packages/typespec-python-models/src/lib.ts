@@ -5,7 +5,10 @@ export const $lib = createTypeSpecLibrary({
   diagnostics: {
     "unsupported-type": {
       severity: "error",
-      messages: { default: paramMessage`Type '${"name"}' cannot be emitted as Python.` },
+      messages: {
+        default: paramMessage`Type '${"name"}' cannot be emitted as Python.`,
+        schema: paramMessage`Type '${"name"}' cannot be emitted as a JSON schema.`,
+      },
     },
     "anonymous-type": {
       severity: "error",
@@ -48,10 +51,6 @@ export const $lib = createTypeSpecLibrary({
     "invalid-python-type": {
       severity: "error",
       messages: { default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.` },
-    },
-    "unsupported-schema-type": {
-      severity: "error",
-      messages: { default: paramMessage`Type '${"name"}' cannot be emitted as a JSON schema.` },
     },
     "recursive-model": {
       severity: "error",
