@@ -21,11 +21,11 @@ interface Editor {
   read(...ReadInput): ReadResult | OSError | NotText | OutOfRangeError;
 
   @doc("Replace exact text in a text file in the workspace.")
-  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange | EmptyOldString | OutOfRangeError;
+  update(...UpdateInput): UpdateResult | OSError | NotText | UpdateError | OutOfRangeError;
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
-  write(...WriteInput): WriteResult | PathTakenError | NotADirectory | OSError;
+  write(...WriteInput): WriteResult | WriteError | OSError;
 
   @doc("Search the files in the workspace whose paths match a glob for the lines that match a regular expression.")
-  search(...SearchInput): SearchResult | OSError | InvalidPatternError;
+  search(...SearchInput): SearchResult | OSError | SearchError;
 }

@@ -10,5 +10,5 @@ namespace ToolIO.Tools.Terminal;
 @doc("Runs programs in the workspace.")
 interface Terminal {
   @doc("Run a program to completion and return its exit status and output.")
-  run(...RunInput): RunResult | FileNotFoundError | PermissionError | NotExecutable;
+  run(...RunInput): RunResult | FileNotFoundError | PermissionError | RunError;
 }
