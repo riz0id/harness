@@ -24,7 +24,7 @@ interface Editor {
 
   @doc("Replace exact text in a text file in the workspace.")
   @effect(Access.WRITE)
-  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange;
+  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange | SpanOutOfRange;
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   @effect(Access.WRITE)

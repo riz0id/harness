@@ -14,7 +14,7 @@ from tool_io.spec.search import (
     SearchResult,
 )
 from tool_io.spec.source_location import SourceLocation, SourceSpan
-from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
+from tool_io.spec.update import NoChange, SpanOutOfRange, UpdateInput, UpdateResult
 from tool_io.spec.write import (
     NotADirectory,
     PathTakenError,
@@ -129,6 +129,7 @@ class Editor(Spec.Editor):
             no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
+        :raises SpanOutOfRange: If ``span`` ends past the end of the file.
         """
 
         if arguments.old_string == arguments.new_string:
@@ -140,10 +141,22 @@ class Editor(Spec.Editor):
             except UnicodeDecodeError:
                 raise NotText(path=arguments.path)
 
-            replacements: int = text.count(arguments.old_string)
+            span: SourceSpan | None = arguments.span
+            start: int = 0 if span is None else span.start.offset
+            end: int = len(text) if span is None else span.end.offset
+
+            if end > len(text):
+                raise SpanOutOfRange(end=end, file_size=len(text))
+
+            region: str = text[start:end]
+            replacements: int = region.count(arguments.old_string)
 
             if replacements > 0:
-                updated: str = text.replace(arguments.old_string, arguments.new_string)
+                updated: str = (
+                    text[:start]
+                    + region.replace(arguments.old_string, arguments.new_string)
+                    + text[end:]
+                )
                 file.seek(0)
                 file.truncate()
                 file.write(updated.encode("utf-8"))
