@@ -34,9 +34,10 @@ scalar Path extends string;
 @doc("A glob pattern over filesystem paths. A pattern with no wildcards names a single path.")
 scalar Glob extends string;
 
+@error
 @pythonType("builtins.OSError")
 @doc("The fields the operating system sets on a failed call.")
-model OSErrorFields {
+model OSError {
   @doc("The error number.")
   errno: int32;
 
@@ -53,9 +54,9 @@ model OSErrorFields {
 @error
 @pythonType("builtins.PermissionError")
 @doc("The sandbox does not grant the access a call needs to the path, or the operating system denies it. The error number is errno.EACCES.")
-model PermissionError is OSErrorFields;
+model PermissionError is OSError;
 
 @error
 @pythonType("builtins.FileNotFoundError")
 @doc("No regular file exists at the path. The error number is errno.ENOENT.")
-model FileNotFoundError is OSErrorFields;
+model FileNotFoundError is OSError;

@@ -21,7 +21,6 @@
 
   // ---- ruff owns formatting, linting and import sorting ------------------
   "ruff.importStrategy": "fromEnvironment",
-  "ruff.nativeServer": "on",
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true,

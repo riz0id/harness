@@ -67,9 +67,9 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.read.ReadInput
         :returns: The text read, with its range and whether it was cut short.
         :rtype: ~tool_io.spec.read.ReadResult
-        :raises PermissionError: If the sandbox does not grant read access to the path, or
-            the operating system denies access.
-        :raises FileNotFoundError: If no regular file exists at the path.
+        :raises OSError: If the sandbox does not grant read access to the path, the
+            file has more than one hard link, the operating system denies access, or
+            no regular file exists at the path.
         :raises NotText: If the text read from the file is not valid UTF-8 text.
         :raises OffsetOutOfRange: If the offset is greater than the size of the file.
         """
@@ -84,7 +84,11 @@ class Editor(Spec.Editor):
         position: SourceLocation = SourceLocation(line=1, column=0, offset=0)
 
         try:
-            with arguments.path.open("r", encoding="utf-8", newline="") as file:
+            with self.sandbox.open_text(
+                filepath=arguments.path,
+                encoding="utf-8",
+                newline="",
+            ) as file:
                 while remaining > 0:
                     skipped: str = file.read(min(remaining, MAX_CHARACTERS))
 
@@ -120,9 +124,9 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.update.UpdateInput
         :returns: The path updated and the number of occurrences replaced.
         :rtype: ~tool_io.spec.update.UpdateResult
-        :raises PermissionError: If the sandbox does not grant write access to the path, or
-            the operating system denies access.
-        :raises FileNotFoundError: If no regular file exists at the path.
+        :raises OSError: If the sandbox does not grant write access to the path, the
+            file has more than one hard link, the operating system denies access, or
+            no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
         """
@@ -130,17 +134,19 @@ class Editor(Spec.Editor):
         if arguments.old_string == arguments.new_string:
             raise NoChange(text=arguments.new_string)
 
-        try:
-            text: str = arguments.path.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            raise NotText(path=arguments.path)
+        with self.sandbox.open_read_write(filepath=arguments.path) as file:
+            try:
+                text: str = file.read().decode("utf-8")
+            except UnicodeDecodeError:
+                raise NotText(path=arguments.path)
 
-        replacements: int = text.count(arguments.old_string)
+            replacements: int = text.count(arguments.old_string)
 
-        if replacements > 0:
-            arguments.path.write_bytes(
-                text.replace(arguments.old_string, arguments.new_string).encode("utf-8")
-            )
+            if replacements > 0:
+                updated: str = text.replace(arguments.old_string, arguments.new_string)
+                file.seek(0)
+                file.truncate()
+                file.write(updated.encode("utf-8"))
 
         return UpdateResult(path=arguments.path, replacements=replacements)
 
@@ -156,12 +162,13 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.write.WriteInput
         :returns: The path written.
         :rtype: ~tool_io.spec.write.WriteResult
-        :raises PermissionError: If the sandbox does not grant write access to the path.
+        :raises OSError: If the sandbox does not grant write access to the path, the
+            file has more than one hard link, the operating system denies access, or
+            the symlinks of the path form a cycle.
         :raises PathTakenError: If the path is already taken by an entry that is
             not a regular file.
         :raises NotADirectory: If a parent path of the path is taken by an
             entry that is not a directory.
-        :raises FileNotFoundError: If the symlinks of the path form a cycle.
         """
 
         if arguments.path.exists() and not arguments.path.is_file():
@@ -169,7 +176,8 @@ class Editor(Spec.Editor):
 
         try:
             arguments.path.parent.mkdir(parents=True, exist_ok=True)
-            arguments.path.write_bytes(arguments.content.encode("utf-8"))
+            with self.sandbox.create_file(filepath=arguments.path) as file:
+                file.write(arguments.content.encode(encoding="utf-8"))
             return WriteResult(path=arguments.path)
         except FileExistsError, NotADirectoryError:
             blocking: Path = next(
@@ -195,11 +203,10 @@ class Editor(Spec.Editor):
         :type arguments: ~tool_io.spec.search.SearchInput
         :returns: The matches found, ordered by path, line, and position in the
             line, whether they were cut short at the limit, and the files
-            skipped because the sandbox does not grant read access to them.
+            skipped because the sandbox does not grant read access to them or
+            they have more than one hard link.
         :rtype: ~tool_io.spec.search.SearchResult
-        :raises PermissionError: If the operating system denies access to a file the glob
-            matches.
-        :raises FileNotFoundError: If a file the glob matches is removed before it
+        :raises OSError: If a file the glob matches is removed before it
             is searched.
         :raises InvalidPatternError: If the pattern is not a valid regular
             expression.
@@ -216,16 +223,16 @@ class Editor(Spec.Editor):
         matches: list[SearchMatch] = []
 
         expansion: Expansion = self.sandbox.expand(arguments.glob, Access.READ)
-        denied: list[Path] = sorted(expansion.denied)
+        denied: list[Path] = list(expansion.denied)
 
         for path in sorted(expansion.allowed):
             found: list[SearchMatch] = []
             start: int = 0
 
             try:
-                with path.open("rb") as file:
+                with self.sandbox.open_binary(filepath=path) as file:
                     for index, raw in enumerate(file):
-                        text: str = raw.decode("utf-8")
+                        text: str = raw.decode(encoding="utf-8")
                         line: str = text.removesuffix("\n").removesuffix("\r")
 
                         for hit in regex.finditer(line):
@@ -248,13 +255,16 @@ class Editor(Spec.Editor):
                                 return SearchResult(
                                     matches=(matches + found)[: arguments.limit],
                                     truncated=True,
-                                    denied=denied,
+                                    denied=sorted(denied),
                                 )
 
                         start: int = start + len(text)
             except UnicodeDecodeError:
                 continue
+            except PermissionError:
+                denied.append(path)
+                continue
 
             matches: list[SearchMatch] = matches + found
 
-        return SearchResult(matches=matches, truncated=False, denied=denied)
+        return SearchResult(matches=matches, truncated=False, denied=sorted(denied))

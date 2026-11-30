@@ -20,17 +20,17 @@ namespace ToolIO.Tools.TextEditor;
 interface Editor {
   @doc("Read a range of text from a text file in the workspace.")
   @effect(Access.READ)
-  read(...ReadInput): ReadResult | FileNotFoundError | NotText | PermissionError | OffsetOutOfRange;
+  read(...ReadInput): ReadResult | OSError | NotText | OffsetOutOfRange;
 
   @doc("Replace exact text in a text file in the workspace.")
   @effect(Access.WRITE)
-  update(...UpdateInput): UpdateResult | FileNotFoundError | NotText | NoChange | PermissionError;
+  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange;
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   @effect(Access.WRITE)
-  write(...WriteInput): WriteResult | PathTakenError | NotADirectory | PermissionError | FileNotFoundError;
+  write(...WriteInput): WriteResult | PathTakenError | NotADirectory | OSError;
 
   @doc("Search the files in the workspace whose paths match a glob for the lines that match a regular expression.")
   @effect(Access.READ)
-  search(...SearchInput): SearchResult | PermissionError | InvalidPatternError | FileNotFoundError;
+  search(...SearchInput): SearchResult | OSError | InvalidPatternError;
 }

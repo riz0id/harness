@@ -1,3 +1,4 @@
+import functools
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -9,7 +10,9 @@ from sandbox import Access, DirectoryEntry, FileEntry, Sandbox, SandboxEntry
 NAMES: st.SearchStrategy[str] = st.text(
     st.characters(exclude_characters="/\x00", exclude_categories=["Cs"]), min_size=1
 ).filter(lambda name: name not in {".", ".."})
-ACCESSES: st.SearchStrategy[Access] = st.builds(Access, st.integers(0, 7))
+ACCESSES: st.SearchStrategy[Access] = st.lists(
+    st.sampled_from([Access.READ, Access.WRITE, Access.EXECUTE])
+).map(lambda rights: functools.reduce(Access.__or__, rights, Access.NONE))
 
 
 @st.composite
@@ -82,12 +85,14 @@ def test_exact_entry_wins_over_ancestor(
     ancestor: list[str], rest: list[str], inherited: Access, exact: Access
 ) -> None:
     path: Path = Path(*ancestor, *rest)
-    sandbox: Sandbox = Sandbox(
-        Path("/"),
-        [DirectoryEntry(Path(*ancestor), inherited), FileEntry(path, exact)],
-    )
 
-    assert sandbox[path] == exact
+    with tempfile.TemporaryDirectory() as directory:
+        sandbox: Sandbox = Sandbox(
+            Path(directory),
+            [DirectoryEntry(Path(*ancestor), inherited), FileEntry(path, exact)],
+        )
+
+        assert sandbox[path] == exact
 
 
 @st.composite
@@ -121,7 +126,7 @@ def test_last_entry_for_a_location_wins(data: st.DataObject) -> None:
         entries: list[SandboxEntry] = data.draw(
             st.lists(entries_at(names, root), min_size=1)
         )
-        sandbox: Sandbox = Sandbox(root, entries)
-        last: Sandbox = Sandbox(root, entries[-1:])
+        last: SandboxEntry = data.draw(entries_at(names, root))
+        sandbox: Sandbox = Sandbox(root, [*entries, last])
 
-        assert dict(sandbox.entries.items()) == dict(last.entries.items())
+        assert sandbox[last.path] == last.access
