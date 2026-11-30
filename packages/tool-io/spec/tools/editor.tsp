@@ -19,10 +19,10 @@ namespace ToolIO.Tools.TextEditor;
 @doc("Reads, searches, writes, and replaces text in text files in the workspace.")
 interface Editor {
   @doc("Read a range of text from a text file in the workspace.")
-  read(...ReadInput): ReadResult | OSError | NotText | OffsetOutOfRange;
+  read(...ReadInput): ReadResult | OSError | NotText | OutOfRangeError;
 
   @doc("Replace exact text in a text file in the workspace.")
-  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange | SpanOutOfRange;
+  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange | OutOfRangeError;
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   write(...WriteInput): WriteResult | PathTakenError | NotADirectory | OSError;

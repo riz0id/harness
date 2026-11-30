@@ -25,3 +25,27 @@ class NotText(Exception):
     @staticmethod
     def access() -> dict[NotTextField, Access]:
         return {}
+
+
+class OutOfRangeErrorField(StrEnum):
+    OFFSET = "offset"
+    """The offset that is past the end of the file. For `update`, it is the offset that `span` ends at."""
+    FILE_SIZE = "file_size"
+    """The size of the file in the same units the offset is reported in."""
+
+
+@dataclass(kw_only=True)
+class OutOfRangeError(Exception):
+    """A position in the file is past the end of the file, so it does not lie within the file."""
+    offset: int
+    """The offset that is past the end of the file. For `update`, it is the offset that `span` ends at."""
+    file_size: int
+    """The size of the file in the same units the offset is reported in."""
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"offset {self.offset} is past the end of the file, which has {self.file_size} characters"
+
+    @staticmethod
+    def access() -> dict[OutOfRangeErrorField, Access]:
+        return {}

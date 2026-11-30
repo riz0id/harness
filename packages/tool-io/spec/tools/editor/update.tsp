@@ -43,13 +43,3 @@ model NoChange extends UpdateError {
   @doc("The text that `old_string` and `new_string` were both given.")
   text: string;
 }
-
-@doc("`span` ends past the end of the file, so it does not lie within the file.")
-@print("span ends at offset {end}, past the end of the file, which has {file_size} characters")
-model SpanOutOfRange extends UpdateError {
-  @doc("The offset that `span` ends at.")
-  end: int32;
-
-  @doc("The size of the file in the same units the offset is reported in.")
-  file_size: int32;
-}

@@ -85,27 +85,3 @@ class NoChange(UpdateError):
     @staticmethod
     def access() -> dict[NoChangeField, Access]:
         return {}
-
-
-class SpanOutOfRangeField(StrEnum):
-    END = "end"
-    """The offset that `span` ends at."""
-    FILE_SIZE = "file_size"
-    """The size of the file in the same units the offset is reported in."""
-
-
-@dataclass(kw_only=True)
-class SpanOutOfRange(UpdateError):
-    """`span` ends past the end of the file, so it does not lie within the file."""
-    end: int
-    """The offset that `span` ends at."""
-    file_size: int
-    """The size of the file in the same units the offset is reported in."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"span ends at offset {self.end}, past the end of the file, which has {self.file_size} characters"
-
-    @staticmethod
-    def access() -> dict[SpanOutOfRangeField, Access]:
-        return {}

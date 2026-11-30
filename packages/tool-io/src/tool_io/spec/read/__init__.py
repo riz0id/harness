@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from sandbox.spec import Access
-from typing import Self, override
+from typing import Self
 
 
 class ReadInputField(StrEnum):
@@ -65,33 +65,4 @@ class ReadResult:
 
     @staticmethod
     def access() -> dict[ReadResultField, Access]:
-        return {}
-
-
-@dataclass(kw_only=True)
-class ReadError(Exception):
-    """The base error class for `read` errors."""
-
-
-class OffsetOutOfRangeField(StrEnum):
-    OFFSET = "offset"
-    """The `offset` the call was made with."""
-    FILE_SIZE = "file_size"
-    """The size of the file in the same units the offset is reported in."""
-
-
-@dataclass(kw_only=True)
-class OffsetOutOfRange(ReadError):
-    """`offset` is greater than `file_size`."""
-    offset: int
-    """The `offset` the call was made with."""
-    file_size: int
-    """The size of the file in the same units the offset is reported in."""
-
-    @override
-    def __str__(self: Self) -> str:
-        return f"offset {self.offset} is past the end of the file, which has {self.file_size} characters"
-
-    @staticmethod
-    def access() -> dict[OffsetOutOfRangeField, Access]:
         return {}

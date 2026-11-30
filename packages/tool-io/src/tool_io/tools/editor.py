@@ -5,8 +5,8 @@ from typing import Self, override
 from sandbox import Access, Expansion
 
 import tool_io.spec.editor as Spec
-from tool_io.spec.errors import NotText
-from tool_io.spec.read import OffsetOutOfRange, ReadInput, ReadResult
+from tool_io.spec.errors import NotText, OutOfRangeError
+from tool_io.spec.read import ReadInput, ReadResult
 from tool_io.spec.search import (
     InvalidPatternError,
     SearchInput,
@@ -14,7 +14,7 @@ from tool_io.spec.search import (
     SearchResult,
 )
 from tool_io.spec.source_location import SourceLocation, SourceSpan
-from tool_io.spec.update import NoChange, SpanOutOfRange, UpdateInput, UpdateResult
+from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
 from tool_io.spec.write import (
     NotADirectory,
     PathTakenError,
@@ -71,7 +71,7 @@ class Editor(Spec.Editor):
             file has more than one hard link, the operating system denies access, or
             no regular file exists at the path.
         :raises NotText: If the text read from the file is not valid UTF-8 text.
-        :raises OffsetOutOfRange: If the offset is greater than the size of the file.
+        :raises OutOfRangeError: If the offset is greater than the size of the file.
         """
 
         budget: int = (
@@ -93,7 +93,7 @@ class Editor(Spec.Editor):
                     skipped: str = file.read(min(remaining, MAX_CHARACTERS))
 
                     if skipped == "":
-                        raise OffsetOutOfRange(
+                        raise OutOfRangeError(
                             offset=arguments.offset,
                             file_size=arguments.offset - remaining,
                         )
@@ -129,7 +129,7 @@ class Editor(Spec.Editor):
             no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
-        :raises SpanOutOfRange: If ``span`` ends past the end of the file.
+        :raises OutOfRangeError: If ``span`` ends past the end of the file.
         """
 
         if arguments.old_string == arguments.new_string:
@@ -146,7 +146,7 @@ class Editor(Spec.Editor):
             end: int = len(text) if span is None else span.end.offset
 
             if end > len(text):
-                raise SpanOutOfRange(end=end, file_size=len(text))
+                raise OutOfRangeError(offset=end, file_size=len(text))
 
             region: str = text[start:end]
             replacements: int = region.count(arguments.old_string)

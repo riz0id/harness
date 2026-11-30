@@ -36,17 +36,3 @@ model ReadResult {
   @doc("Whether `content` stopped short of the requested range because it reached the size limit.")
   truncated: boolean;
 }
-
-@error
-@doc("The base error class for `read` errors.")
-model ReadError {}
-
-@doc("`offset` is greater than `file_size`.")
-@print("offset {offset} is past the end of the file, which has {file_size} characters")
-model OffsetOutOfRange extends ReadError {
-  @doc("The `offset` the call was made with.")
-  offset: int32;
-
-  @doc("The size of the file in the same units the offset is reported in.")
-  file_size: int32;
-}
