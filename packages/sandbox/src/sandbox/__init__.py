@@ -1,7 +1,6 @@
 import ctypes
 import errno
 import os
-import posixpath
 import stat
 import sys
 import unicodedata
@@ -10,8 +9,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from glob import iglob
 from io import BufferedRandom, BufferedReader, BufferedWriter, TextIOWrapper
-from pathlib import Path, PurePosixPath
-from typing import Self, overload
+from pathlib import Path
+from typing import Self
 
 import pygtrie
 
@@ -436,65 +435,37 @@ class Sandbox:
         else:
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
 
-    @overload
-    def check_file(self: Self, path: Path, access: Access) -> Path: ...
-
-    @overload
-    def check_file(self: Self, path: Glob, access: Access) -> Glob: ...
-
-    def check_file(self: Self, path: Path | Glob, access: Access) -> Path | Glob:
+    def check_file(self: Self, path: Path, access: Access) -> Path:
         """
         Require that *path* names an existing regular file that this sandbox
-        grants every right in *access* for, or, if *path* is a glob, normalize
-        its pattern.
+        grants every right in *access* for.
 
-        A path that is not a glob is resolved through its symlinks by
-        :meth:`check`, so the file checked is the one *path* leads to. A glob
-        is not checked here: :meth:`expand` checks each file it matches.
+        *path* is resolved through its symlinks by :meth:`check`, so the file
+        checked is the one *path* leads to.
 
-        :param path: The path or glob to resolve, relative to :attr:`root` if it
-            is not absolute.
-        :type path: ~pathlib.Path | ~sandbox.glob.Glob
+        :param path: The path to resolve, relative to :attr:`root` if it is not
+            absolute.
+        :type path: ~pathlib.Path
         :param access: The rights to require.
         :type access: ~sandbox.spec.Access
-        :returns: The absolute path that *path* leads to, or, if *path* is a
-            glob, its normalized pattern, made relative to :attr:`root` if it
-            lies under :attr:`root`.
-        :rtype: ~pathlib.Path | ~sandbox.glob.Glob
-        :raises PermissionError: If *path* is not a glob and the path it leads to is not
-            granted all rights in *access*, or the operating system denies
-            access to it.
-        :raises FileNotFoundError: If *path* is not a glob and no regular file exists
-            at it.
+        :returns: The absolute path that *path* leads to.
+        :rtype: ~pathlib.Path
+        :raises PermissionError: If the path *path* leads to is not granted all
+            rights in *access*, or the operating system denies access to it.
+        :raises FileNotFoundError: If no regular file exists at *path*.
         """
 
-        match path:
-            case Path():
-                resolved: Path = self.check(path, access)
+        resolved: Path = self.check(path, access)
 
-                try:
-                    status: os.stat_result = resolved.stat()
-                except PermissionError:
-                    raise PermissionError(
-                        errno.EACCES, os.strerror(errno.EACCES), str(path)
-                    )
+        try:
+            status: os.stat_result = resolved.stat()
+        except PermissionError:
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
 
-                if stat.S_ISREG(status.st_mode):
-                    return resolved
-                else:
-                    raise FileNotFoundError(
-                        errno.ENOENT, os.strerror(errno.ENOENT), str(path)
-                    )
-            case Glob(pattern):
-                relative: PurePosixPath = PurePosixPath(posixpath.normpath(pattern))
-                depth: int = len(self.root.parts)
-
-                if relative.is_absolute() and self.key(
-                    Path(*relative.parts[:depth])
-                ) == self.key(self.root):
-                    relative: PurePosixPath = PurePosixPath(*relative.parts[depth:])
-
-                return Glob(str(relative))
+        if stat.S_ISREG(status.st_mode):
+            return resolved
+        else:
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))
 
     @contextmanager
     def open(self: Self, filepath: Path, access: Access) -> Generator[int]:

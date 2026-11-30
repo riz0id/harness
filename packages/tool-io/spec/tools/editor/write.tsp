@@ -8,7 +8,7 @@ namespace ToolIO.Tools.Write;
 @doc("Arguments for one call of the write tool.")
 model WriteInput {
   @doc("Path of the file to write. A relative path is resolved against the workspace root.")
-  @sandboxed
+  @effect(Access.WRITE)
   path: Path;
 
   @doc("The full text to write to the file.")

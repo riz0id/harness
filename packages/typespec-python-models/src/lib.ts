@@ -41,17 +41,9 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Operation '${"name"}' must spread one named model and return one non-error type.`,
       },
     },
-    "missing-effect": {
-      severity: "error",
-      messages: { default: paramMessage`Operation '${"name"}' has sandboxed fields but no @effect.` },
-    },
     "missing-context": {
       severity: "error",
-      messages: { default: paramMessage`Interface '${"name"}' has sandboxed fields but no @withContext.` },
-    },
-    "file-not-sandboxed": {
-      severity: "error",
-      messages: { default: paramMessage`Field '${"name"}' is marked @file but not @sandboxed.` },
+      messages: { default: paramMessage`Interface '${"name"}' has fields with @effect but no @withContext.` },
     },
     "missing-python-module": {
       severity: "error",
@@ -65,12 +57,8 @@ export const $lib = createTypeSpecLibrary({
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
-    effect: { description: "Effect of a tool operation on its environment." },
+    effect: { description: "Access that an input field needs to the path it names before an operation runs." },
     context: { description: "Scalar whose value an interface's generated class is constructed with." },
-    sandboxed: { description: "Input fields checked against the context before an operation runs." },
-    file: {
-      description: "Input fields that name an existing regular file, or a glob matching such files, checked against the context before an operation runs.",
-    },
     nonempty: { description: "String and list fields that must not be empty." },
   },
 });

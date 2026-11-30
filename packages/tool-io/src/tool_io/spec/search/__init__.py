@@ -2,9 +2,22 @@
 
 from ..source_location import SourceLocation
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from sandbox import Glob
+from sandbox.spec import Access
 from typing import Self, override
+
+
+class SearchInputField(StrEnum):
+    GLOB = "glob"
+    """Glob that the paths of the files to search must match. A relative glob is resolved against the workspace root, and a glob with no wildcards matches only the file it names."""
+    PATTERN = "pattern"
+    """Regular expression matched against each line of each file searched."""
+    CASE_SENSITIVE = "case_sensitive"
+    """Whether `pattern` matches letters only in the same case."""
+    LIMIT = "limit"
+    """Most matches to return. The default value 0 means no limit."""
 
 
 @dataclass(kw_only=True)
@@ -23,6 +36,21 @@ class SearchInput:
         if self.limit < 0:
             raise ValueError("limit must be at least 0")
 
+    @staticmethod
+    def access() -> dict[SearchInputField, Access]:
+        return {
+            SearchInputField.GLOB: Access.READ,
+        }
+
+
+class SearchMatchField(StrEnum):
+    PATH = "path"
+    """Path of the file, resolved against the workspace root."""
+    LOCATION = "location"
+    """Location of the first character of the match."""
+    TEXT = "text"
+    """The text that `pattern` matched, in full, however long it is."""
+
 
 @dataclass(kw_only=True)
 class SearchMatch:
@@ -33,6 +61,19 @@ class SearchMatch:
     """Location of the first character of the match."""
     text: str
     """The text that `pattern` matched, in full, however long it is."""
+
+    @staticmethod
+    def access() -> dict[SearchMatchField, Access]:
+        return {}
+
+
+class SearchResultField(StrEnum):
+    MATCHES = "matches"
+    """The matches, ordered by path, then by line, then by position in the line."""
+    TRUNCATED = "truncated"
+    """Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0."""
+    DENIED = "denied"
+    """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
 
 
 @dataclass(kw_only=True)
@@ -45,10 +86,19 @@ class SearchResult:
     denied: list[Path]
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
 
+    @staticmethod
+    def access() -> dict[SearchResultField, Access]:
+        return {}
+
 
 @dataclass(kw_only=True)
 class SearchError(Exception):
     """The base error class for `search` errors."""
+
+
+class InvalidPatternErrorField(StrEnum):
+    PATTERN = "pattern"
+    """The `pattern` the call was made with."""
 
 
 @dataclass(kw_only=True)
@@ -60,3 +110,7 @@ class InvalidPatternError(SearchError):
     @override
     def __str__(self: Self) -> str:
         return f"{self.pattern} is not a valid regular expression"
+
+    @staticmethod
+    def access() -> dict[InvalidPatternErrorField, Access]:
+        return {}

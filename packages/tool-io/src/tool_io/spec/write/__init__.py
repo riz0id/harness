@@ -1,8 +1,17 @@
 # Generated from TypeSpec. Do not edit.
 
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
+from sandbox.spec import Access
 from typing import Self, override
+
+
+class WriteInputField(StrEnum):
+    PATH = "path"
+    """Path of the file to write. A relative path is resolved against the workspace root."""
+    CONTENT = "content"
+    """The full text to write to the file."""
 
 
 @dataclass(kw_only=True)
@@ -13,6 +22,17 @@ class WriteInput:
     content: str
     """The full text to write to the file."""
 
+    @staticmethod
+    def access() -> dict[WriteInputField, Access]:
+        return {
+            WriteInputField.PATH: Access.WRITE,
+        }
+
+
+class WriteResultField(StrEnum):
+    PATH = "path"
+    """The path that was written, resolved against the workspace root."""
+
 
 @dataclass(kw_only=True)
 class WriteResult:
@@ -20,10 +40,19 @@ class WriteResult:
     path: Path
     """The path that was written, resolved against the workspace root."""
 
+    @staticmethod
+    def access() -> dict[WriteResultField, Access]:
+        return {}
+
 
 @dataclass(kw_only=True)
 class WriteError(Exception):
     """The base error class for `write` errors."""
+
+
+class PathTakenErrorField(StrEnum):
+    PATH = "path"
+    """Path of the entry, resolved against the workspace root."""
 
 
 @dataclass(kw_only=True)
@@ -36,6 +65,15 @@ class PathTakenError(WriteError):
     def __str__(self: Self) -> str:
         return f"{self.path} is taken by an entry that is not a regular file"
 
+    @staticmethod
+    def access() -> dict[PathTakenErrorField, Access]:
+        return {}
+
+
+class NotADirectoryField(StrEnum):
+    PATH = "path"
+    """Path of the entry that is not a directory, resolved against the workspace root."""
+
 
 @dataclass(kw_only=True)
 class NotADirectory(WriteError):
@@ -46,3 +84,7 @@ class NotADirectory(WriteError):
     @override
     def __str__(self: Self) -> str:
         return f"{self.path} is not a directory"
+
+    @staticmethod
+    def access() -> dict[NotADirectoryField, Access]:
+        return {}

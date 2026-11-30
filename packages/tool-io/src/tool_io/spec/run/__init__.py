@@ -1,8 +1,17 @@
 # Generated from TypeSpec. Do not edit.
 
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
+from sandbox.spec import Access
 from typing import Self, override
+
+
+class RunInputField(StrEnum):
+    PROGRAM = "program"
+    """Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path."""
+    ARGS = "args"
+    """The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion."""
 
 
 @dataclass(kw_only=True)
@@ -12,6 +21,23 @@ class RunInput:
     """Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path."""
     args: list[str]
     """The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion."""
+
+    @staticmethod
+    def access() -> dict[RunInputField, Access]:
+        return {
+            RunInputField.PROGRAM: Access.EXECUTE,
+        }
+
+
+class RunResultField(StrEnum):
+    PROGRAM = "program"
+    """The path that was run, resolved against the workspace root."""
+    EXIT_CODE = "exit_code"
+    """Exit status of the program. A negative value -N means the program was ended by signal N."""
+    STDOUT = "stdout"
+    """The text the program wrote to standard output, in full, however long it is."""
+    STDERR = "stderr"
+    """The text the program wrote to standard error, in full, however long it is."""
 
 
 @dataclass(kw_only=True)
@@ -26,10 +52,19 @@ class RunResult:
     stderr: str
     """The text the program wrote to standard error, in full, however long it is."""
 
+    @staticmethod
+    def access() -> dict[RunResultField, Access]:
+        return {}
+
 
 @dataclass(kw_only=True)
 class RunError(Exception):
     """The base error class for `run` errors."""
+
+
+class NotExecutableField(StrEnum):
+    PATH = "path"
+    """Path of the file, resolved against the workspace root."""
 
 
 @dataclass(kw_only=True)
@@ -41,3 +76,7 @@ class NotExecutable(RunError):
     @override
     def __str__(self: Self) -> str:
         return f"{self.path} is not an executable program"
+
+    @staticmethod
+    def access() -> dict[NotExecutableField, Access]:
+        return {}

@@ -25,7 +25,7 @@ enum Access {
   EXECUTE: 4,
 }
 
-extern dec effect(target: Operation, effect: valueof Access);
+extern dec effect(target: ModelProperty, effect: valueof Access);
 
 @pythonType("pathlib.Path")
 scalar Path extends string;

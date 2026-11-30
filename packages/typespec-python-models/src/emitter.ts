@@ -51,9 +51,7 @@ import {
   getEffect,
   getPrint,
   getPythonType,
-  isFile,
   isNonempty,
-  isSandboxed,
   PRINT_TOKENS,
 } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
@@ -71,13 +69,16 @@ interface Source {
   external: boolean;
 }
 
+interface FieldSpec {
+  property: ModelProperty;
+  effect: EnumMember;
+}
+
 interface OperationSpec {
   operation: Operation;
   input: Model;
   output: Type;
-  checked: ModelProperty[];
-  files: ModelProperty[];
-  effect: EnumMember | undefined;
+  fields: FieldSpec[];
 }
 
 interface EnumMemberSpec {
@@ -108,6 +109,10 @@ const SCALARS: Record<string, string> = {
 
 const GENERATED_HEADER = "# Generated from TypeSpec. Do not edit.";
 
+const ACCESS_TYPE = "sandbox.spec.Access";
+
+const GLOB_TYPE = "sandbox.Glob";
+
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
   const modules = collect({ program, imports: new Map(), module: "" });
@@ -124,7 +129,7 @@ function render(ctx: Context, { enums, unions, models, scalars, interfaces }: De
     ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
-    ...orderModels(models).map((model) => renderModel(ctx, model)),
+    ...orderModels(models).flatMap((model) => [...renderFieldEnum(ctx, model), renderModel(ctx, model)]),
     ...interfaces.flatMap((type) => renderInterface(ctx, type)),
   ];
   const preamble = [GENERATED_HEADER, renderImports(ctx)].filter(Boolean).join("\n\n");
@@ -289,6 +294,44 @@ function orderModels(models: Model[]): Model[] {
   return [...ordered];
 }
 
+function fieldEnum(model: Model): string {
+  return `${model.name}Field`;
+}
+
+function renderFieldEnum(ctx: Context, model: Model): string[] {
+  const fields = [...model.properties.values()];
+  if (!fields.length) return [];
+  return [
+    renderEnum(
+      ctx,
+      fieldEnum(model),
+      undefined,
+      fields.map((property) => ({
+        name: constantName(property.name),
+        value: property.name,
+        doc: getDoc(ctx.program, property),
+        target: property,
+      })),
+      [],
+    ),
+  ];
+}
+
+function renderFieldAccess(ctx: Context, model: Model): string[] {
+  if (!model.properties.size) return [];
+  const access = importPython(ctx, ACCESS_TYPE);
+  const entries = effectFields(ctx.program, model).map(
+    ({ property, effect }) =>
+      `            ${fieldEnum(model)}.${constantName(property.name)}: ${pyLiteral(ctx, effect)},`,
+  );
+  return [
+    "",
+    "    @staticmethod",
+    `    def access() -> dict[${fieldEnum(model)}, ${access}]:`,
+    ...(entries.length ? ["        return {", ...entries, "        }"] : ["        return {}"]),
+  ];
+}
+
 function renderClass(header: string, body: string[]): string {
   return [header, ...(body.length ? body : ["    pass"])].join("\n");
 }
@@ -301,6 +344,7 @@ function renderModel(ctx: Context, model: Model): string {
     ...[...model.properties.values()].flatMap((p) => renderField(ctx, p)),
     ...renderBounds(ctx, model),
     ...(template === undefined ? [] : renderPrint(ctx, model, template)),
+    ...renderFieldAccess(ctx, model),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
   const bases = [
@@ -358,7 +402,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
   addImport(ctx, "typing", "Self");
   const context = getContext(ctx.program, type);
   const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, type, operation) ?? []);
-  const checked = specs.filter((spec) => spec.checked.length > 0 || spec.files.length > 0);
+  const checked = specs.filter((spec) => spec.fields.length > 0);
   const attribute = context ? constantName(context.name).toLowerCase() : "";
   const body = [
     ...docLines(getDoc(ctx.program, type)),
@@ -369,6 +413,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
           `        self.${attribute}: ${pyType(ctx, context)} = ${attribute}`,
         ]
       : []),
+    ...(specs.length ? renderOpAccess(ctx, type, specs) : []),
     ...(checked.length
       ? [
           "",
@@ -392,9 +437,56 @@ function renderInterface(ctx: Context, type: Interface): string[] {
     }),
   ];
   return [
+    ...(specs.length ? [renderOperations(ctx, type, specs)] : []),
     renderClass(`class ${type.name}(ABC):`, body),
     ...checked.map((spec) => renderCheck(ctx, type, attribute, spec)),
   ];
+}
+
+function opEnum(type: Interface): string {
+  return `${type.name}Op`;
+}
+
+function renderOperations(ctx: Context, type: Interface, specs: OperationSpec[]): string {
+  return renderEnum(
+    ctx,
+    opEnum(type),
+    undefined,
+    specs.map((spec) => ({
+      name: constantName(spec.operation.name),
+      value: spec.operation.name,
+      doc: getDoc(ctx.program, spec.operation),
+      target: spec.operation,
+    })),
+    [],
+  );
+}
+
+function isGlob(program: Program, property: ModelProperty): boolean {
+  const type = property.type;
+  return type.kind === "Scalar" && getPythonType(program, type) === GLOB_TYPE;
+}
+
+function renderOpAccess(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {
+  const access = importPython(ctx, ACCESS_TYPE);
+  const fieldAccess = specs.map((spec) => `dict[${named(ctx, spec.input, fieldEnum(spec.input))}, ${access}]`);
+  return [
+    "",
+    "    @staticmethod",
+    `    def access() -> dict[${opEnum(type)}, ${[...new Set(fieldAccess)].join(" | ")}]:`,
+    "        return {",
+    ...specs.map(
+      (spec) => `            ${opEnum(type)}.${constantName(spec.operation.name)}: ${pyType(ctx, spec.input)}.access(),`,
+    ),
+    "        }",
+  ];
+}
+
+function effectFields(program: Program, model: Model): FieldSpec[] {
+  return [...model.properties.values()].flatMap((property) => {
+    const effect = getEffect(program, property);
+    return effect === undefined ? [] : [{ property, effect }];
+  });
 }
 
 function renderCheck(ctx: Context, type: Interface, attribute: string, spec: OperationSpec): string {
@@ -404,12 +496,8 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
   const input = pyType(ctx, spec.input);
   const output = pyType(ctx, spec.output);
   const signature = `Callable[[${type.name}, ${input}], ${output}]`;
-  const effect = spec.effect ? pyLiteral(ctx, spec.effect) : "None";
-  const replaced = [
-    ...spec.checked.map((property) => ({ property, method: "check" })),
-    ...spec.files.map((property) => ({ property, method: "check_file" })),
-  ].map(({ property, method }) => {
-    const call = `self.${attribute}.${method}(arguments.${property.name}, ${effect})`;
+  const replaced = spec.fields.map(({ property, effect }) => {
+    const call = `self.${attribute}.check(arguments.${property.name}, ${pyLiteral(ctx, effect)})`;
     return property.optional && !property.defaultValue
       ? `${property.name}=None if arguments.${property.name} is None else ${call}`
       : `${property.name}=${call}`;
@@ -437,22 +525,14 @@ function operationSpec(ctx: Context, type: Interface, operation: Operation): Ope
     reportDiagnostic(ctx.program, { code: "unsupported-operation", format: { name: operation.name }, target: operation });
     return undefined;
   }
-  const properties = [...input.properties.values()];
-  for (const property of properties) {
-    if (isFile(ctx.program, property) && !isSandboxed(ctx.program, property)) {
-      reportDiagnostic(ctx.program, { code: "file-not-sandboxed", format: { name: property.name }, target: property });
-    }
-  }
-  const checked = properties.filter((property) => isSandboxed(ctx.program, property) && !isFile(ctx.program, property));
-  const files = properties.filter((property) => isSandboxed(ctx.program, property) && isFile(ctx.program, property));
-  const effect = getEffect(ctx.program, operation);
-  if ((checked.length || files.length) && effect === undefined) {
-    reportDiagnostic(ctx.program, { code: "missing-effect", format: { name: operation.name }, target: operation });
-  }
-  if ((checked.length || files.length) && getContext(ctx.program, type) === undefined) {
+  const fields = [...input.properties.values()].flatMap((property) => {
+    const effect = getEffect(ctx.program, property);
+    return effect === undefined || isGlob(ctx.program, property) ? [] : [{ property, effect }];
+  });
+  if (fields.length && getContext(ctx.program, type) === undefined) {
     reportDiagnostic(ctx.program, { code: "missing-context", format: { name: type.name }, target: type });
   }
-  return { operation, input, output: outputs[0], checked, files, effect };
+  return { operation, input, output: outputs[0], fields };
 }
 
 function renderPrint(ctx: Context, model: Model, template: string): string[] {

@@ -1,7 +1,16 @@
 # Generated from TypeSpec. Do not edit.
 
 from dataclasses import dataclass
+from enum import StrEnum
+from sandbox.spec import Access
 from typing import Self
+
+
+class SourceSpanField(StrEnum):
+    START = "start"
+    """Position of the first character in the span."""
+    END = "end"
+    """Position one past the last character in the span."""
 
 
 @dataclass(kw_only=True)
@@ -11,6 +20,19 @@ class SourceSpan:
     """Position of the first character in the span."""
     end: SourceLocation
     """Position one past the last character in the span."""
+
+    @staticmethod
+    def access() -> dict[SourceSpanField, Access]:
+        return {}
+
+
+class SourceLocationField(StrEnum):
+    LINE = "line"
+    """Line number of the line the position is in, counting from 1."""
+    COLUMN = "column"
+    """Position in the line, counting characters from 0."""
+    OFFSET = "offset"
+    """Position in the file, counting characters from 0, including line endings."""
 
 
 @dataclass(kw_only=True)
@@ -30,3 +52,7 @@ class SourceLocation:
             raise ValueError("column must be at least 0")
         if self.offset < 0:
             raise ValueError("offset must be at least 0")
+
+    @staticmethod
+    def access() -> dict[SourceLocationField, Access]:
+        return {}

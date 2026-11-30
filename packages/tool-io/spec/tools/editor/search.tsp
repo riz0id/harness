@@ -10,8 +10,7 @@ namespace ToolIO.Tools.Search;
 @doc("Arguments for one call of the search tool.")
 model SearchInput {
   @doc("Glob that the paths of the files to search must match. A relative glob is resolved against the workspace root, and a glob with no wildcards matches only the file it names.")
-  @sandboxed
-  @file
+  @effect(Access.READ)
   glob: Glob;
 
   @doc("Regular expression matched against each line of each file searched.")

@@ -6,7 +6,6 @@ import type {
   Interface,
   Model,
   ModelProperty,
-  Operation,
   Program,
   Scalar,
 } from "@typespec/compiler";
@@ -21,8 +20,6 @@ export const $decorators = {
     print: $print,
     pythonType: $pythonType,
     withContext: $withContext,
-    sandboxed: $sandboxed,
-    file: $file,
     nonempty: $nonempty,
   },
   Sandbox: {
@@ -61,12 +58,12 @@ export function getPythonType(program: Program, type: Scalar | Enum | Model): st
   return program.stateMap($lib.stateKeys.pythonType).get(type);
 }
 
-export function $effect(context: DecoratorContext, target: Operation, effect: EnumValue): void {
+export function $effect(context: DecoratorContext, target: ModelProperty, effect: EnumValue): void {
   context.program.stateMap($lib.stateKeys.effect).set(target, effect.value);
 }
 
-export function getEffect(program: Program, operation: Operation): EnumMember | undefined {
-  return program.stateMap($lib.stateKeys.effect).get(operation);
+export function getEffect(program: Program, property: ModelProperty): EnumMember | undefined {
+  return program.stateMap($lib.stateKeys.effect).get(property);
 }
 
 export function $withContext(context: DecoratorContext, target: Interface, type: Scalar): void {
@@ -75,22 +72,6 @@ export function $withContext(context: DecoratorContext, target: Interface, type:
 
 export function getContext(program: Program, target: Interface): Scalar | undefined {
   return program.stateMap($lib.stateKeys.context).get(target);
-}
-
-export function $sandboxed(context: DecoratorContext, target: ModelProperty): void {
-  context.program.stateSet($lib.stateKeys.sandboxed).add(target);
-}
-
-export function isSandboxed(program: Program, property: ModelProperty): boolean {
-  return program.stateSet($lib.stateKeys.sandboxed).has(property);
-}
-
-export function $file(context: DecoratorContext, target: ModelProperty): void {
-  context.program.stateSet($lib.stateKeys.file).add(target);
-}
-
-export function isFile(program: Program, property: ModelProperty): boolean {
-  return program.stateSet($lib.stateKeys.file).has(property);
 }
 
 export function $nonempty(context: DecoratorContext, target: ModelProperty): void {

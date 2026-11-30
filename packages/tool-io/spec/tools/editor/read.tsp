@@ -10,8 +10,7 @@ namespace ToolIO.Tools.Read;
 @doc("Arguments for one call of the read tool.")
 model ReadInput {
   @doc("Path of the file to read. A relative path is resolved against the workspace root.")
-  @sandboxed
-  @file
+  @effect(Access.READ)
   path: Path;
 
   @doc("Offset into the file to start reading from, in characters, counting from 0. Line terminators count as characters.")

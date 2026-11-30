@@ -8,8 +8,7 @@ namespace ToolIO.Tools.Run;
 @doc("Arguments for one call of the run tool.")
 model RunInput {
   @doc("Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path.")
-  @sandboxed
-  @file
+  @effect(Access.EXECUTE)
   program: Path;
 
   @doc("The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion.")

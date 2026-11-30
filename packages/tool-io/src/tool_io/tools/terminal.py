@@ -2,6 +2,8 @@ import errno
 import subprocess
 from typing import Self, override
 
+from sandbox import Access
+
 import tool_io.spec.terminal as Spec
 from tool_io.spec.run import NotExecutable, RunInput, RunResult
 
@@ -30,6 +32,8 @@ class Terminal(Spec.Terminal):
         :raises FileNotFoundError: If no regular file exists at the program path.
         :raises NotExecutable: If the operating system cannot execute the file.
         """
+
+        self.sandbox.check_file(arguments.program, Access.EXECUTE)
 
         try:
             completed: subprocess.CompletedProcess[bytes] = subprocess.run(
