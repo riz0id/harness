@@ -8,7 +8,6 @@ An LLM agent harness in Python.
 - [`sandbox`](packages/sandbox/README.md): dynamic sandboxing of agent filesystem access.
 - [`tool-io`](packages/tool-io/README.md): management of MCP tool calls made by a model.
 - [`typespec-python-models`](packages/typespec-python-models/README.md): a TypeSpec emitter for Python dataclasses.
-- [`typespec-tool-schemas`](packages/typespec-tool-schemas): a TypeSpec emitter for JSON schemas of tool interfaces.
 
 ```mermaid
 flowchart BT
@@ -16,7 +15,6 @@ flowchart BT
   sandbox --> model_io["model-io"]
   typespec_python_models["typespec-python-models"] --> tool_io
   typespec_python_models --> sandbox
-  typespec_tool_schemas["typespec-tool-schemas"] --> tool_io
 ```
 
 ## Development

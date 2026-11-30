@@ -8,7 +8,7 @@ from enum import StrEnum
 from functools import wraps
 from sandbox import Sandbox
 from sandbox.spec import Access
-from typing import Self
+from typing import Any, Self
 
 
 class TerminalOp(StrEnum):
@@ -27,6 +27,36 @@ class Terminal(ABC):
         return {
             TerminalOp.RUN: RunInput.access(),
         }
+
+    @staticmethod
+    def message_schema() -> list[dict[str, Any]]:
+        return [
+            {
+                "name": "run",
+                "description": "Run a program to completion and return its exit status and output.",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "program": {
+                            "type": "string",
+                            "description": "Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path.",
+                        },
+                        "args": {
+                            "type": "array",
+                            "description": "The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion.",
+                            "items": {
+                                "type": "string",
+                            },
+                        },
+                    },
+                    "required": [
+                        "program",
+                        "args",
+                    ],
+                    "additionalProperties": False,
+                },
+            },
+        ]
 
     def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)

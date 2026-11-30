@@ -11,7 +11,7 @@ from anthropic import (
     AsyncAnthropic,
 )
 from anthropic.lib.streaming import AsyncMessageStream, ParsedMessageStreamEvent
-from anthropic.types import Message, MessageParam
+from anthropic.types import Message, MessageParam, ToolUnionParam
 
 from model_io.config import ClientConfig
 from model_io.errors import RetriesExhausted, StreamInterrupted
@@ -46,9 +46,13 @@ class ModelClient(AsyncAnthropic):
         self.ledger: UsageLedger = UsageLedger()
 
     async def stream_message(
-        self: Self, messages: Iterable[MessageParam], model: ModelSpec
+        self: Self,
+        messages: Iterable[MessageParam],
+        model: ModelSpec,
+        tools: Iterable[ToolUnionParam],
     ) -> AsyncIterator[StreamEvent]:
         request: list[MessageParam] = list(messages)
+        definitions: list[ToolUnionParam] = list(tools)
         attempt: int = 0
         stream: AsyncMessageStream[None]
 
@@ -58,6 +62,7 @@ class ModelClient(AsyncAnthropic):
                     model=model.model,
                     max_tokens=model.max_tokens,
                     messages=request,
+                    tools=definitions,
                 ) as stream:
                     started: bool = False
                     received: bool = False

@@ -53,6 +53,7 @@ import {
   PRINT_TOKENS,
 } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
+import { toolDefinition } from "./schema.js";
 
 interface Declarations {
   enums: Enum[];
@@ -410,6 +411,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
         ]
       : []),
     ...(specs.length ? renderOpAccess(ctx, type, specs) : []),
+    ...renderMessageSchema(ctx, specs),
     ...(checked.length
       ? [
           "",
@@ -437,6 +439,31 @@ function renderInterface(ctx: Context, type: Interface): string[] {
     renderClass(`class ${type.name}(ABC):`, body),
     ...checked.map((spec) => renderCheck(ctx, type, spec)),
   ];
+}
+
+function renderMessageSchema(ctx: Context, specs: OperationSpec[]): string[] {
+  addImport(ctx, "typing", "Any");
+  const tools = specs.map(({ operation, input }) => toolDefinition(ctx.program, operation, input));
+  return [
+    "",
+    "    @staticmethod",
+    "    def message_schema() -> list[dict[str, Any]]:",
+    `        return ${pyData(tools, "        ")}`,
+  ];
+}
+
+function pyData(value: unknown, indent: string): string {
+  const inner = `${indent}    `;
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return `[\n${value.map((item) => `${inner}${pyData(item, inner)},\n`).join("")}${indent}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+    if (!entries.length) return "{}";
+    return `{\n${entries.map(([key, item]) => `${inner}${pyPrimitive(key)}: ${pyData(item, inner)},\n`).join("")}${indent}}`;
+  }
+  return value === null ? "None" : pyPrimitive(value as string | number | boolean);
 }
 
 function opEnum(type: Interface): string {

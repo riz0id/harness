@@ -49,6 +49,14 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: { default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.` },
     },
+    "unsupported-schema-type": {
+      severity: "error",
+      messages: { default: paramMessage`Type '${"name"}' cannot be emitted as a JSON schema.` },
+    },
+    "recursive-model": {
+      severity: "error",
+      messages: { default: paramMessage`Model '${"name"}' refers to itself, so its JSON schema cannot be inlined.` },
+    },
   },
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
