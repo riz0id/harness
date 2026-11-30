@@ -21,7 +21,7 @@ interface Editor {
   read(...ReadInput): ReadResult | OSError | NotText | OutOfRangeError;
 
   @doc("Replace exact text in a text file in the workspace.")
-  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange | OutOfRangeError;
+  update(...UpdateInput): UpdateResult | OSError | NotText | NoChange | EmptyOldString | OutOfRangeError;
 
   @doc("Create a text file, or replace all of the text in one, in the workspace.")
   write(...WriteInput): WriteResult | PathTakenError | NotADirectory | OSError;

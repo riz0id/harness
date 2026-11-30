@@ -54,7 +54,6 @@ export const $lib = createTypeSpecLibrary({
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
     effect: { description: "Access that an input field needs to the path it names before an operation runs." },
-    nonempty: { description: "String and list fields that must not be empty." },
   },
 });
 

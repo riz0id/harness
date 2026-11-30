@@ -50,7 +50,6 @@ import {
   getEffect,
   getPrint,
   getPythonType,
-  isNonempty,
   PRINT_TOKENS,
 } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
@@ -364,9 +363,7 @@ function renderBounds(ctx: Context, model: Model): string[] {
   const bounded = (type: Model): ModelProperty[] =>
     [...type.properties.values()].filter(
       (property) =>
-        getMinValue(ctx.program, property) !== undefined ||
-        getMaxValue(ctx.program, property) !== undefined ||
-        isNonempty(ctx.program, property),
+        getMinValue(ctx.program, property) !== undefined || getMaxValue(ctx.program, property) !== undefined,
     );
   const checks = bounded(model).flatMap((property) => {
     const { name } = property;
@@ -374,9 +371,6 @@ function renderBounds(ctx: Context, model: Model): string[] {
     const min = getMinValue(ctx.program, property);
     const max = getMaxValue(ctx.program, property);
     return [
-      ...(isNonempty(ctx.program, property)
-        ? [`        if ${guard}len(self.${name}) == 0:`, `            raise ValueError("${name} must not be empty")`]
-        : []),
       ...(min === undefined
         ? []
         : [`        if ${guard}self.${name} < ${min}:`, `            raise ValueError("${name} must be at least ${min}")`]),

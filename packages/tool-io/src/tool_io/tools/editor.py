@@ -14,7 +14,7 @@ from tool_io.spec.search import (
     SearchResult,
 )
 from tool_io.spec.source_location import SourceLocation, SourceSpan
-from tool_io.spec.update import NoChange, UpdateInput, UpdateResult
+from tool_io.spec.update import EmptyOldString, NoChange, UpdateInput, UpdateResult
 from tool_io.spec.write import (
     NotADirectory,
     PathTakenError,
@@ -129,8 +129,12 @@ class Editor(Spec.Editor):
             no regular file exists at the path.
         :raises NotText: If the file is not valid UTF-8 text.
         :raises NoChange: If ``old_string`` and ``new_string`` are the same.
+        :raises EmptyOldString: If ``old_string`` is empty.
         :raises OutOfRangeError: If ``span`` ends past the end of the file.
         """
+
+        if arguments.old_string == "":
+            raise EmptyOldString()
 
         if arguments.old_string == arguments.new_string:
             raise NoChange(text=arguments.new_string)

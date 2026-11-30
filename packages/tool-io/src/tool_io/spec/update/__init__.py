@@ -31,10 +31,6 @@ class UpdateInput:
     span: SourceSpan | None = None
     """The range of the file to update over, as in the `span` of a read. Only occurrences of `old_string` that lie wholly inside it are replaced. The whole file is updated over when omitted."""
 
-    def __post_init__(self: Self) -> None:
-        if len(self.old_string) == 0:
-            raise ValueError("old_string must not be empty")
-
     @staticmethod
     def access() -> dict[UpdateInputField, Access]:
         return {
@@ -85,3 +81,12 @@ class NoChange(UpdateError):
     @staticmethod
     def access() -> dict[NoChangeField, Access]:
         return {}
+
+
+@dataclass(kw_only=True)
+class EmptyOldString(UpdateError):
+    """`old_string` is empty, so there is no text to find."""
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"old_string must not be empty"

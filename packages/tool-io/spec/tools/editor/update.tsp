@@ -14,7 +14,6 @@ model UpdateInput {
   path: Path;
 
   @doc("The exact text to replace, matched character for character, including whitespace and indentation.")
-  @nonempty
   old_string: string;
 
   @doc("The text to put in place of `old_string`. Must differ from `old_string`.")
@@ -43,3 +42,7 @@ model NoChange extends UpdateError {
   @doc("The text that `old_string` and `new_string` were both given.")
   text: string;
 }
+
+@doc("`old_string` is empty, so there is no text to find.")
+@print("old_string must not be empty")
+model EmptyOldString extends UpdateError {}

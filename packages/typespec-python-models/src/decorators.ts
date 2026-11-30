@@ -18,7 +18,6 @@ export const $decorators = {
   TypeSpecPythonModels: {
     print: $print,
     pythonType: $pythonType,
-    nonempty: $nonempty,
   },
   Sandbox: {
     effect: $effect,
@@ -62,14 +61,6 @@ export function $effect(context: DecoratorContext, target: ModelProperty, effect
 
 export function getEffect(program: Program, property: ModelProperty): EnumMember | undefined {
   return program.stateMap($lib.stateKeys.effect).get(property);
-}
-
-export function $nonempty(context: DecoratorContext, target: ModelProperty): void {
-  context.program.stateSet($lib.stateKeys.nonempty).add(target);
-}
-
-export function isNonempty(program: Program, property: ModelProperty): boolean {
-  return program.stateSet($lib.stateKeys.nonempty).has(property);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {
