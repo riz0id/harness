@@ -12,6 +12,8 @@ class RunInputField(StrEnum):
     """Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path."""
     ARGS = "args"
     """The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion."""
+    TIMEOUT = "timeout"
+    """Most seconds the program may run for before it is killed. 120 when omitted."""
 
 
 @dataclass(kw_only=True)
@@ -21,6 +23,12 @@ class RunInput:
     """Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path."""
     args: list[str]
     """The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion."""
+    timeout: int = 120
+    """Most seconds the program may run for before it is killed. 120 when omitted."""
+
+    def __post_init__(self: Self) -> None:
+        if self.timeout < 1:
+            raise ValueError("timeout must be at least 1")
 
     @staticmethod
     def access() -> dict[RunInputField, Access]:
@@ -79,4 +87,36 @@ class NotExecutable(RunError):
 
     @staticmethod
     def access() -> dict[NotExecutableField, Access]:
+        return {}
+
+
+class TimedOutField(StrEnum):
+    PATH = "path"
+    """Path of the program, resolved against the workspace root."""
+    TIMEOUT = "timeout"
+    """The timeout that elapsed, in seconds."""
+    STDOUT = "stdout"
+    """The text the program wrote to standard output before it was killed."""
+    STDERR = "stderr"
+    """The text the program wrote to standard error before it was killed."""
+
+
+@dataclass(kw_only=True)
+class TimedOut(RunError):
+    """The program did not finish within the timeout, and was killed."""
+    path: Path
+    """Path of the program, resolved against the workspace root."""
+    timeout: int
+    """The timeout that elapsed, in seconds."""
+    stdout: str
+    """The text the program wrote to standard output before it was killed."""
+    stderr: str
+    """The text the program wrote to standard error before it was killed."""
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.path} did not finish within {self.timeout} seconds"
+
+    @staticmethod
+    def access() -> dict[TimedOutField, Access]:
         return {}

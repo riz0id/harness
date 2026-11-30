@@ -13,6 +13,10 @@ model RunInput {
 
   @doc("The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion.")
   args: string[];
+
+  @doc("Most seconds the program may run for before it is killed. 120 when omitted.")
+  @minValue(1)
+  timeout: int32 = 120;
 }
 
 @doc("The outcome of a program that ran to completion.")
@@ -39,4 +43,20 @@ model RunError {}
 model NotExecutable extends RunError {
   @doc("Path of the file, resolved against the workspace root.")
   path: Path;
+}
+
+@doc("The program did not finish within the timeout, and was killed.")
+@print("{path} did not finish within {timeout} seconds")
+model TimedOut extends RunError {
+  @doc("Path of the program, resolved against the workspace root.")
+  path: Path;
+
+  @doc("The timeout that elapsed, in seconds.")
+  timeout: int32;
+
+  @doc("The text the program wrote to standard output before it was killed.")
+  stdout: string;
+
+  @doc("The text the program wrote to standard error before it was killed.")
+  stderr: string;
 }

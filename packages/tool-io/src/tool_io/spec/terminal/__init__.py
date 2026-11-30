@@ -48,6 +48,11 @@ class Terminal(ABC):
                                 "type": "string",
                             },
                         },
+                        "timeout": {
+                            "type": "integer",
+                            "description": "Most seconds the program may run for before it is killed. 120 when omitted.",
+                            "default": 120,
+                        },
                     },
                     "required": [
                         "program",
