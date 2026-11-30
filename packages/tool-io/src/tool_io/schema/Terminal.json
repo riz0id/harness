@@ -1,0 +1,137 @@
+{
+  "name": "Terminal",
+  "description": "Runs programs in the workspace.",
+  "operations": [
+    {
+      "name": "run",
+      "description": "Run a program to completion and return its exit status and output.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "program": {
+            "type": "string",
+            "description": "Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path."
+          },
+          "args": {
+            "type": "array",
+            "description": "The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "program",
+          "args"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "description": "The outcome of a program that ran to completion.",
+        "properties": {
+          "program": {
+            "type": "string",
+            "description": "The path that was run, resolved against the workspace root."
+          },
+          "exit_code": {
+            "type": "integer",
+            "description": "Exit status of the program. A negative value -N means the program was ended by signal N."
+          },
+          "stdout": {
+            "type": "string",
+            "description": "The text the program wrote to standard output, in full, however long it is."
+          },
+          "stderr": {
+            "type": "string",
+            "description": "The text the program wrote to standard error, in full, however long it is."
+          }
+        },
+        "required": [
+          "program",
+          "exit_code",
+          "stdout",
+          "stderr"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "type": "object",
+          "description": "No regular file exists at the path. The error number is errno.ENOENT.",
+          "properties": {
+            "errno": {
+              "type": "integer",
+              "description": "The error number."
+            },
+            "strerror": {
+              "type": "string",
+              "description": "The operating system's description of errno."
+            },
+            "filename": {
+              "type": "string",
+              "description": "Path the failed call was given, as the caller gave it."
+            },
+            "filename2": {
+              "type": "string",
+              "description": "The second path of a two-path operation. The sandbox never sets it."
+            }
+          },
+          "required": [
+            "errno",
+            "strerror",
+            "filename"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The sandbox does not grant the access a call needs to the path, or the operating system denies it. The error number is errno.EACCES.",
+          "properties": {
+            "errno": {
+              "type": "integer",
+              "description": "The error number."
+            },
+            "strerror": {
+              "type": "string",
+              "description": "The operating system's description of errno."
+            },
+            "filename": {
+              "type": "string",
+              "description": "Path the failed call was given, as the caller gave it."
+            },
+            "filename2": {
+              "type": "string",
+              "description": "The second path of a two-path operation. The sandbox never sets it."
+            }
+          },
+          "required": [
+            "errno",
+            "strerror",
+            "filename"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The base error class for `run` errors.",
+          "anyOf": [
+            {
+              "type": "object",
+              "description": "The file is not in a format the operating system can execute.",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path of the file, resolved against the workspace root."
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

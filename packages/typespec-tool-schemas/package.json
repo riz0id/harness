@@ -1,0 +1,19 @@
+{
+  "name": "typespec-tool-schemas",
+  "version": "0.0.0",
+  "description": "TypeSpec emitter for JSON schemas of tool interfaces",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@typespec/compiler": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@typespec/compiler": "^1.17.0",
+    "typescript": "^7.0.2"
+  }
+}
