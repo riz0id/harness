@@ -15,7 +15,6 @@ using ToolIO.Tools.Search;
 
 namespace ToolIO.Tools.TextEditor;
 
-@withContext(ToolIO.Sandbox)
 @doc("Reads, searches, writes, and replaces text in text files in the workspace.")
 interface Editor {
   @doc("Read a range of text from a text file in the workspace.")

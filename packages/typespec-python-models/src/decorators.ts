@@ -3,7 +3,6 @@ import type {
   Enum,
   EnumMember,
   EnumValue,
-  Interface,
   Model,
   ModelProperty,
   Program,
@@ -19,7 +18,6 @@ export const $decorators = {
   TypeSpecPythonModels: {
     print: $print,
     pythonType: $pythonType,
-    withContext: $withContext,
     nonempty: $nonempty,
   },
   Sandbox: {
@@ -64,14 +62,6 @@ export function $effect(context: DecoratorContext, target: ModelProperty, effect
 
 export function getEffect(program: Program, property: ModelProperty): EnumMember | undefined {
   return program.stateMap($lib.stateKeys.effect).get(property);
-}
-
-export function $withContext(context: DecoratorContext, target: Interface, type: Scalar): void {
-  context.program.stateMap($lib.stateKeys.context).set(target, type);
-}
-
-export function getContext(program: Program, target: Interface): Scalar | undefined {
-  return program.stateMap($lib.stateKeys.context).get(target);
 }
 
 export function $nonempty(context: DecoratorContext, target: ModelProperty): void {

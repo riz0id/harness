@@ -41,10 +41,6 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Operation '${"name"}' must spread one named model and return one non-error type.`,
       },
     },
-    "missing-context": {
-      severity: "error",
-      messages: { default: paramMessage`Interface '${"name"}' has fields with @effect but no @withContext.` },
-    },
     "missing-python-module": {
       severity: "error",
       messages: { default: paramMessage`No [tool.uv.build-backend] module-name found for '${"path"}'.` },
@@ -58,7 +54,6 @@ export const $lib = createTypeSpecLibrary({
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
     effect: { description: "Access that an input field needs to the path it names before an operation runs." },
-    context: { description: "Scalar whose value an interface's generated class is constructed with." },
     nonempty: { description: "String and list fields that must not be empty." },
   },
 });

@@ -8,6 +8,4 @@ extern dec print(target: Model, template: valueof string);
 
 extern dec pythonType(target: Scalar | Enum | Model, name: valueof string);
 
-extern dec withContext(target: Interface, type: Scalar);
-
 extern dec nonempty(target: ModelProperty);

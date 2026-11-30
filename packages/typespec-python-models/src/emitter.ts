@@ -47,7 +47,6 @@ import {
   type Context,
 } from "./context.js";
 import {
-  getContext,
   getEffect,
   getPrint,
   getPythonType,
@@ -112,6 +111,10 @@ const GENERATED_HEADER = "# Generated from TypeSpec. Do not edit.";
 const ACCESS_TYPE = "sandbox.spec.Access";
 
 const GLOB_TYPE = "sandbox.Glob";
+
+const SANDBOX_TYPE = "sandbox.Sandbox";
+
+const SANDBOX_ATTRIBUTE = "sandbox";
 
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
@@ -400,17 +403,16 @@ function renderInterface(ctx: Context, type: Interface): string[] {
   addImport(ctx, "abc", "ABC");
   addImport(ctx, "abc", "abstractmethod");
   addImport(ctx, "typing", "Self");
-  const context = getContext(ctx.program, type);
-  const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, type, operation) ?? []);
+  const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, operation) ?? []);
   const checked = specs.filter((spec) => spec.fields.length > 0);
-  const attribute = context ? constantName(context.name).toLowerCase() : "";
+  const sandbox = checked.length ? importPython(ctx, SANDBOX_TYPE) : undefined;
   const body = [
     ...docLines(getDoc(ctx.program, type)),
-    ...(context
+    ...(sandbox
       ? [
           "",
-          `    def __init__(self: Self, ${attribute}: ${pyType(ctx, context)}) -> None:`,
-          `        self.${attribute}: ${pyType(ctx, context)} = ${attribute}`,
+          `    def __init__(self: Self, ${SANDBOX_ATTRIBUTE}: ${sandbox}) -> None:`,
+          `        self.${SANDBOX_ATTRIBUTE}: ${sandbox} = ${SANDBOX_ATTRIBUTE}`,
         ]
       : []),
     ...(specs.length ? renderOpAccess(ctx, type, specs) : []),
@@ -439,7 +441,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
   return [
     ...(specs.length ? [renderOperations(ctx, type, specs)] : []),
     renderClass(`class ${type.name}(ABC):`, body),
-    ...checked.map((spec) => renderCheck(ctx, type, attribute, spec)),
+    ...checked.map((spec) => renderCheck(ctx, type, spec)),
   ];
 }
 
@@ -489,7 +491,7 @@ function effectFields(program: Program, model: Model): FieldSpec[] {
   });
 }
 
-function renderCheck(ctx: Context, type: Interface, attribute: string, spec: OperationSpec): string {
+function renderCheck(ctx: Context, type: Interface, spec: OperationSpec): string {
   addImport(ctx, "collections.abc", "Callable");
   addImport(ctx, "functools", "wraps");
   const { name } = spec.operation;
@@ -497,7 +499,7 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
   const output = pyType(ctx, spec.output);
   const signature = `Callable[[${type.name}, ${input}], ${output}]`;
   const replaced = spec.fields.map(({ property, effect }) => {
-    const call = `self.${attribute}.check(arguments.${property.name}, ${pyLiteral(ctx, effect)})`;
+    const call = `self.${SANDBOX_ATTRIBUTE}.check(arguments.${property.name}, ${pyLiteral(ctx, effect)})`;
     return property.optional && !property.defaultValue
       ? `${property.name}=None if arguments.${property.name} is None else ${call}`
       : `${property.name}=${call}`;
@@ -514,7 +516,7 @@ function renderCheck(ctx: Context, type: Interface, attribute: string, spec: Ope
   ].join("\n");
 }
 
-function operationSpec(ctx: Context, type: Interface, operation: Operation): OperationSpec | undefined {
+function operationSpec(ctx: Context, operation: Operation): OperationSpec | undefined {
   const spreads = operation.parameters.sourceModels.filter((source) => source.usage === "spread");
   const input = spreads.length === 1 ? spreads[0].model : undefined;
   const variants = operation.returnType.kind === "Union"
@@ -529,9 +531,6 @@ function operationSpec(ctx: Context, type: Interface, operation: Operation): Ope
     const effect = getEffect(ctx.program, property);
     return effect === undefined || isGlob(ctx.program, property) ? [] : [{ property, effect }];
   });
-  if (fields.length && getContext(ctx.program, type) === undefined) {
-    reportDiagnostic(ctx.program, { code: "missing-context", format: { name: type.name }, target: type });
-  }
   return { operation, input, output: outputs[0], fields };
 }
 

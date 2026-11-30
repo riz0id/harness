@@ -11,6 +11,3 @@ import "./tools/terminal.tsp";
 using TypeSpecPythonModels;
 
 namespace ToolIO;
-
-@pythonType("sandbox.Sandbox")
-scalar Sandbox;
