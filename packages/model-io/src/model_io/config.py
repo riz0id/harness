@@ -128,10 +128,13 @@ class ClientConfig:
 
         check_settings(file)
 
+        file_key: str | None = (
+            expect(file["api_key"], str, "api_key") if "api_key" in file else None
+        )
         key: str | None = first(
             api_key,
             os.environ.get("ANTHROPIC_API_KEY") or None,
-            file.get("api_key"),
+            file_key,
             default=None,
         )
 
@@ -148,7 +151,7 @@ class ClientConfig:
             env_base_url: str | None = cls.base_url
 
         return cls(
-            api_key=expect(value=key, kind=str, setting="api_key"),
+            api_key=key,
             base_url=expect(
                 value=first(
                     base_url,

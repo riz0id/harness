@@ -30,7 +30,7 @@
     in
     {
       devShells = forAllSystems (pkgs: {
-        default = import ./nix/devshell.nix { inherit pkgs; };
+        default = import ./nix/shell.nix { inherit pkgs; };
       });
 
       apps = forAllSystems (pkgs: {
