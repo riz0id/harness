@@ -1,11 +1,13 @@
 # Generated from TypeSpec. Do not edit.
 
-from ..source_location import SourceSpan
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from sandbox.spec import Access
 from typing import Self
+
+from sandbox.spec import Access
+
+from ..source_location import SourceSpan
 
 
 class ReadInputField(StrEnum):

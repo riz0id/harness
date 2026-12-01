@@ -1,0 +1,78 @@
+import type { DecoratorContext, Model, ModelProperty, Program } from "@typespec/compiler";
+import { $lib, reportDiagnostic } from "./lib.js";
+
+const COMMAND_NAME = /^[^\s/]+$/;
+
+const LONG_NAME = /^--[^\s=-][^\s=]*$/;
+
+const SHORT_NAME = /^-[^\s-]$/;
+
+export const $decorators = {
+  TypeSpecPythonCLI: {
+    command: $command,
+    long_name: $longName,
+    short_name: $shortName,
+    unless: $unless,
+  },
+};
+
+export function $command(context: DecoratorContext, target: Model, name: string): void {
+  if (!COMMAND_NAME.test(name)) {
+    reportDiagnostic(context.program, {
+      code: "invalid-name",
+      format: { name },
+      target: context.getArgumentTarget(0) ?? context.decoratorTarget,
+    });
+  }
+  context.program.stateMap($lib.stateKeys.command).set(target, name);
+}
+
+export function getCommand(program: Program, model: Model): string | undefined {
+  return program.stateMap($lib.stateKeys.command).get(model);
+}
+
+export function $longName(context: DecoratorContext, target: ModelProperty, ...names: string[]): void {
+  checkNames(context, names, LONG_NAME, "long");
+  context.program.stateMap($lib.stateKeys.longName).set(target, names);
+}
+
+export function $shortName(context: DecoratorContext, target: ModelProperty, ...names: string[]): void {
+  checkNames(context, names, SHORT_NAME, "short");
+  context.program.stateMap($lib.stateKeys.shortName).set(target, names);
+}
+
+function checkNames(context: DecoratorContext, names: string[], pattern: RegExp, messageId: "long" | "short"): void {
+  if (names.length === 0) {
+    reportDiagnostic(context.program, { code: "invalid-name", messageId: "missing", target: context.decoratorTarget });
+  }
+  names.forEach((name, index) => {
+    if (!pattern.test(name)) {
+      reportDiagnostic(context.program, {
+        code: "invalid-name",
+        messageId,
+        format: { name },
+        target: context.getArgumentTarget(index) ?? context.decoratorTarget,
+      });
+    }
+  });
+}
+
+export function getLongNames(program: Program, property: ModelProperty): string[] | undefined {
+  return program.stateMap($lib.stateKeys.longName).get(property);
+}
+
+export function getShortNames(program: Program, property: ModelProperty): string[] | undefined {
+  return program.stateMap($lib.stateKeys.shortName).get(property);
+}
+
+export function $unless(context: DecoratorContext, target: ModelProperty, option: ModelProperty): void {
+  context.program.stateMap($lib.stateKeys.unless).set(target, option);
+}
+
+export function getUnless(program: Program, property: ModelProperty): ModelProperty | undefined {
+  return program.stateMap($lib.stateKeys.unless).get(property);
+}
+
+export function isOption(program: Program, property: ModelProperty): boolean {
+  return getLongNames(program, property) !== undefined || getShortNames(program, property) !== undefined;
+}

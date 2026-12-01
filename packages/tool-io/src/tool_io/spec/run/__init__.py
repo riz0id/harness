@@ -3,8 +3,9 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from sandbox.spec import Access
 from typing import Self, override
+
+from sandbox.spec import Access
 
 
 class RunInputField(StrEnum):

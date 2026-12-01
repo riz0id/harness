@@ -34,6 +34,11 @@
       });
 
       apps = forAllSystems (pkgs: {
+        commands-types = {
+          type = "app";
+          program = pkgs.lib.getExe pkgs.commands-types;
+        };
+
         model-io-types = {
           type = "app";
           program = pkgs.lib.getExe pkgs.model-io-types;

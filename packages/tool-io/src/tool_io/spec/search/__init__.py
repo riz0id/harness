@@ -1,12 +1,14 @@
 # Generated from TypeSpec. Do not edit.
 
-from ..source_location import SourceLocation
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Self, override
+
 from sandbox import Glob
 from sandbox.spec import Access
-from typing import Self, override
+
+from ..source_location import SourceLocation
 
 
 class SearchInputField(StrEnum):

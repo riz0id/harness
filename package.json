@@ -2,6 +2,7 @@
   "private": true,
   "devDependencies": {
     "sandbox": "file:packages/sandbox",
+    "typespec-python-cli": "file:packages/typespec-python-cli",
     "typespec-python-models": "file:packages/typespec-python-models"
   }
 }

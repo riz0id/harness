@@ -1,9 +1,12 @@
 {
   lib,
   git,
+  ruff,
   runCommand,
   writeShellApplication,
   typespec-python-models,
+  typespec-python-cli,
+  emitter,
 }:
 
 let
@@ -31,10 +34,14 @@ let
     chmod -R u+w spec
     mkdir node_modules
     ln -s ${typespec-python-models} node_modules/typespec-python-models
+    ln -s ${typespec-python-cli} node_modules/typespec-python-cli
     ${lib.concatMapStrings install (lib.filter (library: library != package) libraries)}
     ${typespec-python-models}/node_modules/.bin/tsp compile spec/main.tsp \
-      --emit ${typespec-python-models} \
-      --option typespec-python-models.emitter-output-dir=$out
+      --emit ${emitter} \
+      --option ${lib.getName emitter}.emitter-output-dir=$out
+    ${lib.getExe ruff} check --isolated --no-cache --select I --fix $out
+    cp ${../pyproject.toml} pyproject.toml
+    ${lib.getExe ruff} format --no-cache --config pyproject.toml $out
   '';
 in
 writeShellApplication {

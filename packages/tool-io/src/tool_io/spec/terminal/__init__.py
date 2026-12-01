@@ -1,14 +1,16 @@
 # Generated from TypeSpec. Do not edit.
 
-from ..run import RunInput, RunInputField, RunResult
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from enum import StrEnum
 from functools import wraps
+from typing import Any, Self
+
 from sandbox import Sandbox
 from sandbox.spec import Access
-from typing import Any, Self
+
+from ..run import RunInput, RunInputField, RunResult
 
 
 class TerminalOp(StrEnum):

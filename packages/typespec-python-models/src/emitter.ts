@@ -63,7 +63,7 @@ interface Declarations {
   interfaces: Interface[];
 }
 
-interface Source {
+export interface Source {
   module: string;
   external: boolean;
 }
@@ -80,7 +80,7 @@ interface OperationSpec {
   fields: FieldSpec[];
 }
 
-interface EnumMemberSpec {
+export interface EnumMemberSpec {
   name: string;
   value: string | number;
   doc: string | undefined;
@@ -206,14 +206,14 @@ function collect(ctx: Context): Map<string, Declarations> {
   return modules;
 }
 
-function entryFile(program: Program): string | undefined {
+export function entryFile(program: Program): string | undefined {
   for (const [path, script] of program.sourceFiles) {
     if (program.getSourceFileLocationContext(script.file).type === "project") return path;
   }
   return undefined;
 }
 
-function moduleName(path: string): string {
+export function moduleName(path: string): string {
   return getBaseFileName(path).replace(/\.tsp$/, "");
 }
 
@@ -226,7 +226,7 @@ function isOwnFile(program: Program, path: string): boolean {
   return script !== undefined && program.getSourceFileLocationContext(script.file).type === "project";
 }
 
-function sourceOf(program: Program, type: Type): Source {
+export function sourceOf(program: Program, type: Type): Source {
   const path = getSourceLocation(type).file.path;
   if (isOwnFile(program, path)) return { module: path === entryFile(program) ? "" : moduleName(path), external: false };
   const root = packageRoot(path);
@@ -252,7 +252,7 @@ function pythonModule(pyproject: string): string | undefined {
   return section ? /^module-name\s*=\s*"([^"]+)"/m.exec(section[1])?.[1] : undefined;
 }
 
-function named(ctx: Context, type: Type, name: string): string {
+export function named(ctx: Context, type: Type, name: string): string {
   const source = sourceOf(ctx.program, type);
   if (source.external) addImport(ctx, source.module, name);
   else if (source.module !== ctx.module) {
@@ -261,7 +261,7 @@ function named(ctx: Context, type: Type, name: string): string {
   return name;
 }
 
-function importPython(ctx: Context, python: string): string {
+export function importPython(ctx: Context, python: string): string {
   const dot = python.lastIndexOf(".");
   addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
   return python.slice(dot + 1);
@@ -579,7 +579,7 @@ function renderField(ctx: Context, property: ModelProperty): string[] {
   return [`    ${property.name}: ${field}`, ...docLines(getDoc(ctx.program, property))];
 }
 
-function renderUnion(ctx: Context, union: Union & { name: string }): string {
+export function renderUnion(ctx: Context, union: Union & { name: string }): string {
   const doc = getDoc(ctx.program, union);
   const name = `${union.name}${typeParameters(ctx, union)}`;
   if (union.variants.size === 0) return renderClass(`class ${name}:`, docLines(doc));
@@ -605,7 +605,7 @@ function renderScalar(ctx: Context, scalar: Scalar): string {
   return `type ${scalar.name} = ${scalar.baseScalar ? pyType(ctx, scalar.baseScalar) : unsupported(ctx, scalar)}`;
 }
 
-function renderEnum(ctx: Context, name: string, doc: string | undefined, members: EnumMemberSpec[], bases: string[]): string {
+export function renderEnum(ctx: Context, name: string, doc: string | undefined, members: EnumMemberSpec[], bases: string[]): string {
   const inferred = members.every((m) => typeof m.value === "string")
     ? "StrEnum"
     : members.every((m) => Number.isInteger(m.value))
@@ -622,7 +622,7 @@ function renderEnum(ctx: Context, name: string, doc: string | undefined, members
   return renderClass(`class ${name}(${bases.length ? bases.join(", ") : inferred}):`, body);
 }
 
-function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
+export function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
   return [...type.members.values()].map((member) => ({
     name: constantName(member.name),
     value: member.value ?? member.name,
@@ -631,7 +631,7 @@ function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
   }));
 }
 
-function enumBases(ctx: Context, type: Enum): string[] {
+export function enumBases(ctx: Context, type: Enum): string[] {
   return (type.node?.members ?? []).flatMap((member) => {
     if (!("target" in member)) return [];
     const target = ctx.program.checker.getTypeForNode(member.target);
@@ -639,7 +639,7 @@ function enumBases(ctx: Context, type: Enum): string[] {
   });
 }
 
-function unionEnumMembers(ctx: Context, union: Union): EnumMemberSpec[] | undefined {
+export function unionEnumMembers(ctx: Context, union: Union): EnumMemberSpec[] | undefined {
   const members: EnumMemberSpec[] = [];
   for (const variant of union.variants.values()) {
     const type = variant.type;
@@ -756,12 +756,12 @@ function pyLiteral(ctx: Context, type: LiteralType): string {
     : pyPrimitive(type.value);
 }
 
-function enumName(ctx: Context, type: Enum): string {
+export function enumName(ctx: Context, type: Enum): string {
   const python = getPythonType(ctx.program, type);
   return python === undefined ? named(ctx, type, type.name) : importPython(ctx, python);
 }
 
-function pyPrimitive(value: string | number | boolean): string {
+export function pyPrimitive(value: string | number | boolean): string {
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "boolean") return value ? "True" : "False";
   return String(value);
@@ -773,14 +773,14 @@ function importScalar(ctx: Context, python: string): string {
   return python;
 }
 
-function constantName(name: string): string {
+export function constantName(name: string): string {
   return name
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .replace(/[^A-Za-z0-9]+/g, "_")
     .toUpperCase();
 }
 
-function docLines(doc: string | undefined, indent = "    "): string[] {
+export function docLines(doc: string | undefined, indent = "    "): string[] {
   if (!doc) return [];
   let text = doc.replaceAll("\\", "\\\\").replaceAll('"""', '\\"""');
   if (text.endsWith('"')) text = `${text.slice(0, -1)}\\"`;

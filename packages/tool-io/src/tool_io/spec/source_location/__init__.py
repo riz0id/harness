@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from sandbox.spec import Access
 from typing import Self
+
+from sandbox.spec import Access
 
 
 class SourceSpanField(StrEnum):
