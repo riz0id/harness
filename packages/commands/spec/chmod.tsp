@@ -24,22 +24,13 @@ model Chmod {
   @long_name("--verbose")
   verbose: boolean = false;
 
-  @doc("Affect the referent of each symbolic link, rather than the symbolic link itself.")
-  @long_name("--dereference")
-  dereference: boolean = false;
+  @doc("Affect the referent of each symbolic link, or each symbolic link itself when turned off.")
+  @switch(#["--dereference"], #["-h", "--no-dereference"])
+  dereference?: boolean;
 
-  @doc("Affect each symbolic link, rather than the referent.")
-  @short_name("-h")
-  @long_name("--no-dereference")
-  no_dereference: boolean = false;
-
-  @doc("Do not treat `/` specially.")
-  @long_name("--no-preserve-root")
-  no_preserve_root: boolean = false;
-
-  @doc("Fail to operate recursively on `/`.")
-  @long_name("--preserve-root")
-  preserve_root: boolean = false;
+  @doc("Fail to operate recursively on `/`, or do not treat `/` specially when turned off.")
+  @switch(#["--preserve-root"], #["--no-preserve-root"])
+  preserve_root?: boolean;
 
   @doc("Use the mode of this file instead of a mode word.")
   @long_name("--reference")

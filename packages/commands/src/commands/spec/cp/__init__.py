@@ -56,9 +56,7 @@ class CpField(StrEnum):
     DEREFERENCE_COMMAND_LINE = "dereference_command_line"
     """Follow command-line symbolic links in the sources."""
     DEREFERENCE = "dereference"
-    """Always follow symbolic links in the sources."""
-    NO_DEREFERENCE = "no_dereference"
-    """Never follow symbolic links in the sources."""
+    """Always follow symbolic links in the sources, or never follow them when turned off."""
     KEEP_DIRECTORY_SYMLINK = "keep_directory_symlink"
     """Follow existing symbolic links to directories."""
     LINK = "link"
@@ -153,15 +151,15 @@ class Cp:
         default=False, metadata={"short_names": ["-H"]}
     )
     """Follow command-line symbolic links in the sources."""
-    dereference: bool = field(
-        default=False, metadata={"long_names": ["--dereference"], "short_names": ["-L"]}
+    dereference: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--dereference"],
+            "short_names": ["-L"],
+            "off_names": ["-P", "--no-dereference"],
+        },
     )
-    """Always follow symbolic links in the sources."""
-    no_dereference: bool = field(
-        default=False,
-        metadata={"long_names": ["--no-dereference"], "short_names": ["-P"]},
-    )
-    """Never follow symbolic links in the sources."""
+    """Always follow symbolic links in the sources, or never follow them when turned off."""
     keep_directory_symlink: bool = field(
         default=False, metadata={"long_names": ["--keep-directory-symlink"]}
     )

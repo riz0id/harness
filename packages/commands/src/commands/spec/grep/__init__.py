@@ -47,9 +47,7 @@ class GrepField(StrEnum):
     FILE = "file"
     """Take patterns from this file."""
     IGNORE_CASE = "ignore_case"
-    """Ignore case distinctions in patterns and data."""
-    NO_IGNORE_CASE = "no_ignore_case"
-    """Do not ignore case distinctions."""
+    """Ignore case distinctions in patterns and data, or do not ignore them when turned off."""
     WORD_REGEXP = "word_regexp"
     """Match only whole words."""
     LINE_REGEXP = "line_regexp"
@@ -163,14 +161,15 @@ class Grep:
     """Use these patterns for matching."""
     file: list[Path] = field(metadata={"long_names": ["--file"], "short_names": ["-f"]})
     """Take patterns from this file."""
-    ignore_case: bool = field(
-        default=False, metadata={"long_names": ["--ignore-case"], "short_names": ["-i"]}
+    ignore_case: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--ignore-case"],
+            "short_names": ["-i"],
+            "off_names": ["--no-ignore-case"],
+        },
     )
-    """Ignore case distinctions in patterns and data."""
-    no_ignore_case: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-case"]}
-    )
-    """Do not ignore case distinctions."""
+    """Ignore case distinctions in patterns and data, or do not ignore them when turned off."""
     word_regexp: bool = field(
         default=False, metadata={"long_names": ["--word-regexp"], "short_names": ["-w"]}
     )

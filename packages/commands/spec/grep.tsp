@@ -63,14 +63,9 @@ model Grep {
   @effect(Access.READ)
   file: Path[];
 
-  @doc("Ignore case distinctions in patterns and data.")
-  @short_name("-i")
-  @long_name("--ignore-case")
-  ignore_case: boolean = false;
-
-  @doc("Do not ignore case distinctions.")
-  @long_name("--no-ignore-case")
-  no_ignore_case: boolean = false;
+  @doc("Ignore case distinctions in patterns and data, or do not ignore them when turned off.")
+  @switch(#["-i", "--ignore-case"], #["--no-ignore-case"])
+  ignore_case?: boolean;
 
   @doc("Match only whole words.")
   @short_name("-w")

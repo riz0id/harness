@@ -18,13 +18,9 @@ class ChmodField(StrEnum):
     VERBOSE = "verbose"
     """Output a diagnostic for every file processed."""
     DEREFERENCE = "dereference"
-    """Affect the referent of each symbolic link, rather than the symbolic link itself."""
-    NO_DEREFERENCE = "no_dereference"
-    """Affect each symbolic link, rather than the referent."""
-    NO_PRESERVE_ROOT = "no_preserve_root"
-    """Do not treat `/` specially."""
+    """Affect the referent of each symbolic link, or each symbolic link itself when turned off."""
     PRESERVE_ROOT = "preserve_root"
-    """Fail to operate recursively on `/`."""
+    """Fail to operate recursively on `/`, or do not treat `/` specially when turned off."""
     REFERENCE = "reference"
     """Use the mode of this file instead of a mode word."""
     RECURSIVE = "recursive"
@@ -62,21 +58,22 @@ class Chmod:
         default=False, metadata={"long_names": ["--verbose"], "short_names": ["-v"]}
     )
     """Output a diagnostic for every file processed."""
-    dereference: bool = field(default=False, metadata={"long_names": ["--dereference"]})
-    """Affect the referent of each symbolic link, rather than the symbolic link itself."""
-    no_dereference: bool = field(
-        default=False,
-        metadata={"long_names": ["--no-dereference"], "short_names": ["-h"]},
+    dereference: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--dereference"],
+            "off_names": ["-h", "--no-dereference"],
+        },
     )
-    """Affect each symbolic link, rather than the referent."""
-    no_preserve_root: bool = field(
-        default=False, metadata={"long_names": ["--no-preserve-root"]}
+    """Affect the referent of each symbolic link, or each symbolic link itself when turned off."""
+    preserve_root: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--preserve-root"],
+            "off_names": ["--no-preserve-root"],
+        },
     )
-    """Do not treat `/` specially."""
-    preserve_root: bool = field(
-        default=False, metadata={"long_names": ["--preserve-root"]}
-    )
-    """Fail to operate recursively on `/`."""
+    """Fail to operate recursively on `/`, or do not treat `/` specially when turned off."""
     reference: Path | None = field(
         default=None, metadata={"long_names": ["--reference"]}
     )

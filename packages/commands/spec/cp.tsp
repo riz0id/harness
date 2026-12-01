@@ -76,15 +76,9 @@ model Cp {
   @short_name("-H")
   dereference_command_line: boolean = false;
 
-  @doc("Always follow symbolic links in the sources.")
-  @short_name("-L")
-  @long_name("--dereference")
-  dereference: boolean = false;
-
-  @doc("Never follow symbolic links in the sources.")
-  @short_name("-P")
-  @long_name("--no-dereference")
-  no_dereference: boolean = false;
+  @doc("Always follow symbolic links in the sources, or never follow them when turned off.")
+  @switch(#["-L", "--dereference"], #["-P", "--no-dereference"])
+  dereference?: boolean;
 
   @doc("Follow existing symbolic links to directories.")
   @long_name("--keep-directory-symlink")
