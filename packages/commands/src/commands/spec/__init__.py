@@ -42,13 +42,15 @@ def parameter(source: Field[Any]) -> click.Parameter:
         return click.Argument(
             [source.name], required="unless" in source.metadata or None, **settings
         )
-    return click.Option(
+    option: click.Option = click.Option(
         [*names, source.name],
         is_flag=settings["type"] is bool,
         multiple=repeated,
         required=not repeated and source.default is MISSING,
         **settings,
     )
+    option.secondary_opts = [*source.metadata.get("off_names", [])]
+    return option
 
 
 def parse_arguments(
@@ -78,8 +80,12 @@ def parse_arguments(
         .make_context(name, ["--", *given.args])
         .params,
     }
+    empty: dict[str, list[Any] | None] = {
+        source.name: None if source.default is None else []
+        for source in fields(command)
+    }
     return {
-        key: [*values[item.name]]
+        key: [*values[item.name]] or empty[key]
         if item.multiple or item.nargs == -1
         else values[item.name]
         for key, item in {**options, **positionals}.items()

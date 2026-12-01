@@ -6,20 +6,23 @@ namespace TypeSpecPythonCLI;
 
 /**
  * Declare a model as the grammar of a command. Each property of the model is
- * one argument of the command. A property marked with `@long_name` or
- * `@short_name` is a named option, and every other property is a positional
- * operand, matched in declaration order with the properties of a base model
- * first. All names of one option are aliases of one another.
+ * one argument of the command. A property marked with `@long_name`,
+ * `@short_name` or `@switch` is a named option, and every other property is a
+ * positional operand, matched in declaration order with the properties of a
+ * base model first. All names of one option are aliases of one another.
  *
- * A `boolean` option is a flag that takes no value. Any other option takes one
- * value. An option with an array type may be given more than once.
+ * A `boolean` option is a flag that takes no value and defaults to false,
+ * unless it is marked with `@switch`. Any other option takes one value. An
+ * option with an array type may be given more than once.
  *
  * An argument whose type is an enum or a named union of string literals takes
  * exactly one of those words.
  *
  * An argument may be omitted if its property is optional or has a default. An
- * array positional takes every remaining operand that later positionals do not
- * need. On the command line, options and positionals may be interleaved, `--`
+ * array that is given no word is empty, or has no value when its property is
+ * optional with no default. The only default an array may declare is the empty
+ * array. An array positional takes every remaining operand that later
+ * positionals do not need. On the command line, options and positionals may be interleaved, `--`
  * ends the options so that every later word is a positional, and a lone `-` is
  * a positional.
  *
@@ -48,6 +51,20 @@ extern dec long_name(target: ModelProperty, ...names: valueof string[]);
  * @param names The short names of the option, each written as on the command line.
  */
 extern dec short_name(target: ModelProperty, ...names: valueof string[]);
+
+/**
+ * Make a boolean property of a command model an option that can be turned on
+ * and off.
+ *
+ * The property must be an optional boolean with no default. Its value is true
+ * when one of the `on` names is the last of its names on the command line,
+ * false when one of the `off` names is the last, and absent when none of its
+ * names is given.
+ *
+ * @param on The names that turn the option on, each written as a long name or a short name.
+ * @param off The names that turn the option off, each written as a long name or a short name.
+ */
+extern dec switch(target: ModelProperty, on: valueof string[], off: valueof string[]);
 
 /**
  * Make a positional of a command model depend on options of the same model.

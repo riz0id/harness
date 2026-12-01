@@ -62,13 +62,8 @@ model Rg {
   pre_glob: string[];
 
   @doc("Search in compressed files.")
-  @short_name("-z")
-  @long_name("--search-zip")
-  search_zip: boolean = false;
-
-  @doc("Disable `--search-zip`.")
-  @long_name("--no-search-zip")
-  no_search_zip: boolean = false;
+  @switch(#["-z", "--search-zip"], #["--no-search-zip"])
+  search_zip?: boolean;
 
   @doc("Search case sensitively.")
   @short_name("-s")
@@ -76,12 +71,8 @@ model Rg {
   case_sensitive: boolean = false;
 
   @doc("Use CRLF line terminators.")
-  @long_name("--crlf")
-  crlf: boolean = false;
-
-  @doc("Disable `--crlf`.")
-  @long_name("--no-crlf")
-  no_crlf: boolean = false;
+  @switch(#["--crlf"], #["--no-crlf"])
+  crlf?: boolean;
 
   @doc("The upper size limit of the regex DFA, as a number with an optional `K`, `M` or `G` suffix.")
   @long_name("--dfa-size-limit")
@@ -101,13 +92,8 @@ model Rg {
   engine?: RgEngine;
 
   @doc("Treat all patterns as literals.")
-  @short_name("-F")
-  @long_name("--fixed-strings")
-  fixed_strings: boolean = false;
-
-  @doc("Disable `--fixed-strings`.")
-  @long_name("--no-fixed-strings")
-  no_fixed_strings: boolean = false;
+  @switch(#["-F", "--fixed-strings"], #["--no-fixed-strings"])
+  fixed_strings?: boolean;
 
   @doc("Case insensitive search.")
   @short_name("-i")
@@ -115,13 +101,8 @@ model Rg {
   ignore_case: boolean = false;
 
   @doc("Invert matching.")
-  @short_name("-v")
-  @long_name("--invert-match")
-  invert_match: boolean = false;
-
-  @doc("Disable `--invert-match`.")
-  @long_name("--no-invert-match")
-  no_invert_match: boolean = false;
+  @switch(#["-v", "--invert-match"], #["--no-invert-match"])
+  invert_match?: boolean;
 
   @doc("Show matches surrounded by line boundaries.")
   @short_name("-x")
@@ -134,50 +115,28 @@ model Rg {
   max_count?: int32;
 
   @doc("Search with memory maps when possible.")
-  @long_name("--mmap")
-  mmap: boolean = false;
-
-  @doc("Disable `--mmap`.")
-  @long_name("--no-mmap")
-  no_mmap: boolean = false;
+  @switch(#["--mmap"], #["--no-mmap"])
+  mmap?: boolean;
 
   @doc("Enable searching across multiple lines.")
-  @short_name("-U")
-  @long_name("--multiline")
-  multiline: boolean = false;
-
-  @doc("Disable `--multiline`.")
-  @long_name("--no-multiline")
-  no_multiline: boolean = false;
+  @switch(#["-U", "--multiline"], #["--no-multiline"])
+  multiline?: boolean;
 
   @doc("Make `.` match line terminators.")
-  @long_name("--multiline-dotall")
-  multiline_dotall: boolean = false;
+  @switch(#["--multiline-dotall"], #["--no-multiline-dotall"])
+  multiline_dotall?: boolean;
 
-  @doc("Disable `--multiline-dotall`.")
-  @long_name("--no-multiline-dotall")
-  no_multiline_dotall: boolean = false;
-
-  @doc("Disable Unicode mode.")
-  @long_name("--no-unicode")
-  no_unicode: boolean = false;
-
-  @doc("Disable `--no-unicode`.")
-  @long_name("--unicode")
-  unicode: boolean = false;
+  @doc("Disable Unicode mode when turned off.")
+  @switch(#["--unicode"], #["--no-unicode"])
+  unicode?: boolean;
 
   @doc("Use NUL as a line terminator.")
   @long_name("--null-data")
   null_data: boolean = false;
 
   @doc("Enable PCRE2 matching.")
-  @short_name("-P")
-  @long_name("--pcre2")
-  pcre2: boolean = false;
-
-  @doc("Disable `--pcre2`.")
-  @long_name("--no-pcre2")
-  no_pcre2: boolean = false;
+  @switch(#["-P", "--pcre2"], #["--no-pcre2"])
+  pcre2?: boolean;
 
   @doc("The size limit of the compiled regex, as a number with an optional `K`, `M` or `G` suffix.")
   @long_name("--regex-size-limit")
@@ -193,13 +152,8 @@ model Rg {
   stop_on_nonmatch: boolean = false;
 
   @doc("Search binary files as if they were text.")
-  @short_name("-a")
-  @long_name("--text")
-  text: boolean = false;
-
-  @doc("Disable `--text`.")
-  @long_name("--no-text")
-  no_text: boolean = false;
+  @switch(#["-a", "--text"], #["--no-text"])
+  text?: boolean;
 
   @doc("Set the approximate number of threads to use.")
   @short_name("-j")
@@ -212,37 +166,20 @@ model Rg {
   word_regexp: boolean = false;
 
   @doc("Deprecated. Use PCRE2 if appropriate.")
-  @long_name("--auto-hybrid-regex")
-  auto_hybrid_regex: boolean = false;
+  @switch(#["--auto-hybrid-regex"], #["--no-auto-hybrid-regex"])
+  auto_hybrid_regex?: boolean;
 
-  @doc("Disable `--auto-hybrid-regex`.")
-  @long_name("--no-auto-hybrid-regex")
-  no_auto_hybrid_regex: boolean = false;
-
-  @doc("Deprecated. Disable Unicode mode for PCRE2.")
-  @long_name("--no-pcre2-unicode")
-  no_pcre2_unicode: boolean = false;
-
-  @doc("Disable `--no-pcre2-unicode`.")
-  @long_name("--pcre2-unicode")
-  pcre2_unicode: boolean = false;
+  @doc("Deprecated. Disable Unicode mode for PCRE2 when turned off.")
+  @switch(#["--pcre2-unicode"], #["--no-pcre2-unicode"])
+  pcre2_unicode?: boolean;
 
   @doc("Search binary files.")
-  @long_name("--binary")
-  binary: boolean = false;
-
-  @doc("Disable `--binary`.")
-  @long_name("--no-binary")
-  no_binary: boolean = false;
+  @switch(#["--binary"], #["--no-binary"])
+  binary?: boolean;
 
   @doc("Follow symbolic links.")
-  @short_name("-L")
-  @long_name("--follow")
-  follow: boolean = false;
-
-  @doc("Disable `--follow`.")
-  @long_name("--no-follow")
-  no_follow: boolean = false;
+  @switch(#["-L", "--follow"], #["--no-follow"])
+  follow?: boolean;
 
   @doc("Include or exclude file paths that match this glob.")
   @short_name("-g")
@@ -250,21 +187,12 @@ model Rg {
   glob: string[];
 
   @doc("Process all glob patterns case insensitively.")
-  @long_name("--glob-case-insensitive")
-  glob_case_insensitive: boolean = false;
-
-  @doc("Disable `--glob-case-insensitive`.")
-  @long_name("--no-glob-case-insensitive")
-  no_glob_case_insensitive: boolean = false;
+  @switch(#["--glob-case-insensitive"], #["--no-glob-case-insensitive"])
+  glob_case_insensitive?: boolean;
 
   @doc("Search hidden files and directories.")
-  @short_name("-.")
-  @long_name("--hidden")
-  hidden: boolean = false;
-
-  @doc("Disable `--hidden`.")
-  @long_name("--no-hidden")
-  no_hidden: boolean = false;
+  @switch(#["-.", "--hidden"], #["--no-hidden"])
+  hidden?: boolean;
 
   @doc("Include or exclude file paths that match this glob, case insensitively.")
   @long_name("--iglob")
@@ -276,12 +204,8 @@ model Rg {
   ignore_file: Path[];
 
   @doc("Process ignore files case insensitively.")
-  @long_name("--ignore-file-case-insensitive")
-  ignore_file_case_insensitive: boolean = false;
-
-  @doc("Disable `--ignore-file-case-insensitive`.")
-  @long_name("--no-ignore-file-case-insensitive")
-  no_ignore_file_case_insensitive: boolean = false;
+  @switch(#["--ignore-file-case-insensitive"], #["--no-ignore-file-case-insensitive"])
+  ignore_file_case_insensitive?: boolean;
 
   @doc("Descend at most this many directories.")
   @short_name("-d")
@@ -292,77 +216,41 @@ model Rg {
   @long_name("--max-filesize")
   max_filesize?: string;
 
-  @doc("Do not use ignore files.")
-  @long_name("--no-ignore")
-  no_ignore: boolean = false;
+  @doc("Do not use ignore files when turned off.")
+  @switch(#["--ignore"], #["--no-ignore"])
+  ignore?: boolean;
 
-  @doc("Disable `--no-ignore`.")
-  @long_name("--ignore")
-  ignore: boolean = false;
+  @doc("Do not use `.ignore` or `.rgignore` files when turned off.")
+  @switch(#["--ignore-dot"], #["--no-ignore-dot"])
+  ignore_dot?: boolean;
 
-  @doc("Do not use `.ignore` or `.rgignore` files.")
-  @long_name("--no-ignore-dot")
-  no_ignore_dot: boolean = false;
+  @doc("Do not use local exclusion files when turned off.")
+  @switch(#["--ignore-exclude"], #["--no-ignore-exclude"])
+  ignore_exclude?: boolean;
 
-  @doc("Disable `--no-ignore-dot`.")
-  @long_name("--ignore-dot")
-  ignore_dot: boolean = false;
+  @doc("Do not use `--ignore-file` arguments when turned off.")
+  @switch(#["--ignore-files"], #["--no-ignore-files"])
+  ignore_files?: boolean;
 
-  @doc("Do not use local exclusion files.")
-  @long_name("--no-ignore-exclude")
-  no_ignore_exclude: boolean = false;
+  @doc("Do not use global ignore files when turned off.")
+  @switch(#["--ignore-global"], #["--no-ignore-global"])
+  ignore_global?: boolean;
 
-  @doc("Disable `--no-ignore-exclude`.")
-  @long_name("--ignore-exclude")
-  ignore_exclude: boolean = false;
+  @doc("Do not use ignore files in parent directories when turned off.")
+  @switch(#["--ignore-parent"], #["--no-ignore-parent"])
+  ignore_parent?: boolean;
 
-  @doc("Do not use `--ignore-file` arguments.")
-  @long_name("--no-ignore-files")
-  no_ignore_files: boolean = false;
+  @doc("Do not use ignore files from source control when turned off.")
+  @switch(#["--ignore-vcs"], #["--no-ignore-vcs"])
+  ignore_vcs?: boolean;
 
-  @doc("Disable `--no-ignore-files`.")
-  @long_name("--ignore-files")
-  ignore_files: boolean = false;
-
-  @doc("Do not use global ignore files.")
-  @long_name("--no-ignore-global")
-  no_ignore_global: boolean = false;
-
-  @doc("Disable `--no-ignore-global`.")
-  @long_name("--ignore-global")
-  ignore_global: boolean = false;
-
-  @doc("Do not use ignore files in parent directories.")
-  @long_name("--no-ignore-parent")
-  no_ignore_parent: boolean = false;
-
-  @doc("Disable `--no-ignore-parent`.")
-  @long_name("--ignore-parent")
-  ignore_parent: boolean = false;
-
-  @doc("Do not use ignore files from source control.")
-  @long_name("--no-ignore-vcs")
-  no_ignore_vcs: boolean = false;
-
-  @doc("Disable `--no-ignore-vcs`.")
-  @long_name("--ignore-vcs")
-  ignore_vcs: boolean = false;
-
-  @doc("Use `.gitignore` outside of git repositories.")
-  @long_name("--no-require-git")
-  no_require_git: boolean = false;
-
-  @doc("Disable `--no-require-git`.")
-  @long_name("--require-git")
-  require_git: boolean = false;
+  @doc("Use `.gitignore` outside of git repositories when turned off.")
+  @switch(#["--require-git"], #["--no-require-git"])
+  require_git?: boolean;
 
   @doc("Skip directories on other file systems.")
-  @long_name("--one-file-system")
-  one_file_system: boolean = false;
-
-  @doc("Disable `--one-file-system`.")
-  @long_name("--no-one-file-system")
-  no_one_file_system: boolean = false;
+  @switch(#["--one-file-system"], #["--no-one-file-system"])
+  one_file_system?: boolean;
 
   @doc("Only search files matching this type.")
   @short_name("-t")
@@ -398,21 +286,12 @@ model Rg {
   before_context?: int32;
 
   @doc("Force block buffering.")
-  @long_name("--block-buffered")
-  block_buffered: boolean = false;
-
-  @doc("Disable `--block-buffered`.")
-  @long_name("--no-block-buffered")
-  no_block_buffered: boolean = false;
+  @switch(#["--block-buffered"], #["--no-block-buffered"])
+  block_buffered?: boolean;
 
   @doc("Print the byte offset for each matching line.")
-  @short_name("-b")
-  @long_name("--byte-offset")
-  byte_offset: boolean = false;
-
-  @doc("Disable `--byte-offset`.")
-  @long_name("--no-byte-offset")
-  no_byte_offset: boolean = false;
+  @switch(#["-b", "--byte-offset"], #["--no-byte-offset"])
+  byte_offset?: boolean;
 
   @doc("When to use color.")
   @long_name("--color")
@@ -423,12 +302,8 @@ model Rg {
   colors: string[];
 
   @doc("Show column numbers.")
-  @long_name("--column")
-  column: boolean = false;
-
-  @doc("Disable `--column`.")
-  @long_name("--no-column")
-  no_column: boolean = false;
+  @switch(#["--column"], #["--no-column"])
+  column?: boolean;
 
   @doc("Show this many lines before and after each match.")
   @short_name("-C")
@@ -452,12 +327,8 @@ model Rg {
   field_match_separator?: string;
 
   @doc("Print matches grouped by each file.")
-  @long_name("--heading")
-  heading: boolean = false;
-
-  @doc("Disable `--heading`.")
-  @long_name("--no-heading")
-  no_heading: boolean = false;
+  @switch(#["--heading"], #["--no-heading"])
+  heading?: boolean;
 
   @doc("Show help output.")
   @short_name("-h")
@@ -473,30 +344,16 @@ model Rg {
   hyperlink_format?: string;
 
   @doc("Include zero matches in summary output.")
-  @long_name("--include-zero")
-  include_zero: boolean = false;
-
-  @doc("Disable `--include-zero`.")
-  @long_name("--no-include-zero")
-  no_include_zero: boolean = false;
+  @switch(#["--include-zero"], #["--no-include-zero"])
+  include_zero?: boolean;
 
   @doc("Force line buffering.")
-  @long_name("--line-buffered")
-  line_buffered: boolean = false;
+  @switch(#["--line-buffered"], #["--no-line-buffered"])
+  line_buffered?: boolean;
 
-  @doc("Disable `--line-buffered`.")
-  @long_name("--no-line-buffered")
-  no_line_buffered: boolean = false;
-
-  @doc("Show line numbers.")
-  @short_name("-n")
-  @long_name("--line-number")
-  line_number: boolean = false;
-
-  @doc("Suppress line numbers.")
-  @short_name("-N")
-  @long_name("--no-line-number")
-  no_line_number: boolean = false;
+  @doc("Show line numbers, or suppress them when turned off.")
+  @switch(#["-n", "--line-number"], #["-N", "--no-line-number"])
+  line_number?: boolean;
 
   @doc("Omit lines longer than this many bytes.")
   @short_name("-M")
@@ -504,12 +361,8 @@ model Rg {
   max_columns?: int32;
 
   @doc("Show a preview for lines exceeding the `--max-columns` limit.")
-  @long_name("--max-columns-preview")
-  max_columns_preview: boolean = false;
-
-  @doc("Disable `--max-columns-preview`.")
-  @long_name("--no-max-columns-preview")
-  no_max_columns_preview: boolean = false;
+  @switch(#["--max-columns-preview"], #["--no-max-columns-preview"])
+  max_columns_preview?: boolean;
 
   @doc("Print a NUL byte after file paths.")
   @short_name("-0")
@@ -553,34 +406,20 @@ model Rg {
   sortr?: RgSort;
 
   @doc("Trim prefix whitespace from matches.")
-  @long_name("--trim")
-  trim: boolean = false;
-
-  @doc("Disable `--trim`.")
-  @long_name("--no-trim")
-  no_trim: boolean = false;
+  @switch(#["--trim"], #["--no-trim"])
+  trim?: boolean;
 
   @doc("Print results in a vim compatible format.")
   @long_name("--vimgrep")
   vimgrep: boolean = false;
 
-  @doc("Print the file path with each matching line.")
-  @short_name("-H")
-  @long_name("--with-filename")
-  with_filename: boolean = false;
-
-  @doc("Never print the path with each matching line.")
-  @short_name("-I")
-  @long_name("--no-filename")
-  no_filename: boolean = false;
+  @doc("Print the file path with each matching line, or never print it when turned off.")
+  @switch(#["-H", "--with-filename"], #["-I", "--no-filename"])
+  with_filename?: boolean;
 
   @doc("Deprecated. Sort results by file path.")
-  @long_name("--sort-files")
-  sort_files: boolean = false;
-
-  @doc("Disable `--sort-files`.")
-  @long_name("--no-sort-files")
-  no_sort_files: boolean = false;
+  @switch(#["--sort-files"], #["--no-sort-files"])
+  sort_files?: boolean;
 
   @doc("Show the count of matching lines for each file.")
   @short_name("-c")
@@ -601,40 +440,24 @@ model Rg {
   files_without_match: boolean = false;
 
   @doc("Show search results in a JSON Lines format.")
-  @long_name("--json")
-  json: boolean = false;
-
-  @doc("Disable `--json`.")
-  @long_name("--no-json")
-  no_json: boolean = false;
+  @switch(#["--json"], #["--no-json"])
+  json?: boolean;
 
   @doc("Show debug messages.")
   @long_name("--debug")
   debug: boolean = false;
 
-  @doc("Suppress gitignore parse error messages.")
-  @long_name("--no-ignore-messages")
-  no_ignore_messages: boolean = false;
+  @doc("Suppress gitignore parse error messages when turned off.")
+  @switch(#["--ignore-messages"], #["--no-ignore-messages"])
+  ignore_messages?: boolean;
 
-  @doc("Disable `--no-ignore-messages`.")
-  @long_name("--ignore-messages")
-  ignore_messages: boolean = false;
-
-  @doc("Suppress some error messages.")
-  @long_name("--no-messages")
-  no_messages: boolean = false;
-
-  @doc("Disable `--no-messages`.")
-  @long_name("--messages")
-  messages: boolean = false;
+  @doc("Suppress some error messages when turned off.")
+  @switch(#["--messages"], #["--no-messages"])
+  messages?: boolean;
 
   @doc("Print statistics about the search.")
-  @long_name("--stats")
-  stats: boolean = false;
-
-  @doc("Disable `--stats`.")
-  @long_name("--no-stats")
-  no_stats: boolean = false;
+  @switch(#["--stats"], #["--no-stats"])
+  stats?: boolean;
 
   @doc("Show trace messages.")
   @long_name("--trace")

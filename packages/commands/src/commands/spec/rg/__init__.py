@@ -52,14 +52,10 @@ class RgField(StrEnum):
     """Include or exclude files from a preprocessor."""
     SEARCH_ZIP = "search_zip"
     """Search in compressed files."""
-    NO_SEARCH_ZIP = "no_search_zip"
-    """Disable `--search-zip`."""
     CASE_SENSITIVE = "case_sensitive"
     """Search case sensitively."""
     CRLF = "crlf"
     """Use CRLF line terminators."""
-    NO_CRLF = "no_crlf"
-    """Disable `--crlf`."""
     DFA_SIZE_LIMIT = "dfa_size_limit"
     """The upper size limit of the regex DFA, as a number with an optional `K`, `M` or `G` suffix."""
     ENCODING = "encoding"
@@ -70,40 +66,26 @@ class RgField(StrEnum):
     """Specify which regex engine to use."""
     FIXED_STRINGS = "fixed_strings"
     """Treat all patterns as literals."""
-    NO_FIXED_STRINGS = "no_fixed_strings"
-    """Disable `--fixed-strings`."""
     IGNORE_CASE = "ignore_case"
     """Case insensitive search."""
     INVERT_MATCH = "invert_match"
     """Invert matching."""
-    NO_INVERT_MATCH = "no_invert_match"
-    """Disable `--invert-match`."""
     LINE_REGEXP = "line_regexp"
     """Show matches surrounded by line boundaries."""
     MAX_COUNT = "max_count"
     """Limit the number of matching lines per file."""
     MMAP = "mmap"
     """Search with memory maps when possible."""
-    NO_MMAP = "no_mmap"
-    """Disable `--mmap`."""
     MULTILINE = "multiline"
     """Enable searching across multiple lines."""
-    NO_MULTILINE = "no_multiline"
-    """Disable `--multiline`."""
     MULTILINE_DOTALL = "multiline_dotall"
     """Make `.` match line terminators."""
-    NO_MULTILINE_DOTALL = "no_multiline_dotall"
-    """Disable `--multiline-dotall`."""
-    NO_UNICODE = "no_unicode"
-    """Disable Unicode mode."""
     UNICODE = "unicode"
-    """Disable `--no-unicode`."""
+    """Disable Unicode mode when turned off."""
     NULL_DATA = "null_data"
     """Use NUL as a line terminator."""
     PCRE2 = "pcre2"
     """Enable PCRE2 matching."""
-    NO_PCRE2 = "no_pcre2"
-    """Disable `--pcre2`."""
     REGEX_SIZE_LIMIT = "regex_size_limit"
     """The size limit of the compiled regex, as a number with an optional `K`, `M` or `G` suffix."""
     SMART_CASE = "smart_case"
@@ -112,86 +94,52 @@ class RgField(StrEnum):
     """Stop searching a file after a non-matching line that follows a match."""
     TEXT = "text"
     """Search binary files as if they were text."""
-    NO_TEXT = "no_text"
-    """Disable `--text`."""
     THREADS = "threads"
     """Set the approximate number of threads to use."""
     WORD_REGEXP = "word_regexp"
     """Show matches surrounded by word boundaries."""
     AUTO_HYBRID_REGEX = "auto_hybrid_regex"
     """Deprecated. Use PCRE2 if appropriate."""
-    NO_AUTO_HYBRID_REGEX = "no_auto_hybrid_regex"
-    """Disable `--auto-hybrid-regex`."""
-    NO_PCRE2_UNICODE = "no_pcre2_unicode"
-    """Deprecated. Disable Unicode mode for PCRE2."""
     PCRE2_UNICODE = "pcre2_unicode"
-    """Disable `--no-pcre2-unicode`."""
+    """Deprecated. Disable Unicode mode for PCRE2 when turned off."""
     BINARY = "binary"
     """Search binary files."""
-    NO_BINARY = "no_binary"
-    """Disable `--binary`."""
     FOLLOW = "follow"
     """Follow symbolic links."""
-    NO_FOLLOW = "no_follow"
-    """Disable `--follow`."""
     GLOB = "glob"
     """Include or exclude file paths that match this glob."""
     GLOB_CASE_INSENSITIVE = "glob_case_insensitive"
     """Process all glob patterns case insensitively."""
-    NO_GLOB_CASE_INSENSITIVE = "no_glob_case_insensitive"
-    """Disable `--glob-case-insensitive`."""
     HIDDEN = "hidden"
     """Search hidden files and directories."""
-    NO_HIDDEN = "no_hidden"
-    """Disable `--hidden`."""
     IGLOB = "iglob"
     """Include or exclude file paths that match this glob, case insensitively."""
     IGNORE_FILE = "ignore_file"
     """Specify additional ignore files."""
     IGNORE_FILE_CASE_INSENSITIVE = "ignore_file_case_insensitive"
     """Process ignore files case insensitively."""
-    NO_IGNORE_FILE_CASE_INSENSITIVE = "no_ignore_file_case_insensitive"
-    """Disable `--ignore-file-case-insensitive`."""
     MAX_DEPTH = "max_depth"
     """Descend at most this many directories."""
     MAX_FILESIZE = "max_filesize"
     """Ignore files larger than this size, as a number with an optional `K`, `M` or `G` suffix."""
-    NO_IGNORE = "no_ignore"
-    """Do not use ignore files."""
     IGNORE = "ignore"
-    """Disable `--no-ignore`."""
-    NO_IGNORE_DOT = "no_ignore_dot"
-    """Do not use `.ignore` or `.rgignore` files."""
+    """Do not use ignore files when turned off."""
     IGNORE_DOT = "ignore_dot"
-    """Disable `--no-ignore-dot`."""
-    NO_IGNORE_EXCLUDE = "no_ignore_exclude"
-    """Do not use local exclusion files."""
+    """Do not use `.ignore` or `.rgignore` files when turned off."""
     IGNORE_EXCLUDE = "ignore_exclude"
-    """Disable `--no-ignore-exclude`."""
-    NO_IGNORE_FILES = "no_ignore_files"
-    """Do not use `--ignore-file` arguments."""
+    """Do not use local exclusion files when turned off."""
     IGNORE_FILES = "ignore_files"
-    """Disable `--no-ignore-files`."""
-    NO_IGNORE_GLOBAL = "no_ignore_global"
-    """Do not use global ignore files."""
+    """Do not use `--ignore-file` arguments when turned off."""
     IGNORE_GLOBAL = "ignore_global"
-    """Disable `--no-ignore-global`."""
-    NO_IGNORE_PARENT = "no_ignore_parent"
-    """Do not use ignore files in parent directories."""
+    """Do not use global ignore files when turned off."""
     IGNORE_PARENT = "ignore_parent"
-    """Disable `--no-ignore-parent`."""
-    NO_IGNORE_VCS = "no_ignore_vcs"
-    """Do not use ignore files from source control."""
+    """Do not use ignore files in parent directories when turned off."""
     IGNORE_VCS = "ignore_vcs"
-    """Disable `--no-ignore-vcs`."""
-    NO_REQUIRE_GIT = "no_require_git"
-    """Use `.gitignore` outside of git repositories."""
+    """Do not use ignore files from source control when turned off."""
     REQUIRE_GIT = "require_git"
-    """Disable `--no-require-git`."""
+    """Use `.gitignore` outside of git repositories when turned off."""
     ONE_FILE_SYSTEM = "one_file_system"
     """Skip directories on other file systems."""
-    NO_ONE_FILE_SYSTEM = "no_one_file_system"
-    """Disable `--one-file-system`."""
     FILE_TYPE = "file_type"
     """Only search files matching this type."""
     FILE_TYPE_NOT = "file_type_not"
@@ -208,20 +156,14 @@ class RgField(StrEnum):
     """Show this many lines before each match."""
     BLOCK_BUFFERED = "block_buffered"
     """Force block buffering."""
-    NO_BLOCK_BUFFERED = "no_block_buffered"
-    """Disable `--block-buffered`."""
     BYTE_OFFSET = "byte_offset"
     """Print the byte offset for each matching line."""
-    NO_BYTE_OFFSET = "no_byte_offset"
-    """Disable `--byte-offset`."""
     COLOR = "color"
     """When to use color."""
     COLORS = "colors"
     """Configure color settings and styles."""
     COLUMN = "column"
     """Show column numbers."""
-    NO_COLUMN = "no_column"
-    """Disable `--column`."""
     CONTEXT = "context"
     """Show this many lines before and after each match."""
     CONTEXT_SEPARATOR = "context_separator"
@@ -234,8 +176,6 @@ class RgField(StrEnum):
     """Set the field match separator."""
     HEADING = "heading"
     """Print matches grouped by each file."""
-    NO_HEADING = "no_heading"
-    """Disable `--heading`."""
     HELP = "help"
     """Show help output."""
     HOSTNAME_BIN = "hostname_bin"
@@ -244,22 +184,14 @@ class RgField(StrEnum):
     """Set the format of hyperlinks."""
     INCLUDE_ZERO = "include_zero"
     """Include zero matches in summary output."""
-    NO_INCLUDE_ZERO = "no_include_zero"
-    """Disable `--include-zero`."""
     LINE_BUFFERED = "line_buffered"
     """Force line buffering."""
-    NO_LINE_BUFFERED = "no_line_buffered"
-    """Disable `--line-buffered`."""
     LINE_NUMBER = "line_number"
-    """Show line numbers."""
-    NO_LINE_NUMBER = "no_line_number"
-    """Suppress line numbers."""
+    """Show line numbers, or suppress them when turned off."""
     MAX_COLUMNS = "max_columns"
     """Omit lines longer than this many bytes."""
     MAX_COLUMNS_PREVIEW = "max_columns_preview"
     """Show a preview for lines exceeding the `--max-columns` limit."""
-    NO_MAX_COLUMNS_PREVIEW = "no_max_columns_preview"
-    """Disable `--max-columns-preview`."""
     NULL = "null"
     """Print a NUL byte after file paths."""
     ONLY_MATCHING = "only_matching"
@@ -280,18 +212,12 @@ class RgField(StrEnum):
     """Sort results in descending order."""
     TRIM = "trim"
     """Trim prefix whitespace from matches."""
-    NO_TRIM = "no_trim"
-    """Disable `--trim`."""
     VIMGREP = "vimgrep"
     """Print results in a vim compatible format."""
     WITH_FILENAME = "with_filename"
-    """Print the file path with each matching line."""
-    NO_FILENAME = "no_filename"
-    """Never print the path with each matching line."""
+    """Print the file path with each matching line, or never print it when turned off."""
     SORT_FILES = "sort_files"
     """Deprecated. Sort results by file path."""
-    NO_SORT_FILES = "no_sort_files"
-    """Disable `--sort-files`."""
     COUNT = "count"
     """Show the count of matching lines for each file."""
     COUNT_MATCHES = "count_matches"
@@ -302,22 +228,14 @@ class RgField(StrEnum):
     """Print the paths that contain zero matches."""
     JSON = "json"
     """Show search results in a JSON Lines format."""
-    NO_JSON = "no_json"
-    """Disable `--json`."""
     DEBUG = "debug"
     """Show debug messages."""
-    NO_IGNORE_MESSAGES = "no_ignore_messages"
-    """Suppress gitignore parse error messages."""
     IGNORE_MESSAGES = "ignore_messages"
-    """Disable `--no-ignore-messages`."""
-    NO_MESSAGES = "no_messages"
-    """Suppress some error messages."""
+    """Suppress gitignore parse error messages when turned off."""
     MESSAGES = "messages"
-    """Disable `--no-messages`."""
+    """Suppress some error messages when turned off."""
     STATS = "stats"
     """Print statistics about the search."""
-    NO_STATS = "no_stats"
-    """Disable `--stats`."""
     TRACE = "trace"
     """Show trace messages."""
     FILES = "files"
@@ -354,23 +272,24 @@ class Rg:
     """Disable a previous `--pre`."""
     pre_glob: list[str] = field(metadata={"long_names": ["--pre-glob"]})
     """Include or exclude files from a preprocessor."""
-    search_zip: bool = field(
-        default=False, metadata={"long_names": ["--search-zip"], "short_names": ["-z"]}
+    search_zip: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--search-zip"],
+            "short_names": ["-z"],
+            "off_names": ["--no-search-zip"],
+        },
     )
     """Search in compressed files."""
-    no_search_zip: bool = field(
-        default=False, metadata={"long_names": ["--no-search-zip"]}
-    )
-    """Disable `--search-zip`."""
     case_sensitive: bool = field(
         default=False,
         metadata={"long_names": ["--case-sensitive"], "short_names": ["-s"]},
     )
     """Search case sensitively."""
-    crlf: bool = field(default=False, metadata={"long_names": ["--crlf"]})
+    crlf: bool | None = field(
+        default=None, metadata={"long_names": ["--crlf"], "off_names": ["--no-crlf"]}
+    )
     """Use CRLF line terminators."""
-    no_crlf: bool = field(default=False, metadata={"long_names": ["--no-crlf"]})
-    """Disable `--crlf`."""
     dfa_size_limit: str | None = field(
         default=None, metadata={"long_names": ["--dfa-size-limit"]}
     )
@@ -383,28 +302,28 @@ class Rg:
     """Disable a previous `--encoding`."""
     engine: RgEngine | None = field(default=None, metadata={"long_names": ["--engine"]})
     """Specify which regex engine to use."""
-    fixed_strings: bool = field(
-        default=False,
-        metadata={"long_names": ["--fixed-strings"], "short_names": ["-F"]},
+    fixed_strings: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--fixed-strings"],
+            "short_names": ["-F"],
+            "off_names": ["--no-fixed-strings"],
+        },
     )
     """Treat all patterns as literals."""
-    no_fixed_strings: bool = field(
-        default=False, metadata={"long_names": ["--no-fixed-strings"]}
-    )
-    """Disable `--fixed-strings`."""
     ignore_case: bool = field(
         default=False, metadata={"long_names": ["--ignore-case"], "short_names": ["-i"]}
     )
     """Case insensitive search."""
-    invert_match: bool = field(
-        default=False,
-        metadata={"long_names": ["--invert-match"], "short_names": ["-v"]},
+    invert_match: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--invert-match"],
+            "short_names": ["-v"],
+            "off_names": ["--no-invert-match"],
+        },
     )
     """Invert matching."""
-    no_invert_match: bool = field(
-        default=False, metadata={"long_names": ["--no-invert-match"]}
-    )
-    """Disable `--invert-match`."""
     line_regexp: bool = field(
         default=False, metadata={"long_names": ["--line-regexp"], "short_names": ["-x"]}
     )
@@ -413,38 +332,43 @@ class Rg:
         default=None, metadata={"long_names": ["--max-count"], "short_names": ["-m"]}
     )
     """Limit the number of matching lines per file."""
-    mmap: bool = field(default=False, metadata={"long_names": ["--mmap"]})
+    mmap: bool | None = field(
+        default=None, metadata={"long_names": ["--mmap"], "off_names": ["--no-mmap"]}
+    )
     """Search with memory maps when possible."""
-    no_mmap: bool = field(default=False, metadata={"long_names": ["--no-mmap"]})
-    """Disable `--mmap`."""
-    multiline: bool = field(
-        default=False, metadata={"long_names": ["--multiline"], "short_names": ["-U"]}
+    multiline: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--multiline"],
+            "short_names": ["-U"],
+            "off_names": ["--no-multiline"],
+        },
     )
     """Enable searching across multiple lines."""
-    no_multiline: bool = field(
-        default=False, metadata={"long_names": ["--no-multiline"]}
-    )
-    """Disable `--multiline`."""
-    multiline_dotall: bool = field(
-        default=False, metadata={"long_names": ["--multiline-dotall"]}
+    multiline_dotall: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--multiline-dotall"],
+            "off_names": ["--no-multiline-dotall"],
+        },
     )
     """Make `.` match line terminators."""
-    no_multiline_dotall: bool = field(
-        default=False, metadata={"long_names": ["--no-multiline-dotall"]}
+    unicode: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--unicode"], "off_names": ["--no-unicode"]},
     )
-    """Disable `--multiline-dotall`."""
-    no_unicode: bool = field(default=False, metadata={"long_names": ["--no-unicode"]})
-    """Disable Unicode mode."""
-    unicode: bool = field(default=False, metadata={"long_names": ["--unicode"]})
-    """Disable `--no-unicode`."""
+    """Disable Unicode mode when turned off."""
     null_data: bool = field(default=False, metadata={"long_names": ["--null-data"]})
     """Use NUL as a line terminator."""
-    pcre2: bool = field(
-        default=False, metadata={"long_names": ["--pcre2"], "short_names": ["-P"]}
+    pcre2: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--pcre2"],
+            "short_names": ["-P"],
+            "off_names": ["--no-pcre2"],
+        },
     )
     """Enable PCRE2 matching."""
-    no_pcre2: bool = field(default=False, metadata={"long_names": ["--no-pcre2"]})
-    """Disable `--pcre2`."""
     regex_size_limit: str | None = field(
         default=None, metadata={"long_names": ["--regex-size-limit"]}
     )
@@ -457,12 +381,15 @@ class Rg:
         default=False, metadata={"long_names": ["--stop-on-nonmatch"]}
     )
     """Stop searching a file after a non-matching line that follows a match."""
-    text: bool = field(
-        default=False, metadata={"long_names": ["--text"], "short_names": ["-a"]}
+    text: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--text"],
+            "short_names": ["-a"],
+            "off_names": ["--no-text"],
+        },
     )
     """Search binary files as if they were text."""
-    no_text: bool = field(default=False, metadata={"long_names": ["--no-text"]})
-    """Disable `--text`."""
     threads: int | None = field(
         default=None, metadata={"long_names": ["--threads"], "short_names": ["-j"]}
     )
@@ -471,60 +398,67 @@ class Rg:
         default=False, metadata={"long_names": ["--word-regexp"], "short_names": ["-w"]}
     )
     """Show matches surrounded by word boundaries."""
-    auto_hybrid_regex: bool = field(
-        default=False, metadata={"long_names": ["--auto-hybrid-regex"]}
+    auto_hybrid_regex: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--auto-hybrid-regex"],
+            "off_names": ["--no-auto-hybrid-regex"],
+        },
     )
     """Deprecated. Use PCRE2 if appropriate."""
-    no_auto_hybrid_regex: bool = field(
-        default=False, metadata={"long_names": ["--no-auto-hybrid-regex"]}
+    pcre2_unicode: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--pcre2-unicode"],
+            "off_names": ["--no-pcre2-unicode"],
+        },
     )
-    """Disable `--auto-hybrid-regex`."""
-    no_pcre2_unicode: bool = field(
-        default=False, metadata={"long_names": ["--no-pcre2-unicode"]}
+    """Deprecated. Disable Unicode mode for PCRE2 when turned off."""
+    binary: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--binary"], "off_names": ["--no-binary"]},
     )
-    """Deprecated. Disable Unicode mode for PCRE2."""
-    pcre2_unicode: bool = field(
-        default=False, metadata={"long_names": ["--pcre2-unicode"]}
-    )
-    """Disable `--no-pcre2-unicode`."""
-    binary: bool = field(default=False, metadata={"long_names": ["--binary"]})
     """Search binary files."""
-    no_binary: bool = field(default=False, metadata={"long_names": ["--no-binary"]})
-    """Disable `--binary`."""
-    follow: bool = field(
-        default=False, metadata={"long_names": ["--follow"], "short_names": ["-L"]}
+    follow: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--follow"],
+            "short_names": ["-L"],
+            "off_names": ["--no-follow"],
+        },
     )
     """Follow symbolic links."""
-    no_follow: bool = field(default=False, metadata={"long_names": ["--no-follow"]})
-    """Disable `--follow`."""
     glob: list[str] = field(metadata={"long_names": ["--glob"], "short_names": ["-g"]})
     """Include or exclude file paths that match this glob."""
-    glob_case_insensitive: bool = field(
-        default=False, metadata={"long_names": ["--glob-case-insensitive"]}
+    glob_case_insensitive: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--glob-case-insensitive"],
+            "off_names": ["--no-glob-case-insensitive"],
+        },
     )
     """Process all glob patterns case insensitively."""
-    no_glob_case_insensitive: bool = field(
-        default=False, metadata={"long_names": ["--no-glob-case-insensitive"]}
-    )
-    """Disable `--glob-case-insensitive`."""
-    hidden: bool = field(
-        default=False, metadata={"long_names": ["--hidden"], "short_names": ["-."]}
+    hidden: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--hidden"],
+            "short_names": ["-."],
+            "off_names": ["--no-hidden"],
+        },
     )
     """Search hidden files and directories."""
-    no_hidden: bool = field(default=False, metadata={"long_names": ["--no-hidden"]})
-    """Disable `--hidden`."""
     iglob: list[str] = field(metadata={"long_names": ["--iglob"]})
     """Include or exclude file paths that match this glob, case insensitively."""
     ignore_file: list[Path] = field(metadata={"long_names": ["--ignore-file"]})
     """Specify additional ignore files."""
-    ignore_file_case_insensitive: bool = field(
-        default=False, metadata={"long_names": ["--ignore-file-case-insensitive"]}
+    ignore_file_case_insensitive: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--ignore-file-case-insensitive"],
+            "off_names": ["--no-ignore-file-case-insensitive"],
+        },
     )
     """Process ignore files case insensitively."""
-    no_ignore_file_case_insensitive: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-file-case-insensitive"]}
-    )
-    """Disable `--ignore-file-case-insensitive`."""
     max_depth: int | None = field(
         default=None, metadata={"long_names": ["--max-depth"], "short_names": ["-d"]}
     )
@@ -533,68 +467,63 @@ class Rg:
         default=None, metadata={"long_names": ["--max-filesize"]}
     )
     """Ignore files larger than this size, as a number with an optional `K`, `M` or `G` suffix."""
-    no_ignore: bool = field(default=False, metadata={"long_names": ["--no-ignore"]})
-    """Do not use ignore files."""
-    ignore: bool = field(default=False, metadata={"long_names": ["--ignore"]})
-    """Disable `--no-ignore`."""
-    no_ignore_dot: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-dot"]}
+    ignore: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--ignore"], "off_names": ["--no-ignore"]},
     )
-    """Do not use `.ignore` or `.rgignore` files."""
-    ignore_dot: bool = field(default=False, metadata={"long_names": ["--ignore-dot"]})
-    """Disable `--no-ignore-dot`."""
-    no_ignore_exclude: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-exclude"]}
+    """Do not use ignore files when turned off."""
+    ignore_dot: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--ignore-dot"], "off_names": ["--no-ignore-dot"]},
     )
-    """Do not use local exclusion files."""
-    ignore_exclude: bool = field(
-        default=False, metadata={"long_names": ["--ignore-exclude"]}
+    """Do not use `.ignore` or `.rgignore` files when turned off."""
+    ignore_exclude: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--ignore-exclude"],
+            "off_names": ["--no-ignore-exclude"],
+        },
     )
-    """Disable `--no-ignore-exclude`."""
-    no_ignore_files: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-files"]}
+    """Do not use local exclusion files when turned off."""
+    ignore_files: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--ignore-files"], "off_names": ["--no-ignore-files"]},
     )
-    """Do not use `--ignore-file` arguments."""
-    ignore_files: bool = field(
-        default=False, metadata={"long_names": ["--ignore-files"]}
+    """Do not use `--ignore-file` arguments when turned off."""
+    ignore_global: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--ignore-global"],
+            "off_names": ["--no-ignore-global"],
+        },
     )
-    """Disable `--no-ignore-files`."""
-    no_ignore_global: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-global"]}
+    """Do not use global ignore files when turned off."""
+    ignore_parent: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--ignore-parent"],
+            "off_names": ["--no-ignore-parent"],
+        },
     )
-    """Do not use global ignore files."""
-    ignore_global: bool = field(
-        default=False, metadata={"long_names": ["--ignore-global"]}
+    """Do not use ignore files in parent directories when turned off."""
+    ignore_vcs: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--ignore-vcs"], "off_names": ["--no-ignore-vcs"]},
     )
-    """Disable `--no-ignore-global`."""
-    no_ignore_parent: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-parent"]}
+    """Do not use ignore files from source control when turned off."""
+    require_git: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--require-git"], "off_names": ["--no-require-git"]},
     )
-    """Do not use ignore files in parent directories."""
-    ignore_parent: bool = field(
-        default=False, metadata={"long_names": ["--ignore-parent"]}
-    )
-    """Disable `--no-ignore-parent`."""
-    no_ignore_vcs: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-vcs"]}
-    )
-    """Do not use ignore files from source control."""
-    ignore_vcs: bool = field(default=False, metadata={"long_names": ["--ignore-vcs"]})
-    """Disable `--no-ignore-vcs`."""
-    no_require_git: bool = field(
-        default=False, metadata={"long_names": ["--no-require-git"]}
-    )
-    """Use `.gitignore` outside of git repositories."""
-    require_git: bool = field(default=False, metadata={"long_names": ["--require-git"]})
-    """Disable `--no-require-git`."""
-    one_file_system: bool = field(
-        default=False, metadata={"long_names": ["--one-file-system"]}
+    """Use `.gitignore` outside of git repositories when turned off."""
+    one_file_system: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--one-file-system"],
+            "off_names": ["--no-one-file-system"],
+        },
     )
     """Skip directories on other file systems."""
-    no_one_file_system: bool = field(
-        default=False, metadata={"long_names": ["--no-one-file-system"]}
-    )
-    """Disable `--one-file-system`."""
     file_type: list[str] = field(
         metadata={"long_names": ["--type"], "short_names": ["-t"]}
     )
@@ -622,30 +551,32 @@ class Rg:
         metadata={"long_names": ["--before-context"], "short_names": ["-B"]},
     )
     """Show this many lines before each match."""
-    block_buffered: bool = field(
-        default=False, metadata={"long_names": ["--block-buffered"]}
+    block_buffered: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--block-buffered"],
+            "off_names": ["--no-block-buffered"],
+        },
     )
     """Force block buffering."""
-    no_block_buffered: bool = field(
-        default=False, metadata={"long_names": ["--no-block-buffered"]}
-    )
-    """Disable `--block-buffered`."""
-    byte_offset: bool = field(
-        default=False, metadata={"long_names": ["--byte-offset"], "short_names": ["-b"]}
+    byte_offset: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--byte-offset"],
+            "short_names": ["-b"],
+            "off_names": ["--no-byte-offset"],
+        },
     )
     """Print the byte offset for each matching line."""
-    no_byte_offset: bool = field(
-        default=False, metadata={"long_names": ["--no-byte-offset"]}
-    )
-    """Disable `--byte-offset`."""
     color: RgColor | None = field(default=None, metadata={"long_names": ["--color"]})
     """When to use color."""
     colors: list[str] = field(metadata={"long_names": ["--colors"]})
     """Configure color settings and styles."""
-    column: bool = field(default=False, metadata={"long_names": ["--column"]})
+    column: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--column"], "off_names": ["--no-column"]},
+    )
     """Show column numbers."""
-    no_column: bool = field(default=False, metadata={"long_names": ["--no-column"]})
-    """Disable `--column`."""
     context: int | None = field(
         default=None, metadata={"long_names": ["--context"], "short_names": ["-C"]}
     )
@@ -666,10 +597,11 @@ class Rg:
         default=None, metadata={"long_names": ["--field-match-separator"]}
     )
     """Set the field match separator."""
-    heading: bool = field(default=False, metadata={"long_names": ["--heading"]})
+    heading: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--heading"], "off_names": ["--no-heading"]},
+    )
     """Print matches grouped by each file."""
-    no_heading: bool = field(default=False, metadata={"long_names": ["--no-heading"]})
-    """Disable `--heading`."""
     help: bool = field(
         default=False, metadata={"long_names": ["--help"], "short_names": ["-h"]}
     )
@@ -682,43 +614,40 @@ class Rg:
         default=None, metadata={"long_names": ["--hyperlink-format"]}
     )
     """Set the format of hyperlinks."""
-    include_zero: bool = field(
-        default=False, metadata={"long_names": ["--include-zero"]}
+    include_zero: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--include-zero"], "off_names": ["--no-include-zero"]},
     )
     """Include zero matches in summary output."""
-    no_include_zero: bool = field(
-        default=False, metadata={"long_names": ["--no-include-zero"]}
-    )
-    """Disable `--include-zero`."""
-    line_buffered: bool = field(
-        default=False, metadata={"long_names": ["--line-buffered"]}
+    line_buffered: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--line-buffered"],
+            "off_names": ["--no-line-buffered"],
+        },
     )
     """Force line buffering."""
-    no_line_buffered: bool = field(
-        default=False, metadata={"long_names": ["--no-line-buffered"]}
+    line_number: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--line-number"],
+            "short_names": ["-n"],
+            "off_names": ["-N", "--no-line-number"],
+        },
     )
-    """Disable `--line-buffered`."""
-    line_number: bool = field(
-        default=False, metadata={"long_names": ["--line-number"], "short_names": ["-n"]}
-    )
-    """Show line numbers."""
-    no_line_number: bool = field(
-        default=False,
-        metadata={"long_names": ["--no-line-number"], "short_names": ["-N"]},
-    )
-    """Suppress line numbers."""
+    """Show line numbers, or suppress them when turned off."""
     max_columns: int | None = field(
         default=None, metadata={"long_names": ["--max-columns"], "short_names": ["-M"]}
     )
     """Omit lines longer than this many bytes."""
-    max_columns_preview: bool = field(
-        default=False, metadata={"long_names": ["--max-columns-preview"]}
+    max_columns_preview: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--max-columns-preview"],
+            "off_names": ["--no-max-columns-preview"],
+        },
     )
     """Show a preview for lines exceeding the `--max-columns` limit."""
-    no_max_columns_preview: bool = field(
-        default=False, metadata={"long_names": ["--no-max-columns-preview"]}
-    )
-    """Disable `--max-columns-preview`."""
     null: bool = field(
         default=False, metadata={"long_names": ["--null"], "short_names": ["-0"]}
     )
@@ -750,27 +679,26 @@ class Rg:
     """Sort results in ascending order."""
     sortr: RgSort | None = field(default=None, metadata={"long_names": ["--sortr"]})
     """Sort results in descending order."""
-    trim: bool = field(default=False, metadata={"long_names": ["--trim"]})
+    trim: bool | None = field(
+        default=None, metadata={"long_names": ["--trim"], "off_names": ["--no-trim"]}
+    )
     """Trim prefix whitespace from matches."""
-    no_trim: bool = field(default=False, metadata={"long_names": ["--no-trim"]})
-    """Disable `--trim`."""
     vimgrep: bool = field(default=False, metadata={"long_names": ["--vimgrep"]})
     """Print results in a vim compatible format."""
-    with_filename: bool = field(
-        default=False,
-        metadata={"long_names": ["--with-filename"], "short_names": ["-H"]},
+    with_filename: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--with-filename"],
+            "short_names": ["-H"],
+            "off_names": ["-I", "--no-filename"],
+        },
     )
-    """Print the file path with each matching line."""
-    no_filename: bool = field(
-        default=False, metadata={"long_names": ["--no-filename"], "short_names": ["-I"]}
+    """Print the file path with each matching line, or never print it when turned off."""
+    sort_files: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--sort-files"], "off_names": ["--no-sort-files"]},
     )
-    """Never print the path with each matching line."""
-    sort_files: bool = field(default=False, metadata={"long_names": ["--sort-files"]})
     """Deprecated. Sort results by file path."""
-    no_sort_files: bool = field(
-        default=False, metadata={"long_names": ["--no-sort-files"]}
-    )
-    """Disable `--sort-files`."""
     count: bool = field(
         default=False, metadata={"long_names": ["--count"], "short_names": ["-c"]}
     )
@@ -788,28 +716,29 @@ class Rg:
         default=False, metadata={"long_names": ["--files-without-match"]}
     )
     """Print the paths that contain zero matches."""
-    json: bool = field(default=False, metadata={"long_names": ["--json"]})
+    json: bool | None = field(
+        default=None, metadata={"long_names": ["--json"], "off_names": ["--no-json"]}
+    )
     """Show search results in a JSON Lines format."""
-    no_json: bool = field(default=False, metadata={"long_names": ["--no-json"]})
-    """Disable `--json`."""
     debug: bool = field(default=False, metadata={"long_names": ["--debug"]})
     """Show debug messages."""
-    no_ignore_messages: bool = field(
-        default=False, metadata={"long_names": ["--no-ignore-messages"]}
+    ignore_messages: bool | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--ignore-messages"],
+            "off_names": ["--no-ignore-messages"],
+        },
     )
-    """Suppress gitignore parse error messages."""
-    ignore_messages: bool = field(
-        default=False, metadata={"long_names": ["--ignore-messages"]}
+    """Suppress gitignore parse error messages when turned off."""
+    messages: bool | None = field(
+        default=None,
+        metadata={"long_names": ["--messages"], "off_names": ["--no-messages"]},
     )
-    """Disable `--no-ignore-messages`."""
-    no_messages: bool = field(default=False, metadata={"long_names": ["--no-messages"]})
-    """Suppress some error messages."""
-    messages: bool = field(default=False, metadata={"long_names": ["--messages"]})
-    """Disable `--no-messages`."""
-    stats: bool = field(default=False, metadata={"long_names": ["--stats"]})
+    """Suppress some error messages when turned off."""
+    stats: bool | None = field(
+        default=None, metadata={"long_names": ["--stats"], "off_names": ["--no-stats"]}
+    )
     """Print statistics about the search."""
-    no_stats: bool = field(default=False, metadata={"long_names": ["--no-stats"]})
-    """Disable `--stats`."""
     trace: bool = field(default=False, metadata={"long_names": ["--trace"]})
     """Show trace messages."""
     files: bool = field(default=False, metadata={"long_names": ["--files"]})

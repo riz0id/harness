@@ -6,7 +6,7 @@ import {
   type Scalar,
   type Type,
 } from "@typespec/compiler";
-import { getLongNames, getShortNames, getUnless, isOption } from "./decorators.js";
+import { getLongNames, getShortNames, getSwitch, getUnless, isOption } from "./decorators.js";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 export function $onValidate(program: Program): void {
@@ -40,6 +40,10 @@ function validateCommand(program: Program, model: Model): void {
         });
       }
     }
+    const off = getSwitch(program, property)?.off;
+    if (off !== undefined && (!isBoolean(element) || !isNullable(property))) {
+      reportDiagnostic(program, { code: "invalid-switch", format: { name: property.name }, target: property });
+    }
     if (!isOption(program, property)) {
       if (isBoolean(element)) {
         reportDiagnostic(program, {
@@ -52,7 +56,11 @@ function validateCommand(program: Program, model: Model): void {
       positionals.push(property);
       continue;
     }
-    for (const name of [...(getLongNames(program, property) ?? []), ...(getShortNames(program, property) ?? [])]) {
+    for (const name of [
+      ...(getLongNames(program, property) ?? []),
+      ...(getShortNames(program, property) ?? []),
+      ...(off ?? []),
+    ]) {
       if (names.has(name)) {
         reportDiagnostic(program, { code: "duplicate-name", messageId: "option", format: { name }, target: property });
       }
@@ -66,7 +74,7 @@ function validateCommand(program: Program, model: Model): void {
         format: { name: property.name },
         target: property,
       });
-    } else if (!defaultsToFalse(property)) {
+    } else if (off === undefined && !defaultsToFalse(property)) {
       reportDiagnostic(program, { code: "flag-default", format: { name: property.name }, target: property });
     }
   }

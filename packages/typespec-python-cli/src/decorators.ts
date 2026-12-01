@@ -7,11 +7,21 @@ const LONG_NAME = /^--[^\s=-][^\s=]*$/;
 
 const SHORT_NAME = /^-[^\s-]$/;
 
+const SWITCH_NAME = new RegExp(`${LONG_NAME.source}|${SHORT_NAME.source}`);
+
+const LONG_PREFIX = "--";
+
+export interface Switch {
+  on: string[];
+  off: string[];
+}
+
 export const $decorators = {
   TypeSpecPythonCLI: {
     command: $command,
     long_name: $longName,
     short_name: $shortName,
+    switch: $switch,
     unless: $unless,
   },
 };
@@ -41,7 +51,19 @@ export function $shortName(context: DecoratorContext, target: ModelProperty, ...
   context.program.stateMap($lib.stateKeys.shortName).set(target, names);
 }
 
-function checkNames(context: DecoratorContext, names: string[], pattern: RegExp, messageId: "long" | "short"): void {
+export function $switch(context: DecoratorContext, target: ModelProperty, on: string[], off: string[]): void {
+  checkNames(context, on, SWITCH_NAME, "switch", 0);
+  checkNames(context, off, SWITCH_NAME, "switch", 1);
+  context.program.stateMap($lib.stateKeys.switch).set(target, { on, off });
+}
+
+function checkNames(
+  context: DecoratorContext,
+  names: string[],
+  pattern: RegExp,
+  messageId: "long" | "short" | "switch",
+  argument?: number,
+): void {
   if (names.length === 0) {
     reportDiagnostic(context.program, { code: "invalid-name", messageId: "missing", target: context.decoratorTarget });
   }
@@ -51,18 +73,29 @@ function checkNames(context: DecoratorContext, names: string[], pattern: RegExp,
         code: "invalid-name",
         messageId,
         format: { name },
-        target: context.getArgumentTarget(index) ?? context.decoratorTarget,
+        target: context.getArgumentTarget(argument ?? index) ?? context.decoratorTarget,
       });
     }
   });
 }
 
 export function getLongNames(program: Program, property: ModelProperty): string[] | undefined {
-  return program.stateMap($lib.stateKeys.longName).get(property);
+  return namesOf(program, property, $lib.stateKeys.longName, true);
 }
 
 export function getShortNames(program: Program, property: ModelProperty): string[] | undefined {
-  return program.stateMap($lib.stateKeys.shortName).get(property);
+  return namesOf(program, property, $lib.stateKeys.shortName, false);
+}
+
+function namesOf(program: Program, property: ModelProperty, key: symbol, long: boolean): string[] | undefined {
+  const declared: string[] = program.stateMap(key).get(property) ?? [];
+  const on = getSwitch(program, property)?.on ?? [];
+  const names = [...declared, ...on.filter((name) => name.startsWith(LONG_PREFIX) === long)];
+  return names.length ? names : undefined;
+}
+
+export function getSwitch(program: Program, property: ModelProperty): Switch | undefined {
+  return program.stateMap($lib.stateKeys.switch).get(property);
 }
 
 export function $unless(context: DecoratorContext, target: ModelProperty, ...options: ModelProperty[]): void {

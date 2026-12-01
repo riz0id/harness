@@ -38,7 +38,7 @@ import {
   type Context,
   type EnumMemberSpec,
 } from "typespec-python-models";
-import { getCommand, getLongNames, getShortNames, getUnless, isOption } from "./decorators.js";
+import { getCommand, getLongNames, getShortNames, getSwitch, getUnless, isOption } from "./decorators.js";
 import { $lib, reportDiagnostic } from "./lib.js";
 import { allProperties, elementType, isArray } from "./validate.js";
 
@@ -86,6 +86,8 @@ const ACCESS_TYPE = "sandbox.spec.Access";
 const LONG_NAMES = "long_names";
 
 const SHORT_NAMES = "short_names";
+
+const OFF_NAMES = "off_names";
 
 const MIN_ITEMS = "min_items";
 
@@ -200,13 +202,15 @@ function renderRuntime(ctx: Context): string {
     "                **settings,",
     "            )",
     `        return click.Argument([source.name], required=${pyPrimitive(UNLESS)} in source.metadata or None, **settings)`,
-    "    return click.Option(",
+    "    option: click.Option = click.Option(",
     "        [*names, source.name],",
     '        is_flag=settings["type"] is bool,',
     "        multiple=repeated,",
     "        required=not repeated and source.default is MISSING,",
     "        **settings,",
     "    )",
+    `    option.secondary_opts = [*source.metadata.get(${pyPrimitive(OFF_NAMES)}, [])]`,
+    "    return option",
     "",
     "",
     `def ${PARSE_ARGUMENTS}(command: type[Any], name: str, arguments: list[str]) -> dict[str, Any]:`,
@@ -232,8 +236,11 @@ function renderRuntime(ctx: Context): string {
     '        .make_context(name, ["--", *given.args])',
     "        .params,",
     "    }",
+    "    empty: dict[str, list[Any] | None] = {",
+    "        source.name: None if source.default is None else [] for source in fields(command)",
+    "    }",
     "    return {",
-    "        key: [*values[item.name]] if item.multiple or item.nargs == -1 else values[item.name]",
+    "        key: [*values[item.name]] or empty[key] if item.multiple or item.nargs == -1 else values[item.name]",
     "        for key, item in {**options, **positionals}.items()",
     "    }",
   ].join("\n");
@@ -316,6 +323,9 @@ function fallbackOf(ctx: Context, property: ModelProperty, element: Element): st
       return memberOf(element, value.value.value ?? value.value.name);
     case "NumericValue":
       return value.value.toString();
+    case "ArrayValue":
+      if (value.values.length === 0) return undefined;
+      break;
   }
   reportDiagnostic(ctx.program, {
     code: "unsupported-type",
@@ -337,19 +347,22 @@ function annotation(field: Field): string {
 function declared(ctx: Context, field: Field): string {
   const minimum = field.repeated && !field.option ? (getMinItems(ctx.program, field.property) ?? 0) : 0;
   const unless = getUnless(ctx.program, field.property);
+  const off = getSwitch(ctx.program, field.property)?.off ?? [];
   const metadata = [
     ...(field.long.length ? [`${pyPrimitive(LONG_NAMES)}: [${field.long.map(pyPrimitive).join(", ")}]`] : []),
     ...(field.short.length ? [`${pyPrimitive(SHORT_NAMES)}: [${field.short.map(pyPrimitive).join(", ")}]`] : []),
+    ...(off.length ? [`${pyPrimitive(OFF_NAMES)}: [${off.map(pyPrimitive).join(", ")}]`] : []),
     ...(minimum > 0 ? [`${pyPrimitive(MIN_ITEMS)}: ${minimum}`] : []),
     ...(unless ? [`${pyPrimitive(UNLESS)}: [${unless.map((option) => pyPrimitive(option.name)).join(", ")}]`] : []),
   ];
-  if (!metadata.length) {
+  const factory = field.property.defaultValue?.valueKind === "ArrayValue";
+  if (!metadata.length && !factory) {
     return field.fallback === undefined ? annotation(field) : `${annotation(field)} = ${field.fallback}`;
   }
   addImport(ctx, "dataclasses", "field");
   const settings = [
-    ...(field.fallback === undefined ? [] : [`default=${field.fallback}`]),
-    `metadata={${metadata.join(", ")}}`,
+    ...(factory ? ["default_factory=list"] : field.fallback === undefined ? [] : [`default=${field.fallback}`]),
+    ...(metadata.length ? [`metadata={${metadata.join(", ")}}`] : []),
   ];
   return `${annotation(field)} = field(${settings.join(", ")})`;
 }
