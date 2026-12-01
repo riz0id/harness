@@ -169,6 +169,7 @@ function renderRuntime(ctx: Context): string {
   addImport(ctx, "typing", "get_origin");
   addImport(ctx, "typing", "override");
   addImport(ctx, "click");
+  addImport(ctx, "click.core", "ParameterSource");
   return [
     "class EnumChoice(click.Choice[Any]):",
     "    @override",
@@ -220,7 +221,10 @@ function renderRuntime(ctx: Context): string {
     "        source.name: parameters[source.name]",
     "        for source in fields(command)",
     "        if source.name not in options",
-    `        and given.params.get(source.metadata.get(${pyPrimitive(UNLESS)}, "")) is None`,
+    "        and not any(",
+    "            given.get_parameter_source(option) is ParameterSource.COMMANDLINE",
+    `            for option in source.metadata.get(${pyPrimitive(UNLESS)}, [])`,
+    "        )",
     "    }",
     "    values: dict[str, Any] = {",
     "        **given.params,",
@@ -337,7 +341,7 @@ function declared(ctx: Context, field: Field): string {
     ...(field.long.length ? [`${pyPrimitive(LONG_NAMES)}: [${field.long.map(pyPrimitive).join(", ")}]`] : []),
     ...(field.short.length ? [`${pyPrimitive(SHORT_NAMES)}: [${field.short.map(pyPrimitive).join(", ")}]`] : []),
     ...(minimum > 0 ? [`${pyPrimitive(MIN_ITEMS)}: ${minimum}`] : []),
-    ...(unless ? [`${pyPrimitive(UNLESS)}: ${pyPrimitive(unless.name)}`] : []),
+    ...(unless ? [`${pyPrimitive(UNLESS)}: [${unless.map((option) => pyPrimitive(option.name)).join(", ")}]`] : []),
   ];
   if (!metadata.length) {
     return field.fallback === undefined ? annotation(field) : `${annotation(field)} = ${field.fallback}`;

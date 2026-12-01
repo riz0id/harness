@@ -41,8 +41,8 @@ export const $lib = createTypeSpecLibrary({
     "invalid-unless": {
       severity: "error",
       messages: {
-        default: paramMessage`'${"name"}' must be an optional positional with no default and not an array to depend on an option.`,
-        option: paramMessage`'${"name"}' must be an optional option of the same command with no default and not an array.`,
+        default: paramMessage`'${"name"}' must be an optional positional with no default and not an array to depend on options.`,
+        option: paramMessage`'${"name"}' must be an option of the same command that may be omitted.`,
       },
     },
   },
@@ -50,7 +50,7 @@ export const $lib = createTypeSpecLibrary({
     command: { description: "Name of the command a model is the grammar of." },
     longName: { description: "Long names of the option a model property declares." },
     shortName: { description: "Short names of the option a model property declares." },
-    unless: { description: "Option that replaces the positional a model property declares." },
+    unless: { description: "Options that replace the positional a model property declares." },
   },
 });
 

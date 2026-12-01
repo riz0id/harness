@@ -97,7 +97,7 @@ class Chmod:
     """Display help and exit."""
     version: bool = field(default=False, metadata={"long_names": ["--version"]})
     """Output version information and exit."""
-    mode: str | None = field(default=None, metadata={"unless": "reference"})
+    mode: str | None = field(default=None, metadata={"unless": ["reference"]})
     """The mode to set, as comma-separated symbolic modes or an octal number. Absent when `--reference` is given."""
     files: list[Path] = field(metadata={"min_items": 1})
     """The files to change the mode of."""

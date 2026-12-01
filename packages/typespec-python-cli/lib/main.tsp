@@ -50,13 +50,14 @@ extern dec long_name(target: ModelProperty, ...names: valueof string[]);
 extern dec short_name(target: ModelProperty, ...names: valueof string[]);
 
 /**
- * Make a positional of a command model depend on an option of the same model.
+ * Make a positional of a command model depend on options of the same model.
  *
- * When the option is not given, the positional is required. When the option is
- * given, the positional takes no word of the command line and has no value.
- * The positional and the option must both be optional properties with no
- * default.
+ * When none of the options is given on the command line, the positional is
+ * required. When any of them is given, the positional takes no word of the
+ * command line and has no value. The positional must be an optional property
+ * with no default. Each option must be one that may be omitted: optional, with
+ * a default, or an array.
  *
- * @param option The option that replaces the positional.
+ * @param options The options that each replace the positional.
  */
-extern dec unless(target: ModelProperty, option: ModelProperty);
+extern dec unless(target: ModelProperty, ...options: ModelProperty[]);

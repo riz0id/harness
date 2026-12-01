@@ -249,7 +249,7 @@ class Cp:
     """Output version information and exit."""
     sources: list[Path] = field(metadata={"min_items": 1})
     """The files to copy."""
-    dest: Path | None = field(default=None, metadata={"unless": "target_directory"})
+    dest: Path | None = field(default=None, metadata={"unless": ["target_directory"]})
     """The file to copy one source to, or the directory to copy the sources into. Absent when `-t` is given."""
 
     @staticmethod

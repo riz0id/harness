@@ -26,12 +26,12 @@ function validateCommand(program: Program, model: Model): void {
   const properties = allProperties(model);
   for (const property of properties) {
     const element = elementType(property);
-    const option = getUnless(program, property);
-    if (option !== undefined) {
-      if (isOption(program, property) || !isNullable(property)) {
-        reportDiagnostic(program, { code: "invalid-unless", format: { name: property.name }, target: property });
-      }
-      if (!properties.includes(option) || !isOption(program, option) || !isNullable(option)) {
+    const options = getUnless(program, property);
+    if (options !== undefined && (isOption(program, property) || !isNullable(property))) {
+      reportDiagnostic(program, { code: "invalid-unless", format: { name: property.name }, target: property });
+    }
+    for (const option of options ?? []) {
+      if (!properties.includes(option) || !isOption(program, option) || isRequired(option)) {
         reportDiagnostic(program, {
           code: "invalid-unless",
           messageId: "option",
@@ -126,6 +126,10 @@ function isOptional(program: Program, property: ModelProperty): boolean {
     getUnless(program, property) === undefined &&
     (property.optional || property.defaultValue !== undefined)
   );
+}
+
+function isRequired(property: ModelProperty): boolean {
+  return !isArray(property) && !property.optional && property.defaultValue === undefined;
 }
 
 function isNullable(property: ModelProperty): boolean {

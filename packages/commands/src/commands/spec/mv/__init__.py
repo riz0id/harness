@@ -137,7 +137,7 @@ class Mv:
     """Output version information and exit."""
     sources: list[Path] = field(metadata={"min_items": 1})
     """The files to move."""
-    dest: Path | None = field(default=None, metadata={"unless": "target_directory"})
+    dest: Path | None = field(default=None, metadata={"unless": ["target_directory"]})
     """The name to rename one source to, or the directory to move the sources into. Absent when `-t` is given."""
 
     @staticmethod

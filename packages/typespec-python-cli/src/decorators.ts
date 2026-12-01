@@ -65,11 +65,11 @@ export function getShortNames(program: Program, property: ModelProperty): string
   return program.stateMap($lib.stateKeys.shortName).get(property);
 }
 
-export function $unless(context: DecoratorContext, target: ModelProperty, option: ModelProperty): void {
-  context.program.stateMap($lib.stateKeys.unless).set(target, option);
+export function $unless(context: DecoratorContext, target: ModelProperty, ...options: ModelProperty[]): void {
+  context.program.stateMap($lib.stateKeys.unless).set(target, options);
 }
 
-export function getUnless(program: Program, property: ModelProperty): ModelProperty | undefined {
+export function getUnless(program: Program, property: ModelProperty): ModelProperty[] | undefined {
   return program.stateMap($lib.stateKeys.unless).get(property);
 }
 

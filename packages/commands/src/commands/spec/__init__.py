@@ -6,6 +6,7 @@ from types import UnionType
 from typing import Any, Self, get_args, get_origin, override
 
 import click
+from click.core import ParameterSource
 
 
 class EnumChoice(click.Choice[Any]):
@@ -66,7 +67,10 @@ def parse_arguments(
         source.name: parameters[source.name]
         for source in fields(command)
         if source.name not in options
-        and given.params.get(source.metadata.get("unless", "")) is None
+        and not any(
+            given.get_parameter_source(option) is ParameterSource.COMMANDLINE
+            for option in source.metadata.get("unless", [])
+        )
     }
     values: dict[str, Any] = {
         **given.params,
