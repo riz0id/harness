@@ -1,10 +1,10 @@
-[commands]: packages/commands
-[harness]: packages/harness
+[commands]: packages/commands/README.md
+[harness]: packages/harness/README.md
 [model-io]: packages/model-io/README.md
 [sandbox]: packages/sandbox/README.md
 [tool-io]: packages/tool-io/README.md
-[typespec-python]: packages/typespec-python
-[typespec-python-cli]: packages/typespec-python-cli
+[typespec-python]: packages/typespec-python/README.md
+[typespec-python-cli]: packages/typespec-python-cli/README.md
 [typespec-python-models]: packages/typespec-python-models/README.md
 
 # `llm-harness`
