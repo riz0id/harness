@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Self
+from typing import ClassVar, Self
 
+from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
+from .. import build_converter, describe
 from ..errors import InvalidInput
 from ..source_location import SourceSpan
 
@@ -30,6 +32,7 @@ class ReadInput:
     """Offset into the file to start reading from, in characters, counting from 0. Line terminators count as characters."""
     limit: int = 0
     """Most characters to return, starting at `offset`, up to a cap of 262144 characters. The default value 0 means the cap, and larger values are reduced to it."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     def __post_init__(self: Self) -> None:
         if self.offset < 0:
@@ -45,25 +48,12 @@ class ReadInput:
 
     @classmethod
     def parse(cls, data: dict[str, object]) -> Self:
-        for key in data:
-            if key not in ("path", "offset", "limit"):
-                raise InvalidInput(field=key, expected="absent")
-        if "path" not in data:
-            raise InvalidInput(field="path", expected="present")
-        path_value: object = data["path"]
-        if not isinstance(path_value, str):
-            raise InvalidInput(field="path", expected="a string")
-        offset_value: object = data.get("offset", 0)
-        if isinstance(offset_value, bool) or not isinstance(offset_value, int):
-            raise InvalidInput(field="offset", expected="an integer")
-        if offset_value < 0:
-            raise InvalidInput(field="offset", expected="at least 0")
-        limit_value: object = data.get("limit", 0)
-        if isinstance(limit_value, bool) or not isinstance(limit_value, int):
-            raise InvalidInput(field="limit", expected="an integer")
-        if limit_value < 0:
-            raise InvalidInput(field="limit", expected="at least 0")
-        return cls(path=Path(path_value), offset=offset_value, limit=limit_value)
+        try:
+            return cls.CONVERTER.structure(data, cls)
+        except BaseValidationError as error:
+            raise InvalidInput(
+                errors=transform_error(error, format_exception=describe)
+            ) from None
 
 
 class ReadResultField(StrEnum):

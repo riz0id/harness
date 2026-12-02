@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Self, override
+from typing import ClassVar, Self, override
 
+from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
+from .. import build_converter, describe
 from ..errors import InvalidInput
 
 
@@ -25,6 +27,7 @@ class WriteInput:
     """Path of the file to write. A relative path is resolved against the workspace root."""
     content: str
     """The full text to write to the file."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[WriteInputField, Access]:
@@ -34,20 +37,12 @@ class WriteInput:
 
     @classmethod
     def parse(cls, data: dict[str, object]) -> Self:
-        for key in data:
-            if key not in ("path", "content"):
-                raise InvalidInput(field=key, expected="absent")
-        if "path" not in data:
-            raise InvalidInput(field="path", expected="present")
-        path_value: object = data["path"]
-        if not isinstance(path_value, str):
-            raise InvalidInput(field="path", expected="a string")
-        if "content" not in data:
-            raise InvalidInput(field="content", expected="present")
-        content_value: object = data["content"]
-        if not isinstance(content_value, str):
-            raise InvalidInput(field="content", expected="a string")
-        return cls(path=Path(path_value), content=content_value)
+        try:
+            return cls.CONVERTER.structure(data, cls)
+        except BaseValidationError as error:
+            raise InvalidInput(
+                errors=transform_error(error, format_exception=describe)
+            ) from None
 
 
 class WriteResultField(StrEnum):

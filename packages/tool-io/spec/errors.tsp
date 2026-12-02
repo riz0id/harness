@@ -8,13 +8,10 @@ namespace ToolIO.Errors;
 @error
 @parseError
 @doc("The input of a tool call does not match the input the tool declares.")
-@print("{field} must be {expected}")
+@print("{errors}")
 model InvalidInput {
-  @doc("Name of the input field that is invalid. A field of a nested value is written as a dotted path.")
-  field: string;
-
-  @doc("What the field must be for the input to be valid.")
-  expected: string;
+  @doc("Each problem found in the input, written as a message followed by the path of the value it is about.")
+  errors: string[];
 }
 
 @error

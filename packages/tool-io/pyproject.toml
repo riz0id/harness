@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Tool call management for the LLM harness"
 requires-python = ">=3.14"
 dependencies = [
+  "cattrs>=26.2",
   "sandbox",
 ]
 

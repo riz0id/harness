@@ -118,39 +118,28 @@ const SANDBOX_TYPE = "sandbox.Sandbox";
 
 const SANDBOX_ATTRIBUTE = "sandbox";
 
-type ParseKind = "string" | "integer" | "number" | "boolean";
+const CONVERTER = "CONVERTER";
 
-interface ParseScalar {
-  kind: ParseKind;
-  convert: string | undefined;
-}
+const BUILD_CONVERTER = "build_converter";
 
-interface ParseField {
-  lines: string[];
-  argument: string;
-}
+const DESCRIBE = "describe";
 
-const PARSE_KINDS: Record<string, ParseKind> = {
-  str: "string",
-  bool: "boolean",
-  int: "integer",
-  float: "number",
-};
-
-const PARSE_CHECKS: Record<ParseKind, { invalid: (value: string) => string; one: string; many: string }> = {
-  string: { invalid: (value) => `not isinstance(${value}, str)`, one: "a string", many: "strings" },
-  integer: {
-    invalid: (value) => `isinstance(${value}, bool) or not isinstance(${value}, int)`,
-    one: "an integer",
-    many: "integers",
+const PARSE_HOOKS: { name: string; type: string; invalid: string; expected: string }[] = [
+  { name: "structure_str", type: "str", invalid: "not isinstance(value, str)", expected: "a string" },
+  {
+    name: "structure_int",
+    type: "int",
+    invalid: "isinstance(value, bool) or not isinstance(value, int)",
+    expected: "an integer",
   },
-  number: {
-    invalid: (value) => `isinstance(${value}, bool) or not isinstance(${value}, (int, float))`,
-    one: "a number",
-    many: "numbers",
+  {
+    name: "structure_float",
+    type: "float",
+    invalid: "isinstance(value, bool) or not isinstance(value, (int, float))",
+    expected: "a number",
   },
-  boolean: { invalid: (value) => `not isinstance(${value}, bool)`, one: "a boolean", many: "booleans" },
-};
+  { name: "structure_bool", type: "bool", invalid: "not isinstance(value, bool)", expected: "a boolean" },
+];
 
 const PARSED_MODELS = new WeakMap<Program, Set<Model>>();
 
@@ -168,6 +157,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
 
 function render(ctx: Context, { enums, unions, models, scalars, interfaces }: Declarations): string {
   const blocks = [
+    ...(ctx.module === "" ? renderParseRuntime(ctx) : []),
     ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
@@ -384,6 +374,7 @@ function renderModel(ctx: Context, model: Model): string {
   const body = [
     ...docLines(getDoc(ctx.program, model)),
     ...[...model.properties.values()].flatMap((p) => renderField(ctx, p)),
+    ...renderConverter(ctx, model),
     ...renderBounds(ctx, model),
     ...(template === undefined ? [] : renderPrint(ctx, model, template)),
     ...renderFieldAccess(ctx, model),
@@ -403,11 +394,13 @@ function renderModel(ctx: Context, model: Model): string {
 function checkParseError(program: Program): void {
   const [error, ...duplicates] = getParseErrors(program);
   if (error === undefined) return;
-  const isString = (name: string): boolean => {
-    const type = error.properties.get(name)?.type;
-    return type?.kind === "Scalar" && type.name === "string";
-  };
-  if (!isErrorModel(program, error) || !isString("field") || !isString("expected")) {
+  const errors = error.properties.get("errors")?.type;
+  const isStrings =
+    errors?.kind === "Model" &&
+    isArrayModelType(errors) &&
+    errors.indexer.value.kind === "Scalar" &&
+    errors.indexer.value.name === "string";
+  if (!isErrorModel(program, error) || !isStrings) {
     reportDiagnostic(program, { code: "invalid-parse-error", format: { name: error.name }, target: error });
   }
   for (const duplicate of duplicates) {
@@ -460,108 +453,98 @@ function parsedModels(program: Program): Set<Model> {
   return models;
 }
 
-function parseScalar(ctx: Context, type: Type): ParseScalar | undefined {
-  if (type.kind !== "Scalar") return undefined;
-  const python = getPythonType(ctx.program, type);
-  if (python === undefined && !(type.namespace && isStdNamespace(type.namespace))) return undefined;
-  for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
-    if (!(scalar.name in SCALARS)) continue;
-    const kind: ParseKind | undefined = PARSE_KINDS[SCALARS[scalar.name]];
-    if (kind === undefined) return undefined;
-    if (python === undefined) return { kind, convert: undefined };
-    return kind === "string" ? { kind, convert: importPython(ctx, python) } : undefined;
+function parsedScalars(program: Program): string[] {
+  const types = new Set<string>();
+  for (const model of parsedModels(program)) {
+    for (const { type } of allProperties(model)) {
+      const scalar = type.kind === "Model" && isArrayModelType(type) ? type.indexer.value : type;
+      if (scalar.kind !== "Scalar") continue;
+      const python = getPythonType(program, scalar);
+      if (python === undefined) continue;
+      for (let base: Scalar | undefined = scalar; base; base = base.baseScalar) {
+        if (base.name === "string") types.add(python);
+      }
+    }
   }
-  return undefined;
+  return [...types].sort();
+}
+
+function renderParseRuntime(ctx: Context): string[] {
+  if (getParseError(ctx.program) === undefined || !parsedModels(ctx.program).size) return [];
+  addImport(ctx, "collections.abc", "Callable");
+  addImport(ctx, "typing", "Any");
+  addImport(ctx, "typing", "get_origin");
+  addImport(ctx, "cattrs", "Converter");
+  addImport(ctx, "cattrs.cols", "list_structure_factory");
+  addImport(ctx, "cattrs.v", "format_exception");
+  const hook = "Callable[[Any, Any], list[Any]]";
+  return [
+    ...PARSE_HOOKS.map(({ name, type, invalid, expected }) =>
+      [
+        `def ${name}(value: object, kind: type[${type}]) -> ${type}:`,
+        `    if ${invalid}:`,
+        `        raise TypeError("must be ${expected}")`,
+        "    return value",
+      ].join("\n"),
+    ),
+    [
+      `def structure_list(kind: Any, converter: Converter) -> ${hook}:`,
+      `    structure: ${hook} = list_structure_factory(kind, converter)`,
+      "",
+      "    def checked(value: object, kind: Any) -> list[Any]:",
+      "        if not isinstance(value, list):",
+      '            raise TypeError("must be a list")',
+      "        return structure(value, kind)",
+      "",
+      "    return checked",
+    ].join("\n"),
+    [
+      `def ${DESCRIBE}(error: BaseException, kind: type | None) -> str:`,
+      "    if isinstance(error, (TypeError, ValueError)) and error.args:",
+      "        return str(error)",
+      "    if isinstance(error, AttributeError):",
+      '        return "must be an object"',
+      "    return format_exception(error, kind)",
+    ].join("\n"),
+    [
+      `def ${BUILD_CONVERTER}() -> Converter:`,
+      "    built: Converter = Converter(forbid_extra_keys=True)",
+      ...PARSE_HOOKS.map(({ name, type }) => `    built.register_structure_hook(${type}, ${name})`),
+      ...parsedScalars(ctx.program).map((python) => {
+        const name = importPython(ctx, python);
+        return `    built.register_structure_hook(${name}, lambda value, kind: ${name}(structure_str(value, str)))`;
+      }),
+      "    built.register_structure_hook_factory(lambda kind: get_origin(kind) is list, structure_list)",
+      "    return built",
+    ].join("\n"),
+  ];
+}
+
+function renderConverter(ctx: Context, model: Model): string[] {
+  if (getParseError(ctx.program) === undefined || !parsedModels(ctx.program).has(model)) return [];
+  addImport(ctx, "typing", "ClassVar");
+  addImport(ctx, "cattrs", "Converter");
+  if (ctx.module) addImport(ctx, "..", BUILD_CONVERTER);
+  return [`    ${CONVERTER}: ClassVar[Converter] = ${BUILD_CONVERTER}()`];
 }
 
 function renderParse(ctx: Context, model: Model): string[] {
   const error = getParseError(ctx.program);
   if (error === undefined || !parsedModels(ctx.program).has(model)) return [];
   addImport(ctx, "typing", "Self");
+  addImport(ctx, "cattrs", "BaseValidationError");
+  addImport(ctx, "cattrs", "transform_error");
+  if (ctx.module) addImport(ctx, "..", DESCRIBE);
   const raise = named(ctx, error, error.name);
-  const properties = allProperties(model);
-  const names = properties.map((property) => pyPrimitive(property.name)).join(", ");
-  const fields = properties.map((property) => parseField(ctx, property, raise));
   return [
     "",
     "    @classmethod",
     "    def parse(cls, data: dict[str, object]) -> Self:",
-    "        for key in data:",
-    `            if key not in (${names}${properties.length === 1 ? "," : ""}):`,
-    `                raise ${raise}(field=key, expected="absent")`,
-    ...fields.flatMap((field) => field.lines),
-    `        return cls(${properties.map(({ name }, i) => `${name}=${fields[i].argument}`).join(", ")})`,
+    "        try:",
+    `            return cls.${CONVERTER}.structure(data, cls)`,
+    "        except BaseValidationError as error:",
+    `            raise ${raise}(errors=transform_error(error, format_exception=${DESCRIBE})) from None`,
   ];
-}
-
-function parseField(ctx: Context, property: ModelProperty, raise: string): ParseField {
-  const { name, type } = property;
-  const key = pyPrimitive(name);
-  const value = `${name}_value`;
-  const nullable = property.optional && !property.defaultValue;
-  const guard = nullable ? `${value} is not None and ` : "";
-  const fail = (condition: string, expected: string, indent = "        "): string[] => [
-    `${indent}if ${condition}:`,
-    `${indent}    raise ${raise}(field=${key}, expected=${pyPrimitive(expected)})`,
-  ];
-  const guarded = (condition: string): string =>
-    guard && condition.includes(" or ") ? `${guard}(${condition})` : `${guard}${condition}`;
-  const optional = (argument: string): string =>
-    nullable && argument !== value ? `None if ${value} is None else ${argument}` : argument;
-  const fallback = property.defaultValue ? `, ${pyValue(ctx, property.defaultValue) ?? "None"}` : "";
-  const read =
-    property.optional || property.defaultValue
-      ? [`        ${value}: object = data.get(${key}${fallback})`]
-      : [...fail(`${key} not in data`, "present"), `        ${value}: object = data[${key}]`];
-  const scalar = parseScalar(ctx, type);
-  if (scalar) {
-    const check = PARSE_CHECKS[scalar.kind];
-    const min = getMinValue(ctx.program, property);
-    const max = getMaxValue(ctx.program, property);
-    return {
-      lines: [
-        ...read,
-        ...fail(guarded(check.invalid(value)), check.one),
-        ...(min === undefined ? [] : fail(`${guard}${value} < ${min}`, `at least ${min}`)),
-        ...(max === undefined ? [] : fail(`${guard}${value} > ${max}`, `at most ${max}`)),
-      ],
-      argument: optional(scalar.convert ? `${scalar.convert}(${value})` : value),
-    };
-  }
-  const element = type.kind === "Model" && isArrayModelType(type) ? parseScalar(ctx, type.indexer.value) : undefined;
-  if (element) {
-    const check = PARSE_CHECKS[element.kind];
-    const invalid = `not isinstance(${value}, list) or any(${check.invalid("item")} for item in ${value})`;
-    return {
-      lines: [...read, ...fail(guarded(invalid), `a list of ${check.many}`)],
-      argument: optional(element.convert ? `[${element.convert}(item) for item in ${value}]` : value),
-    };
-  }
-  if (isParsedModel(ctx.program, type)) {
-    const nested = pyType(ctx, type);
-    const parsed = `${name}_parsed`;
-    const annotation = nullable ? `${nested} | None` : nested;
-    const indent = nullable ? "            " : "        ";
-    return {
-      lines: [
-        ...read,
-        ...(nullable ? [`        ${parsed}: ${annotation} = None`, `        if ${value} is not None:`] : []),
-        ...fail(`not isinstance(${value}, dict)`, "an object", indent),
-        `${indent}try:`,
-        `${indent}    ${parsed}: ${annotation} = ${nested}.parse(${value})`,
-        `${indent}except ${raise} as error:`,
-        `${indent}    raise ${raise}(field=f"${name}.{error.field}", expected=error.expected) from None`,
-      ],
-      argument: parsed,
-    };
-  }
-  reportDiagnostic(ctx.program, {
-    code: "unsupported-type",
-    messageId: "parse",
-    format: { name: getTypeName(type) },
-    target: property,
-  });
-  return { lines: read, argument: value };
 }
 
 function renderBounds(ctx: Context, model: Model): string[] {

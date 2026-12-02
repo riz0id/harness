@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Self
+from typing import ClassVar, Self
 
+from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
+from .. import build_converter, describe
 from ..errors import InvalidInput
 
 
@@ -24,6 +26,7 @@ class SourceSpan:
     """Position of the first character in the span."""
     end: SourceLocation
     """Position one past the last character in the span."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[SourceSpanField, Access]:
@@ -31,32 +34,12 @@ class SourceSpan:
 
     @classmethod
     def parse(cls, data: dict[str, object]) -> Self:
-        for key in data:
-            if key not in ("start", "end"):
-                raise InvalidInput(field=key, expected="absent")
-        if "start" not in data:
-            raise InvalidInput(field="start", expected="present")
-        start_value: object = data["start"]
-        if not isinstance(start_value, dict):
-            raise InvalidInput(field="start", expected="an object")
         try:
-            start_parsed: SourceLocation = SourceLocation.parse(start_value)
-        except InvalidInput as error:
+            return cls.CONVERTER.structure(data, cls)
+        except BaseValidationError as error:
             raise InvalidInput(
-                field=f"start.{error.field}", expected=error.expected
+                errors=transform_error(error, format_exception=describe)
             ) from None
-        if "end" not in data:
-            raise InvalidInput(field="end", expected="present")
-        end_value: object = data["end"]
-        if not isinstance(end_value, dict):
-            raise InvalidInput(field="end", expected="an object")
-        try:
-            end_parsed: SourceLocation = SourceLocation.parse(end_value)
-        except InvalidInput as error:
-            raise InvalidInput(
-                field=f"end.{error.field}", expected=error.expected
-            ) from None
-        return cls(start=start_parsed, end=end_parsed)
 
 
 class SourceLocationField(StrEnum):
@@ -78,6 +61,7 @@ class SourceLocation:
     """Position in the line, counting characters from 0."""
     offset: int
     """Position in the file, counting characters from 0, including line endings."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     def __post_init__(self: Self) -> None:
         if self.line < 1:
@@ -93,28 +77,9 @@ class SourceLocation:
 
     @classmethod
     def parse(cls, data: dict[str, object]) -> Self:
-        for key in data:
-            if key not in ("line", "column", "offset"):
-                raise InvalidInput(field=key, expected="absent")
-        if "line" not in data:
-            raise InvalidInput(field="line", expected="present")
-        line_value: object = data["line"]
-        if isinstance(line_value, bool) or not isinstance(line_value, int):
-            raise InvalidInput(field="line", expected="an integer")
-        if line_value < 1:
-            raise InvalidInput(field="line", expected="at least 1")
-        if "column" not in data:
-            raise InvalidInput(field="column", expected="present")
-        column_value: object = data["column"]
-        if isinstance(column_value, bool) or not isinstance(column_value, int):
-            raise InvalidInput(field="column", expected="an integer")
-        if column_value < 0:
-            raise InvalidInput(field="column", expected="at least 0")
-        if "offset" not in data:
-            raise InvalidInput(field="offset", expected="present")
-        offset_value: object = data["offset"]
-        if isinstance(offset_value, bool) or not isinstance(offset_value, int):
-            raise InvalidInput(field="offset", expected="an integer")
-        if offset_value < 0:
-            raise InvalidInput(field="offset", expected="at least 0")
-        return cls(line=line_value, column=column_value, offset=offset_value)
+        try:
+            return cls.CONVERTER.structure(data, cls)
+        except BaseValidationError as error:
+            raise InvalidInput(
+                errors=transform_error(error, format_exception=describe)
+            ) from None

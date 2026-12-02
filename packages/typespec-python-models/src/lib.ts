@@ -8,7 +8,6 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default: paramMessage`Type '${"name"}' cannot be emitted as Python.`,
         schema: paramMessage`Type '${"name"}' cannot be emitted as a JSON schema.`,
-        parse: paramMessage`Type '${"name"}' cannot be parsed from a tool input.`,
       },
     },
     "missing-parse-error": {
@@ -20,7 +19,7 @@ export const $lib = createTypeSpecLibrary({
     "invalid-parse-error": {
       severity: "error",
       messages: {
-        default: paramMessage`'${"name"}' must be an @error model with string properties 'field' and 'expected' to be a parse error.`,
+        default: paramMessage`'${"name"}' must be an @error model with a string array property 'errors' to be a parse error.`,
         duplicate: paramMessage`'${"name"}' is a second @parseError model; only one is allowed.`,
       },
     },

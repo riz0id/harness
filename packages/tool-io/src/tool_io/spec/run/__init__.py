@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Self, override
+from typing import ClassVar, Self, override
 
+from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
+from .. import build_converter, describe
 from ..errors import InvalidInput
 
 
@@ -29,6 +31,7 @@ class RunInput:
     """The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion."""
     timeout: int = 120
     """Most seconds the program may run for before it is killed. 120 when omitted."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     def __post_init__(self: Self) -> None:
         if self.timeout < 1:
@@ -42,27 +45,12 @@ class RunInput:
 
     @classmethod
     def parse(cls, data: dict[str, object]) -> Self:
-        for key in data:
-            if key not in ("program", "args", "timeout"):
-                raise InvalidInput(field=key, expected="absent")
-        if "program" not in data:
-            raise InvalidInput(field="program", expected="present")
-        program_value: object = data["program"]
-        if not isinstance(program_value, str):
-            raise InvalidInput(field="program", expected="a string")
-        if "args" not in data:
-            raise InvalidInput(field="args", expected="present")
-        args_value: object = data["args"]
-        if not isinstance(args_value, list) or any(
-            not isinstance(item, str) for item in args_value
-        ):
-            raise InvalidInput(field="args", expected="a list of strings")
-        timeout_value: object = data.get("timeout", 120)
-        if isinstance(timeout_value, bool) or not isinstance(timeout_value, int):
-            raise InvalidInput(field="timeout", expected="an integer")
-        if timeout_value < 1:
-            raise InvalidInput(field="timeout", expected="at least 1")
-        return cls(program=Path(program_value), args=args_value, timeout=timeout_value)
+        try:
+            return cls.CONVERTER.structure(data, cls)
+        except BaseValidationError as error:
+            raise InvalidInput(
+                errors=transform_error(error, format_exception=describe)
+            ) from None
 
 
 class RunResultField(StrEnum):

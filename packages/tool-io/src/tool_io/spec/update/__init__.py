@@ -3,10 +3,12 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Self, override
+from typing import ClassVar, Self, override
 
+from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
+from .. import build_converter, describe
 from ..errors import InvalidInput
 from ..source_location import SourceSpan
 
@@ -34,6 +36,7 @@ class UpdateInput:
     """The text to put in place of `old_string`. Must differ from `old_string`."""
     span: SourceSpan | None = None
     """The range of the file to update over, as in the `span` of a read. Only occurrences of `old_string` that lie wholly inside it are replaced. The whole file is updated over when omitted."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[UpdateInputField, Access]:
@@ -43,41 +46,12 @@ class UpdateInput:
 
     @classmethod
     def parse(cls, data: dict[str, object]) -> Self:
-        for key in data:
-            if key not in ("path", "old_string", "new_string", "span"):
-                raise InvalidInput(field=key, expected="absent")
-        if "path" not in data:
-            raise InvalidInput(field="path", expected="present")
-        path_value: object = data["path"]
-        if not isinstance(path_value, str):
-            raise InvalidInput(field="path", expected="a string")
-        if "old_string" not in data:
-            raise InvalidInput(field="old_string", expected="present")
-        old_string_value: object = data["old_string"]
-        if not isinstance(old_string_value, str):
-            raise InvalidInput(field="old_string", expected="a string")
-        if "new_string" not in data:
-            raise InvalidInput(field="new_string", expected="present")
-        new_string_value: object = data["new_string"]
-        if not isinstance(new_string_value, str):
-            raise InvalidInput(field="new_string", expected="a string")
-        span_value: object = data.get("span")
-        span_parsed: SourceSpan | None = None
-        if span_value is not None:
-            if not isinstance(span_value, dict):
-                raise InvalidInput(field="span", expected="an object")
-            try:
-                span_parsed: SourceSpan | None = SourceSpan.parse(span_value)
-            except InvalidInput as error:
-                raise InvalidInput(
-                    field=f"span.{error.field}", expected=error.expected
-                ) from None
-        return cls(
-            path=Path(path_value),
-            old_string=old_string_value,
-            new_string=new_string_value,
-            span=span_parsed,
-        )
+        try:
+            return cls.CONVERTER.structure(data, cls)
+        except BaseValidationError as error:
+            raise InvalidInput(
+                errors=transform_error(error, format_exception=describe)
+            ) from None
 
 
 class UpdateResultField(StrEnum):
