@@ -16,6 +16,6 @@
     "@types/node": "^26.6.6",
     "@typespec/compiler": "^1.17.0",
     "typescript": "^7.0.2",
-    "typespec-python-models": "*"
+    "typespec-python": "*"
   }
 }

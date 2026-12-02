@@ -1,13 +1,5 @@
-import type {
-  DecoratorContext,
-  Enum,
-  EnumMember,
-  EnumValue,
-  Model,
-  ModelProperty,
-  Program,
-  Scalar,
-} from "@typespec/compiler";
+import type { DecoratorContext, Enum, EnumValue, Model, ModelProperty, Program, Scalar } from "@typespec/compiler";
+import { setEffect, setPythonType } from "typespec-python";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 export const PRINT_TOKENS = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}|[{}]/g;
@@ -49,11 +41,7 @@ export function $pythonType(context: DecoratorContext, target: Scalar | Enum | M
       target: context.getArgumentTarget(0) ?? context.decoratorTarget,
     });
   }
-  context.program.stateMap($lib.stateKeys.pythonType).set(target, name);
-}
-
-export function getPythonType(program: Program, type: Scalar | Enum | Model): string | undefined {
-  return program.stateMap($lib.stateKeys.pythonType).get(type);
+  setPythonType(context.program, target, name);
 }
 
 export function $parseError(context: DecoratorContext, target: Model): void {
@@ -69,11 +57,7 @@ export function getParseError(program: Program): Model | undefined {
 }
 
 export function $effect(context: DecoratorContext, target: ModelProperty, effect: EnumValue): void {
-  context.program.stateMap($lib.stateKeys.effect).set(target, effect.value);
-}
-
-export function getEffect(program: Program, property: ModelProperty): EnumMember | undefined {
-  return program.stateMap($lib.stateKeys.effect).get(property);
+  setEffect(context.program, target, effect.value);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {

@@ -7,10 +7,10 @@ import {
   type ModelProperty,
   type Operation,
   type Program,
-  type Scalar,
   type Type,
   type Value,
 } from "@typespec/compiler";
+import { allProperties, anonymous, scalarBase } from "typespec-python";
 import { reportDiagnostic } from "./lib.js";
 
 export type Schema = Record<string, unknown>;
@@ -37,16 +37,16 @@ function typeSchema(program: Program, type: Type, inlining: Set<Model>): Schema 
     case "Intrinsic":
       if (type.name === "null") return { type: "null" };
       break;
-    case "Scalar":
-      for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
-        if (Object.hasOwn(SCALARS, scalar.name)) return { type: SCALARS[scalar.name] };
-      }
+    case "Scalar": {
+      const name = scalarBase(type, Object.keys(SCALARS));
+      if (name !== undefined) return { type: SCALARS[name] };
       break;
+    }
     case "Model": {
       if (isArrayModelType(type)) return { type: "array", items: typeSchema(program, type.indexer.value, inlining) };
       if (isRecordModelType(type)) break;
       if (!type.name) {
-        reportDiagnostic(program, { code: "anonymous-type", format: { name: getTypeName(type) }, target: type });
+        anonymous(program, type);
         return {};
       }
       if (inlining.has(type)) {
@@ -84,10 +84,6 @@ function objectSchema(program: Program, model: Model, inlining: Set<Model>): Sch
     required: properties.filter((property) => !property.optional && !property.defaultValue).map(({ name }) => name),
     additionalProperties: false,
   };
-}
-
-export function allProperties(model: Model): ModelProperty[] {
-  return [...(model.baseModel ? allProperties(model.baseModel) : []), ...model.properties.values()];
 }
 
 function propertySchema(program: Program, property: ModelProperty, inlining: Set<Model>): Schema {

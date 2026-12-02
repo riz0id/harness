@@ -1,11 +1,5 @@
-import {
-  isArrayModelType,
-  type Model,
-  type ModelProperty,
-  type Program,
-  type Scalar,
-  type Type,
-} from "@typespec/compiler";
+import type { Model, ModelProperty, Program, Type } from "@typespec/compiler";
+import { allProperties, arrayElement, isArray, scalarBase } from "typespec-python";
 import { getLongNames, getShortNames, getSwitch, getUnless, isOption } from "./decorators.js";
 import { $lib, reportDiagnostic } from "./lib.js";
 
@@ -25,7 +19,7 @@ function validateCommand(program: Program, model: Model): void {
   const positionals: ModelProperty[] = [];
   const properties = allProperties(model);
   for (const property of properties) {
-    const element = elementType(property);
+    const element = arrayElement(property.type);
     const options = getUnless(program, property);
     if (options !== undefined && (isOption(program, property) || !isNullable(property))) {
       reportDiagnostic(program, { code: "invalid-unless", format: { name: property.name }, target: property });
@@ -102,25 +96,8 @@ function validatePositionals(program: Program, positionals: ModelProperty[]): vo
   });
 }
 
-export function allProperties(model: Model): ModelProperty[] {
-  return [...(model.baseModel ? allProperties(model.baseModel) : []), ...model.properties.values()];
-}
-
-export function isArray(property: ModelProperty): boolean {
-  return property.type.kind === "Model" && isArrayModelType(property.type);
-}
-
-export function elementType(property: ModelProperty): Type {
-  const { type } = property;
-  return type.kind === "Model" && isArrayModelType(type) ? type.indexer.value : type;
-}
-
 function isBoolean(type: Type): boolean {
-  if (type.kind !== "Scalar") return false;
-  for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
-    if (scalar.name === "boolean") return true;
-  }
-  return false;
+  return scalarBase(type, ["boolean"]) !== undefined;
 }
 
 function defaultsToFalse(property: ModelProperty): boolean {

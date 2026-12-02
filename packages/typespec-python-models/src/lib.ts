@@ -23,14 +23,6 @@ export const $lib = createTypeSpecLibrary({
         duplicate: paramMessage`'${"name"}' is a second @parseError model; only one is allowed.`,
       },
     },
-    "anonymous-type": {
-      severity: "error",
-      messages: { default: paramMessage`Anonymous type '${"name"}' must be declared with a name.` },
-    },
-    "invalid-identifier": {
-      severity: "error",
-      messages: { default: paramMessage`'${"name"}' is not a valid Python identifier.` },
-    },
     "duplicate-name": {
       severity: "error",
       messages: { default: paramMessage`Python name '${"name"}' is declared more than once.` },
@@ -57,10 +49,6 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Operation '${"name"}' must spread one named model and return one non-error type.`,
       },
     },
-    "missing-python-module": {
-      severity: "error",
-      messages: { default: paramMessage`No [project] name found for '${"path"}'.` },
-    },
     "invalid-python-type": {
       severity: "error",
       messages: { default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.` },
@@ -72,8 +60,6 @@ export const $lib = createTypeSpecLibrary({
   },
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
-    pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
-    effect: { description: "Access that an input field needs to the path it names before an operation runs." },
     parseError: { description: "The error model that generated parsers raise for an invalid input." },
   },
 });

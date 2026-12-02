@@ -1,0 +1,19 @@
+{
+  "name": "typespec-python",
+  "version": "0.0.0",
+  "description": "Shared TypeSpec helpers for the Python emitters",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@typespec/compiler": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@typespec/compiler": "^1.17.0",
+    "typescript": "^7.0.2"
+  }
+}

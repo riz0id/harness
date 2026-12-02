@@ -29,7 +29,7 @@ let
     export HOME=$TMPDIR
     cp -r ${package + "/spec"} spec
     mkdir node_modules
-    ln -s ${typespec-python}/packages/typespec-python-* node_modules
+    ln -s ${typespec-python}/packages/typespec-python ${typespec-python}/packages/typespec-python-* node_modules
     cp -r ${sandbox} node_modules/sandbox
     ${typespec-python}/node_modules/.bin/tsp compile spec/main.tsp \
       --emit ${typespec-python}/packages/${emitter} \

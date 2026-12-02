@@ -3,21 +3,19 @@ import {
   getDoc,
   getMinItems,
   getTypeName,
-  resolvePath,
   type EmitContext,
   type Enum,
-  type EnumMember,
   type Model,
   type ModelProperty,
   type Program,
-  type Scalar,
   type Type,
   type Union,
 } from "@typespec/compiler";
 import {
   addImport,
+  allProperties,
+  arrayElement,
   checkIdentifier,
-  constantName,
   docLines,
   enumBases,
   enumMembers,
@@ -25,19 +23,23 @@ import {
   getEffect,
   getPythonType,
   importPython,
+  isArray,
   named,
+  PYTHON_SCALARS,
   pyPrimitive,
+  renderAccess,
   renderEnum,
-  renderImports,
-  renderUnion,
+  renderFieldEnum,
+  renderModule,
+  scalarBase,
   sourceOf,
+  specPath,
   unionEnumMembers,
   type Context,
   type EnumMemberSpec,
-} from "typespec-python-models";
+} from "typespec-python";
 import { getCommand, getLongNames, getShortNames, getSwitch, getUnless, isOption } from "./decorators.js";
 import { $lib, reportDiagnostic } from "./lib.js";
-import { allProperties, elementType, isArray } from "./validate.js";
 
 type Kind = "text" | "call";
 
@@ -62,23 +64,6 @@ interface Field extends Element {
   repeated: boolean;
   fallback: string | undefined;
 }
-
-interface FieldEffect {
-  field: Field;
-  effect: EnumMember;
-}
-
-const SCALARS: Record<string, Element> = {
-  string: { python: "str", kind: "text" },
-  boolean: { python: "bool", kind: "call" },
-  integer: { python: "int", kind: "call" },
-  float: { python: "float", kind: "call" },
-  numeric: { python: "float", kind: "call" },
-};
-
-const GENERATED_HEADER = "# Generated from TypeSpec. Do not edit.";
-
-const ACCESS_TYPE = "sandbox.spec.Access";
 
 const LONG_NAMES = "long_names";
 
@@ -106,7 +91,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     const model = type as Model;
     moduleAt(moduleOf(program, model)).models.push(model);
     for (const property of allProperties(model)) {
-      const element = elementType(property);
+      const element = arrayElement(property.type);
       if (
         !isEnumeration(element) ||
         !membersOf(root, element) ||
@@ -127,8 +112,8 @@ export async function $onEmit(context: EmitContext): Promise<void> {
       ...models.flatMap((model) => renderCommand(ctx, model)),
     ];
     return {
-      path: resolvePath(context.emitterOutputDir, "spec", ...(module ? [module] : []), "__init__.py"),
-      content: [[GENERATED_HEADER, renderImports(ctx)].filter(Boolean).join("\n\n"), ...blocks].join("\n\n\n") + "\n",
+      path: specPath(context.emitterOutputDir, module, "__init__.py"),
+      content: renderModule(ctx, blocks),
     };
   });
   if (program.hasError()) return;
@@ -152,7 +137,7 @@ function renderEnumeration(ctx: Context, type: Enumeration): string {
   checkIdentifier(ctx, type.name, type);
   return type.kind === "Enum"
     ? renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))
-    : renderUnion(ctx, type);
+    : renderEnum(ctx, type.name, getDoc(ctx.program, type), membersOf(ctx, type) ?? [], []);
 }
 
 function renderRuntime(ctx: Context): string {
@@ -251,7 +236,7 @@ function renderCommand(ctx: Context, model: Model): string[] {
   const fields = fieldsOf(ctx, model);
   const effects = fields.flatMap((field) => {
     const effect = getEffect(program, field.property);
-    return effect === undefined ? [] : [{ field, effect }];
+    return effect === undefined ? [] : [{ property: field.property, effect }];
   });
   const body = [
     ...docLines(getDoc(program, model)),
@@ -259,11 +244,11 @@ function renderCommand(ctx: Context, model: Model): string[] {
       `    ${field.property.name}: ${declared(ctx, field)}`,
       ...docLines(getDoc(program, field.property)),
     ]),
-    ...(effects.length ? renderAccess(ctx, model, effects) : []),
+    ...(effects.length ? renderAccess(ctx, `${model.name}Field`, effects) : []),
     ...renderParse(ctx, command),
   ];
   return [
-    ...(effects.length ? [renderFieldEnum(ctx, model, fields)] : []),
+    ...(effects.length ? renderFieldEnum(ctx, `${model.name}Field`, fields.map(({ property }) => property)) : []),
     ["@dataclass(kw_only=True)", `class ${model.name}:`, ...body].join("\n"),
   ];
 }
@@ -271,7 +256,7 @@ function renderCommand(ctx: Context, model: Model): string[] {
 function fieldsOf(ctx: Context, model: Model): Field[] {
   return allProperties(model).map((property) => {
     checkIdentifier(ctx, property.name, property);
-    const element = elementOf(ctx, property, elementType(property));
+    const element = elementOf(ctx, property, arrayElement(property.type));
     return {
       ...element,
       property,
@@ -295,8 +280,10 @@ function elementOf(ctx: Context, property: ModelProperty, type: Type): Element {
   if (type.kind === "Scalar") {
     const python = getPythonType(ctx.program, type);
     if (python !== undefined) return { python: importPython(ctx, python), kind: "call" };
-    for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
-      if (Object.hasOwn(SCALARS, scalar.name)) return SCALARS[scalar.name];
+    const name = scalarBase(type, Object.keys(PYTHON_SCALARS));
+    if (name !== undefined) {
+      const python = PYTHON_SCALARS[name];
+      return { python, kind: python === "str" ? "text" : "call" };
     }
   }
   reportDiagnostic(ctx.program, {
@@ -365,32 +352,6 @@ function declared(ctx: Context, field: Field): string {
 
 function convert(element: Element, expression: string): string {
   return element.kind === "text" ? expression : `${element.python}(${expression})`;
-}
-
-function renderFieldEnum(ctx: Context, model: Model, fields: Field[]): string {
-  addImport(ctx, "enum", "StrEnum");
-  return [
-    `class ${model.name}Field(StrEnum):`,
-    ...fields.flatMap(({ property }) => [
-      `    ${constantName(property.name)} = ${pyPrimitive(property.name)}`,
-      ...docLines(getDoc(ctx.program, property)),
-    ]),
-  ].join("\n");
-}
-
-function renderAccess(ctx: Context, model: Model, effects: FieldEffect[]): string[] {
-  const access = importPython(ctx, ACCESS_TYPE);
-  return [
-    "",
-    "    @staticmethod",
-    `    def access() -> dict[${model.name}Field, ${access}]:`,
-    "        return {",
-    ...effects.map(
-      ({ field, effect }) =>
-        `            ${model.name}Field.${constantName(field.property.name)}: ${access}.${constantName(effect.name)},`,
-    ),
-    "        }",
-  ];
 }
 
 function renderParse(ctx: Context, command: string): string[] {

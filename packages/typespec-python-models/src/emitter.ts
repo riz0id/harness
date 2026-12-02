@@ -1,11 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
 import {
   emitFile,
-  getDirectoryPath,
   getDoc,
   getMaxValue,
   getMinValue,
-  getRelativePathFromDirectory,
   getSourceLocation,
   getTypeName,
   isArrayModelType,
@@ -15,9 +12,6 @@ import {
   isTemplateDeclaration,
   isTemplateInstance,
   navigateTypesInNamespace,
-  joinPaths,
-  resolvePath,
-  type BooleanLiteral,
   type EmitContext,
   type Enum,
   type EnumMember,
@@ -27,11 +21,9 @@ import {
   type Model,
   type ModelProperty,
   type Namespace,
-  type NumericLiteral,
   type Operation,
   type Program,
   type Scalar,
-  type StringLiteral,
   type TemplateParameter,
   type Type,
   type TypeMapper,
@@ -39,23 +31,46 @@ import {
   type Value,
 } from "@typespec/compiler";
 import {
+  ACCESS_TYPE,
   addImport,
+  allProperties,
   anonymous,
+  arrayElement,
   checkIdentifier,
-  renderImports,
-  unsupported,
-  type Context,
-} from "./context.js";
-import {
+  constantName,
+  docLines,
+  entryFile,
+  enumBases,
+  enumMembers,
+  enumName,
   getEffect,
-  getParseError,
-  getParseErrors,
-  getPrint,
   getPythonType,
-  PRINT_TOKENS,
-} from "./decorators.js";
+  importPython,
+  isArray,
+  isOwnFile,
+  type Context,
+  type LiteralType,
+  modulePath,
+  named,
+  ownModule,
+  PYTHON_SCALARS,
+  pyLiteral,
+  pyPrimitive,
+  relativeImport,
+  renderAccess,
+  renderClass,
+  renderEnum,
+  renderFieldEnum,
+  renderModule,
+  scalarBase,
+  sourceOf,
+  specPath,
+  unionEnumMembers,
+} from "typespec-python";
+import { unsupported } from "./context.js";
+import { getParseError, getParseErrors, getPrint, PRINT_TOKENS } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
-import { allProperties, toolDefinition } from "./schema.js";
+import { toolDefinition } from "./schema.js";
 
 interface Declarations {
   enums: Enum[];
@@ -63,11 +78,6 @@ interface Declarations {
   models: Model[];
   scalars: Scalar[];
   interfaces: Interface[];
-}
-
-export interface Source {
-  module: string;
-  external: boolean;
 }
 
 interface FieldSpec {
@@ -82,24 +92,11 @@ interface OperationSpec {
   fields: FieldSpec[];
 }
 
-export interface EnumMemberSpec {
-  name: string;
-  value: string | number;
-  doc: string | undefined;
-  target: Type;
-}
-
-type LiteralType = StringLiteral | NumericLiteral | BooleanLiteral | EnumMember;
-
 type DeclaredParameter = TemplateParameter & { constraint?: MixedParameterConstraint; default?: Type | Value };
 
 const SCALARS: Record<string, string> = {
-  string: "str",
-  boolean: "bool",
+  ...PYTHON_SCALARS,
   bytes: "bytes",
-  numeric: "float",
-  integer: "int",
-  float: "float",
   decimal: "Decimal",
   plainDate: "datetime.date",
   plainTime: "datetime.time",
@@ -107,16 +104,6 @@ const SCALARS: Record<string, string> = {
   offsetDateTime: "datetime.datetime",
   duration: "datetime.timedelta",
 };
-
-const GENERATED_HEADER = "# Generated from TypeSpec. Do not edit.";
-
-const ACCESS_TYPE = "sandbox.spec.Access";
-
-const GLOB_TYPE = "sandbox.Glob";
-
-const SANDBOX_TYPE = "sandbox.Sandbox";
-
-const SANDBOX_ATTRIBUTE = "sandbox";
 
 const CONVERTER = "CONVERTER";
 
@@ -141,6 +128,12 @@ const CALL = "call";
 const STRUCTURE_LIST = "structure_list";
 
 const DESCRIBE = "describe";
+
+const GLOB_TYPE = "sandbox.Glob";
+
+const SANDBOX_TYPE = "sandbox.Sandbox";
+
+const SANDBOX_ATTRIBUTE = "sandbox";
 
 const PARSE_HOOKS: { name: string; type: string; invalid: string; expected: string }[] = [
   { name: "structure_str", type: "str", invalid: "not isinstance(value, str)", expected: "a string" },
@@ -168,7 +161,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
   checkParseError(program);
   const modules = collect({ program, imports: new Map(), module: "" });
   const files = [...modules].map(([module, declarations]) => ({
-    path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(module), "__init__.py"),
+    path: specPath(context.emitterOutputDir, module, "__init__.py"),
     content: render({ program, imports: new Map(), module }, declarations),
   }));
   const tools = [...modules.values()].flatMap((declarations) => declarations.interfaces);
@@ -177,7 +170,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
       reportDiagnostic(program, { code: "duplicate-module", format: { name: TOOL_MODULE }, target: tools[0] });
     }
     files.push({
-      path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(TOOL_MODULE), "__init__.py"),
+      path: specPath(context.emitterOutputDir, TOOL_MODULE, "__init__.py"),
       content: renderTools({ program, imports: new Map(), module: TOOL_MODULE }, tools),
     });
   }
@@ -195,14 +188,14 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     }
     files.push(
       {
-        path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), "__init__.py"),
-        content: renderFile({ program, imports: new Map(), module: RUNTIME_MODULE }, []),
+        path: specPath(context.emitterOutputDir, RUNTIME_MODULE, "__init__.py"),
+        content: renderModule({ program, imports: new Map(), module: RUNTIME_MODULE }, []),
       },
       ...runtime.map(({ file, blocks }) => {
         const ctx: Context = { program, imports: new Map(), module: RUNTIME_MODULE };
         return {
-          path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), `${file}.py`),
-          content: renderFile(ctx, blocks(ctx)),
+          path: specPath(context.emitterOutputDir, RUNTIME_MODULE, `${file}.py`),
+          content: renderModule(ctx, blocks(ctx)),
         };
       }),
     );
@@ -217,18 +210,13 @@ function render(ctx: Context, { enums, unions, models, scalars, interfaces }: De
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
     ...orderModels(models).flatMap((model) => [
-      ...renderFieldEnum(ctx, model),
+      ...renderFieldEnum(ctx, fieldEnum(model), [...model.properties.values()]),
       ...renderConverterFactory(ctx, model),
       renderModel(ctx, model),
     ]),
     ...interfaces.flatMap((type) => renderInterface(ctx, type)),
   ];
-  return renderFile(ctx, blocks);
-}
-
-function renderFile(ctx: Context, blocks: string[]): string {
-  const preamble = [GENERATED_HEADER, renderImports(ctx)].filter(Boolean).join("\n\n");
-  return [preamble, ...blocks].filter(Boolean).join("\n\n\n") + "\n";
+  return renderModule(ctx, blocks);
 }
 
 function importRuntime(ctx: Context, file: string, name: string): void {
@@ -259,14 +247,6 @@ function renderBaseTool(ctx: Context): string {
     "    @abstractmethod",
     `    def ${CALL}(self: Self, name: str, data: dict[str, object]) -> dict[str, object]: ...`,
   ]);
-}
-
-function relativeImport(ctx: Context, module: string): string {
-  const from = modulePath(ctx.module);
-  const to = modulePath(module);
-  let shared = 0;
-  while (shared < from.length && shared < to.length && from[shared] === to[shared]) shared++;
-  return ".".repeat(from.length - shared + 1) + to.slice(shared).join(".");
 }
 
 function collect(ctx: Context): Map<string, Declarations> {
@@ -337,72 +317,8 @@ function collect(ctx: Context): Map<string, Declarations> {
   return modules;
 }
 
-export function entryFile(program: Program): string | undefined {
-  for (const [path, script] of program.sourceFiles) {
-    if (program.getSourceFileLocationContext(script.file).type === "project") return path;
-  }
-  return undefined;
-}
-
-export function moduleName(root: string, path: string): string {
-  return getRelativePathFromDirectory(root, path, false).replace(/\.tsp$/, "").split("/").join(".");
-}
-
-function modulePath(module: string): string[] {
-  return module ? module.split(".") : [];
-}
-
-function ownModule(program: Program, path: string): string {
-  const entry = entryFile(program);
-  return entry === undefined || path === entry ? "" : moduleName(getDirectoryPath(entry), path);
-}
-
 function emptyDeclarations(): Declarations {
   return { enums: [], unions: [], models: [], scalars: [], interfaces: [] };
-}
-
-function isOwnFile(program: Program, path: string): boolean {
-  const script = program.sourceFiles.get(path);
-  return script !== undefined && program.getSourceFileLocationContext(script.file).type === "project";
-}
-
-export function sourceOf(program: Program, type: Type): Source {
-  const path = getSourceLocation(type).file.path;
-  if (isOwnFile(program, path)) return { module: ownModule(program, path), external: false };
-  const root = packageRoot(path);
-  const python = root === undefined ? undefined : pythonModule(joinPaths(root, "pyproject.toml"));
-  if (root === undefined || python === undefined) {
-    reportDiagnostic(program, { code: "missing-python-module", format: { path }, target: type });
-    return { module: moduleName(getDirectoryPath(path), path), external: true };
-  }
-  const spec = path === joinPaths(root, "spec", "main.tsp") ? "" : `.${moduleName(joinPaths(root, "spec"), path)}`;
-  return { module: `${python}.spec${spec}`, external: true };
-}
-
-function packageRoot(path: string): string | undefined {
-  for (let dir = getDirectoryPath(path); ; dir = getDirectoryPath(dir)) {
-    if (existsSync(joinPaths(dir, "pyproject.toml"))) return dir;
-    if (getDirectoryPath(dir) === dir) return undefined;
-  }
-}
-
-function pythonModule(pyproject: string): string | undefined {
-  const text = readFileSync(pyproject, "utf8");
-  const section = /^\[project\][^\S\n]*\n((?:(?!\[)[^\n]*\n?)*)/m.exec(text);
-  return section ? /^name\s*=\s*"([^"]+)"/m.exec(section[1])?.[1].replace(/[-.]/g, "_") : undefined;
-}
-
-export function named(ctx: Context, type: Type, name: string): string {
-  const source = sourceOf(ctx.program, type);
-  if (source.external) addImport(ctx, source.module, name);
-  else if (source.module !== ctx.module) addImport(ctx, relativeImport(ctx, source.module), name);
-  return name;
-}
-
-export function importPython(ctx: Context, python: string): string {
-  const dot = python.lastIndexOf(".");
-  if (python.slice(0, dot) !== "builtins") addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
-  return python.slice(dot + 1);
 }
 
 function isNamed<T extends { name?: string }>(type: T): type is T & { name: string } {
@@ -439,42 +355,9 @@ function fieldEnum(model: Model): string {
   return `${model.name}Field`;
 }
 
-function renderFieldEnum(ctx: Context, model: Model): string[] {
-  const fields = [...model.properties.values()];
-  if (!fields.length) return [];
-  return [
-    renderEnum(
-      ctx,
-      fieldEnum(model),
-      undefined,
-      fields.map((property) => ({
-        name: constantName(property.name),
-        value: property.name,
-        doc: getDoc(ctx.program, property),
-        target: property,
-      })),
-      [],
-    ),
-  ];
-}
-
 function renderFieldAccess(ctx: Context, model: Model): string[] {
   if (!model.properties.size) return [];
-  const access = importPython(ctx, ACCESS_TYPE);
-  const entries = effectFields(ctx.program, model).map(
-    ({ property, effect }) =>
-      `            ${fieldEnum(model)}.${constantName(property.name)}: ${pyLiteral(ctx, effect)},`,
-  );
-  return [
-    "",
-    "    @staticmethod",
-    `    def access() -> dict[${fieldEnum(model)}, ${access}]:`,
-    ...(entries.length ? ["        return {", ...entries, "        }"] : ["        return {}"]),
-  ];
-}
-
-function renderClass(header: string, body: string[]): string {
-  return [header, ...(body.length ? body : ["    pass"])].join("\n");
+  return renderAccess(ctx, fieldEnum(model), effectFields(ctx.program, model));
 }
 
 function renderModel(ctx: Context, model: Model): string {
@@ -574,7 +457,7 @@ function unstructuredModels(program: Program): Set<Model> {
   if (cached) return cached;
   const models = new Set<Model>();
   const visit = (type: Type): void => {
-    const model = type.kind === "Model" && isArrayModelType(type) ? type.indexer.value : type;
+    const model = arrayElement(type);
     if (!isParsedModel(program, model) || models.has(model)) return;
     models.add(model);
     for (const property of allProperties(model)) visit(property.type);
@@ -598,13 +481,11 @@ function stringScalars(program: Program, models: Set<Model>): string[] {
   const types = new Set<string>();
   for (const model of models) {
     for (const { type } of allProperties(model)) {
-      const scalar = type.kind === "Model" && isArrayModelType(type) ? type.indexer.value : type;
+      const scalar = arrayElement(type);
       if (scalar.kind !== "Scalar") continue;
       const python = getPythonType(program, scalar);
       if (python === undefined) continue;
-      for (let base: Scalar | undefined = scalar; base; base = base.baseScalar) {
-        if (base.name === "string") types.add(python);
-      }
+      if (scalarBase(scalar, ["string"]) !== undefined) types.add(python);
     }
   }
   return [...types].sort();
@@ -635,12 +516,8 @@ function primitiveHooks(program: Program, models: Set<Model>): typeof PARSE_HOOK
     for (const property of allProperties(model)) {
       for (const leaf of leafTypes(property.type)) {
         if (leaf.kind !== "Scalar" || getPythonType(program, leaf) !== undefined) continue;
-        for (let scalar: Scalar | undefined = leaf; scalar; scalar = scalar.baseScalar) {
-          if (scalar.name in SCALARS) {
-            types.add(SCALARS[scalar.name]);
-            break;
-          }
-        }
+        const name = scalarBase(leaf, Object.keys(SCALARS));
+        if (name !== undefined) types.add(SCALARS[name]);
       }
     }
   }
@@ -648,9 +525,7 @@ function primitiveHooks(program: Program, models: Set<Model>): typeof PARSE_HOOK
 }
 
 function hasList(models: Set<Model>): boolean {
-  return [...models].some((model) =>
-    allProperties(model).some(({ type }) => type.kind === "Model" && isArrayModelType(type)),
-  );
+  return [...models].some((model) => allProperties(model).some((property) => isArray(property)));
 }
 
 function renderParseRuntime(ctx: Context): string[] {
@@ -979,7 +854,7 @@ function renderTools(ctx: Context, interfaces: Interface[]): string {
     seen.add(name);
     return [`    ${name} = ${named(ctx, type, type.name)}`, ...docLines(getDoc(ctx.program, type))];
   });
-  return renderFile(ctx, [renderClass(`class ${TOOL_ENUM}(Enum):`, body)]);
+  return renderModule(ctx, [renderClass(`class ${TOOL_ENUM}(Enum):`, body)]);
 }
 
 function isGlob(program: Program, property: ModelProperty): boolean {
@@ -1054,8 +929,8 @@ function renderPrint(ctx: Context, model: Model, template: string): string[] {
   const formatted = [...template.matchAll(PRINT_TOKENS)].some(([, name]) => name !== undefined);
   const text = pyPrimitive(template).replace(PRINT_TOKENS, (token: string, name?: string) => {
     if (name === undefined) return formatted ? token : token[0];
-    const type = model.properties.get(name)?.type;
-    return type?.kind === "Model" && isArrayModelType(type)
+    const property = model.properties.get(name);
+    return property !== undefined && isArray(property)
       ? `{', '.join(str(item) for item in self.${name})}`
       : `{self.${name}}`;
   });
@@ -1073,7 +948,7 @@ function renderField(ctx: Context, property: ModelProperty): string[] {
   return [`    ${property.name}: ${field}`, ...docLines(getDoc(ctx.program, property))];
 }
 
-export function renderUnion(ctx: Context, union: Union & { name: string }): string {
+function renderUnion(ctx: Context, union: Union & { name: string }): string {
   const doc = getDoc(ctx.program, union);
   const name = `${union.name}${typeParameters(ctx, union)}`;
   if (union.variants.size === 0) return renderClass(`class ${name}:`, docLines(doc));
@@ -1099,55 +974,6 @@ function renderScalar(ctx: Context, scalar: Scalar): string {
   return `type ${scalar.name} = ${scalar.baseScalar ? pyType(ctx, scalar.baseScalar) : unsupported(ctx, scalar)}`;
 }
 
-export function renderEnum(ctx: Context, name: string, doc: string | undefined, members: EnumMemberSpec[], bases: string[]): string {
-  const inferred = members.every((m) => typeof m.value === "string")
-    ? "StrEnum"
-    : members.every((m) => Number.isInteger(m.value))
-      ? "IntEnum"
-      : "Enum";
-  if (!bases.length) addImport(ctx, "enum", inferred);
-  const body = [
-    ...docLines(doc),
-    ...members.flatMap((m) => {
-      checkIdentifier(ctx, m.name, m.target);
-      return [`    ${m.name} = ${pyPrimitive(m.value)}`, ...docLines(m.doc)];
-    }),
-  ];
-  return renderClass(`class ${name}(${bases.length ? bases.join(", ") : inferred}):`, body);
-}
-
-export function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
-  return [...type.members.values()].map((member) => ({
-    name: constantName(member.name),
-    value: member.value ?? member.name,
-    doc: getDoc(ctx.program, member),
-    target: member,
-  }));
-}
-
-export function enumBases(ctx: Context, type: Enum): string[] {
-  return (type.node?.members ?? []).flatMap((member) => {
-    if (!("target" in member)) return [];
-    const target = ctx.program.checker.getTypeForNode(member.target);
-    return target.kind === "Enum" && getPythonType(ctx.program, target) !== undefined ? [enumName(ctx, target)] : [];
-  });
-}
-
-export function unionEnumMembers(ctx: Context, union: Union): EnumMemberSpec[] | undefined {
-  const members: EnumMemberSpec[] = [];
-  for (const variant of union.variants.values()) {
-    const type = variant.type;
-    if (type.kind !== "String" && !(type.kind === "Number" && type.numericValue.isInteger)) return undefined;
-    members.push({
-      name: constantName(typeof variant.name === "string" ? variant.name : String(type.value)),
-      value: type.value,
-      doc: getDoc(ctx.program, variant),
-      target: variant,
-    });
-  }
-  return new Set(members.map((m) => typeof m.value)).size === 1 ? members : undefined;
-}
-
 function pyType(ctx: Context, type: Type): string {
   switch (type.kind) {
     case "Intrinsic":
@@ -1158,9 +984,8 @@ function pyType(ctx: Context, type: Type): string {
       const python = getPythonType(ctx.program, type);
       if (python !== undefined) return importPython(ctx, python);
       if (!type.namespace || !isStdNamespace(type.namespace)) return named(ctx, type, type.name);
-      for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
-        if (scalar.name in SCALARS) return importScalar(ctx, SCALARS[scalar.name]);
-      }
+      const name = scalarBase(type, Object.keys(SCALARS));
+      if (name !== undefined) return importScalar(ctx, SCALARS[name]);
       break;
     }
     case "Model": {
@@ -1168,7 +993,7 @@ function pyType(ctx: Context, type: Type): string {
       if (python !== undefined) return importPython(ctx, python);
       if (isArrayModelType(type)) return `list[${pyType(ctx, type.indexer.value)}]`;
       if (isRecordModelType(type)) return `dict[str, ${pyType(ctx, type.indexer.value)}]`;
-      if (!type.name) return anonymous(ctx, type);
+      if (!type.name) return anonymous(ctx.program, type);
       if (!isTemplateInstance(type)) return named(ctx, type, type.name);
       if (type.namespace && !inTypeSpecNamespace(type.namespace)) {
         return pyInstance(ctx, named(ctx, type, type.name), type.templateMapper);
@@ -1193,7 +1018,7 @@ function pyType(ctx: Context, type: Type): string {
         return isTemplateInstance(type) ? pyInstance(ctx, name, type.templateMapper) : name;
       }
       const variants = [...type.variants.values()].map((v) => v.type);
-      if (variants.every(isLiteral)) return anonymous(ctx, type);
+      if (variants.every(isLiteral)) return anonymous(ctx.program, type);
       return variants.map((v) => pyType(ctx, v)).join(" | ");
     }
   }
@@ -1244,40 +1069,8 @@ function isLiteral(type: Type): type is LiteralType {
   return type.kind === "String" || type.kind === "Number" || type.kind === "Boolean" || type.kind === "EnumMember";
 }
 
-function pyLiteral(ctx: Context, type: LiteralType): string {
-  return type.kind === "EnumMember"
-    ? `${enumName(ctx, type.enum)}.${constantName(type.name)}`
-    : pyPrimitive(type.value);
-}
-
-export function enumName(ctx: Context, type: Enum): string {
-  const python = getPythonType(ctx.program, type);
-  return python === undefined ? named(ctx, type, type.name) : importPython(ctx, python);
-}
-
-export function pyPrimitive(value: string | number | boolean): string {
-  if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "boolean") return value ? "True" : "False";
-  return String(value);
-}
-
 function importScalar(ctx: Context, python: string): string {
   if (python === "Decimal") addImport(ctx, "decimal", "Decimal");
   if (python.startsWith("datetime.")) addImport(ctx, "datetime");
   return python;
-}
-
-export function constantName(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .toUpperCase();
-}
-
-export function docLines(doc: string | undefined, indent = "    "): string[] {
-  if (!doc) return [];
-  let text = doc.replaceAll("\\", "\\\\").replaceAll('"""', '\\"""');
-  if (text.endsWith('"')) text = `${text.slice(0, -1)}\\"`;
-  const lines = text.split("\n").map((line, i) => (i && line ? `${indent}${line}` : line));
-  return [`${indent}"""${lines.join("\n")}"""`];
 }

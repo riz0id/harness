@@ -9,6 +9,12 @@ let
     (directory + "/src")
     (directory + "/lib")
   ];
+
+  library = directory: [
+    (directory + "/package.json")
+    (directory + "/tsconfig.json")
+    (directory + "/src")
+  ];
 in
 buildNpmPackage {
   pname = "typespec-python";
@@ -23,12 +29,13 @@ buildNpmPackage {
         (root + "/tsconfig.base.json")
         (root + "/packages/sandbox/package.json")
       ]
+      ++ library (root + "/packages/typespec-python")
       ++ emitter (root + "/packages/typespec-python-models")
       ++ emitter (root + "/packages/typespec-python-cli")
     );
   };
 
-  npmDepsHash = "sha256-JMhDeVyQullH++kCL4W4DF0TSFjySbqA4JufGazjgHg=";
+  npmDepsHash = "sha256-GrqQKJM2pyHliIIoFkj6oZ2PXXS3LCgAYbS40usE00w=";
 
   dontNpmPrune = true;
 
