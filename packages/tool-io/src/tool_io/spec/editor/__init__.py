@@ -251,6 +251,19 @@ class Editor(ABC):
     def search(self: Self, arguments: SearchInput) -> SearchResult:
         """Search the files in the workspace whose paths match a glob for the lines that match a regular expression."""
 
+    def dispatch(
+        self: Self, op: EditorOp, data: dict[str, object]
+    ) -> ReadResult | UpdateResult | WriteResult | SearchResult:
+        match op:
+            case EditorOp.READ:
+                return self.read(ReadInput.parse(data))
+            case EditorOp.UPDATE:
+                return self.update(UpdateInput.parse(data))
+            case EditorOp.WRITE:
+                return self.write(WriteInput.parse(data))
+            case EditorOp.SEARCH:
+                return self.search(SearchInput.parse(data))
+
 
 def check_read(
     read: Callable[[Editor, ReadInput], ReadResult],

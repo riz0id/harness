@@ -76,6 +76,11 @@ class Terminal(ABC):
     def run(self: Self, arguments: RunInput) -> RunResult:
         """Run a program to completion and return its exit status and output."""
 
+    def dispatch(self: Self, op: TerminalOp, data: dict[str, object]) -> RunResult:
+        match op:
+            case TerminalOp.RUN:
+                return self.run(RunInput.parse(data))
+
 
 def check_run(
     run: Callable[[Terminal, RunInput], RunResult],

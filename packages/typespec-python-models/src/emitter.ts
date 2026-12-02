@@ -678,11 +678,26 @@ function renderInterface(ctx: Context, type: Interface): string[] {
         ...(doc.length ? doc : ["        ..."]),
       ];
     }),
+    ...renderDispatch(ctx, type, specs),
   ];
   return [
     ...(specs.length ? [renderOperations(ctx, type, specs)] : []),
     renderClass(`class ${type.name}(ABC):`, body),
     ...checked.map((spec) => renderCheck(ctx, type, spec)),
+  ];
+}
+
+function renderDispatch(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {
+  if (!specs.length || getParseError(ctx.program) === undefined) return [];
+  const outputs = [...new Set(specs.map((spec) => pyType(ctx, spec.output)))];
+  return [
+    "",
+    `    def dispatch(self: Self, op: ${opEnum(type)}, data: dict[str, object]) -> ${outputs.join(" | ")}:`,
+    "        match op:",
+    ...specs.flatMap((spec) => [
+      `            case ${opEnum(type)}.${constantName(spec.operation.name)}:`,
+      `                return self.${spec.operation.name}(${pyType(ctx, spec.input)}.parse(data))`,
+    ]),
   ];
 }
 
