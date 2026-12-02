@@ -463,6 +463,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "hypothesis" },
     { name = "pytest" },
 ]
 docs = [
@@ -472,7 +473,10 @@ docs = [
 [package.metadata]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
+dev = [
+    { name = "hypothesis", specifier = ">=6" },
+    { name = "pytest", specifier = ">=8" },
+]
 docs = [{ name = "sphinx", specifier = ">=8.2" }]
 
 [[package]]
@@ -563,23 +567,11 @@ dependencies = [
     { name = "httpx2" },
 ]
 
-[package.dev-dependencies]
-dev = [
-    { name = "hypothesis" },
-    { name = "pytest" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.6.0" },
     { name = "httpdate", specifier = ">=1.2.0" },
     { name = "httpx2", specifier = ">=2.0.0,<3" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "hypothesis", specifier = ">=6" },
-    { name = "pytest", specifier = ">=8" },
 ]
 
 [[package]]
@@ -765,20 +757,8 @@ dependencies = [
     { name = "pygtrie" },
 ]
 
-[package.dev-dependencies]
-dev = [
-    { name = "hypothesis" },
-    { name = "pytest" },
-]
-
 [package.metadata]
 requires-dist = [{ name = "pygtrie", specifier = ">=2.6.2" }]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "hypothesis", specifier = ">=6" },
-    { name = "pytest", specifier = ">=8" },
-]
 
 [[package]]
 name = "sniffio"
@@ -897,20 +877,8 @@ dependencies = [
     { name = "sandbox" },
 ]
 
-[package.dev-dependencies]
-dev = [
-    { name = "hypothesis" },
-    { name = "pytest" },
-]
-
 [package.metadata]
 requires-dist = [{ name = "sandbox", editable = "packages/sandbox" }]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "hypothesis", specifier = ">=6" },
-    { name = "pytest", specifier = ">=8" },
-]
 
 [[package]]
 name = "truststore"

@@ -248,8 +248,8 @@ function packageRoot(path: string): string | undefined {
 
 function pythonModule(pyproject: string): string | undefined {
   const text = readFileSync(pyproject, "utf8");
-  const section = /^\[tool\.uv\.build-backend\][^\S\n]*\n((?:(?!\[)[^\n]*\n?)*)/m.exec(text);
-  return section ? /^module-name\s*=\s*"([^"]+)"/m.exec(section[1])?.[1] : undefined;
+  const section = /^\[project\][^\S\n]*\n((?:(?!\[)[^\n]*\n?)*)/m.exec(text);
+  return section ? /^name\s*=\s*"([^"]+)"/m.exec(section[1])?.[1].replace(/[-.]/g, "_") : undefined;
 }
 
 export function named(ctx: Context, type: Type, name: string): string {

@@ -1,4 +1,4 @@
-import "../dist/src/index.js";
+import "../dist/index.js";
 
 using TypeSpec.Reflection;
 

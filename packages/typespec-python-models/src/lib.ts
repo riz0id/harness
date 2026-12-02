@@ -46,7 +46,7 @@ export const $lib = createTypeSpecLibrary({
     },
     "missing-python-module": {
       severity: "error",
-      messages: { default: paramMessage`No [tool.uv.build-backend] module-name found for '${"path"}'.` },
+      messages: { default: paramMessage`No [project] name found for '${"path"}'.` },
     },
     "invalid-python-type": {
       severity: "error",

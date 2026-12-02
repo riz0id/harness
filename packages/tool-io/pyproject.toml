@@ -13,10 +13,3 @@ sandbox = { workspace = true }
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-name = "tool_io"
-module-root = "src"
-
-[dependency-groups]
-dev = ["hypothesis>=6", "pytest>=8"]

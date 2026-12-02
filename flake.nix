@@ -35,7 +35,7 @@
         pkgs:
         pkgs.type-generators
         // {
-          inherit (pkgs) types typespec-python-models typespec-python-cli;
+          inherit (pkgs) types typespec-python;
         }
       );
 

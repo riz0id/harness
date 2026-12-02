@@ -4,7 +4,7 @@
   "description": "TypeSpec emitter for Python data types",
   "private": true,
   "type": "module",
-  "main": "dist/src/index.js",
+  "main": "dist/index.js",
   "tspMain": "lib/main.tsp",
   "scripts": {
     "build": "tsc -p ."

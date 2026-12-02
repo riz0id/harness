@@ -11,15 +11,11 @@ python-preference = "only-system"
 python-downloads = "never"
 
 [tool.uv.workspace]
-members = [
-  "packages/commands",
-  "packages/model-io",
-  "packages/sandbox",
-  "packages/tool-io"
-]
+members = ["packages/*"]
+exclude = ["packages/typespec-python-*"]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["hypothesis>=6", "pytest>=8"]
 docs = ["sphinx>=8.2"]
 
 [tool.ruff]

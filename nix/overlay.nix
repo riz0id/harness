@@ -13,9 +13,9 @@ let
   };
 
   emitters = {
-    commands = final.typespec-python-cli;
-    sandbox = final.typespec-python-models;
-    tool-io = final.typespec-python-models;
+    commands = "typespec-python-cli";
+    sandbox = "typespec-python-models";
+    tool-io = "typespec-python-models";
   };
 
   generate = final.callPackage ./generate-types.nix { };
@@ -23,8 +23,7 @@ in
 {
   inherit (unstable) ruff ty uv;
 
-  typespec-python-models = final.callPackage ./packages/typespec-python-models.nix { };
-  typespec-python-cli = final.callPackage ./packages/typespec-python-cli.nix { };
+  typespec-python = final.callPackage ./packages/typespec-python.nix { };
 
   type-generators = lib.mapAttrs' (
     name: emitter:

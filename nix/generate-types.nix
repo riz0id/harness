@@ -4,7 +4,7 @@
   ruff,
   runCommand,
   writeShellApplication,
-  typespec-python-models,
+  typespec-python,
 }:
 
 let
@@ -21,27 +21,19 @@ in
 
 let
   name = "${baseNameOf package}-types";
-  module = (lib.importTOML (package + "/pyproject.toml")).tool.uv.build-backend.module-name;
+  project = (lib.importTOML (package + "/pyproject.toml")).project.name;
+  module = lib.replaceStrings [ "-" ] [ "_" ] project;
   output = "packages/${baseNameOf package}/src/${module}/spec";
-
-  link = library: ''
-    ln -s ${library} node_modules/${lib.getName library}
-  '';
 
   types = runCommand name { } ''
     export HOME=$TMPDIR
     cp -r ${package + "/spec"} spec
     mkdir node_modules
-    ${lib.concatMapStrings link (
-      lib.unique [
-        typespec-python-models
-        emitter
-      ]
-    )}
+    ln -s ${typespec-python}/packages/typespec-python-* node_modules
     cp -r ${sandbox} node_modules/sandbox
-    ${typespec-python-models}/node_modules/.bin/tsp compile spec/main.tsp \
-      --emit ${emitter} \
-      --option ${lib.getName emitter}.emitter-output-dir=$out
+    ${typespec-python}/node_modules/.bin/tsp compile spec/main.tsp \
+      --emit ${typespec-python}/packages/${emitter} \
+      --option ${emitter}.emitter-output-dir=$out
     cp ${../pyproject.toml} pyproject.toml
     ${lib.getExe ruff} check --no-cache --config pyproject.toml --select I --fix $out
     ${lib.getExe ruff} format --no-cache --config pyproject.toml $out
