@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Self, override
+from typing import ClassVar, Self, cast, override
 
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox import Glob
@@ -78,10 +78,14 @@ class SearchMatch:
     """Location of the first character of the match."""
     text: str
     """The text that `pattern` matched, in full, however long it is."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[SearchMatchField, Access]:
         return {}
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class SearchResultField(StrEnum):
@@ -103,15 +107,24 @@ class SearchResult:
     """Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0."""
     denied: list[Path]
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[SearchResultField, Access]:
         return {}
 
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
+
 
 @dataclass(kw_only=True)
 class SearchError(Exception):
     """The base error class for `search` errors."""
+
+    CONVERTER: ClassVar[Converter] = build_converter()
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class InvalidPatternErrorField(StrEnum):
@@ -125,6 +138,7 @@ class InvalidPatternError(SearchError):
 
     pattern: str
     """The `pattern` the call was made with."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:

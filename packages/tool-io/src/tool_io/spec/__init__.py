@@ -65,6 +65,7 @@ def build_converter() -> Converter:
     built.register_structure_hook(
         Glob, lambda value, kind: Glob(structure_str(value, str))
     )
+    built.register_unstructure_hook(Path, str)
     built.register_structure_hook_factory(
         lambda kind: get_origin(kind) is list, structure_list
     )

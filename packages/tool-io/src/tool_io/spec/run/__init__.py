@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Self, override
+from typing import ClassVar, Self, cast, override
 
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
@@ -76,15 +76,24 @@ class RunResult:
     """The text the program wrote to standard output, in full, however long it is."""
     stderr: str
     """The text the program wrote to standard error, in full, however long it is."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[RunResultField, Access]:
         return {}
 
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
+
 
 @dataclass(kw_only=True)
 class RunError(Exception):
     """The base error class for `run` errors."""
+
+    CONVERTER: ClassVar[Converter] = build_converter()
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class NotExecutableField(StrEnum):
@@ -98,6 +107,7 @@ class NotExecutable(RunError):
 
     path: Path
     """Path of the file, resolved against the workspace root."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -131,6 +141,7 @@ class TimedOut(RunError):
     """The text the program wrote to standard output before it was killed."""
     stderr: str
     """The text the program wrote to standard error before it was killed."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:

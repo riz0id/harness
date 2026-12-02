@@ -3,9 +3,12 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Self, override
+from typing import ClassVar, Self, cast, override
 
+from cattrs import Converter
 from sandbox.spec import Access
+
+from .. import build_converter
 
 
 class NotTextField(StrEnum):
@@ -19,6 +22,7 @@ class NotText(Exception):
 
     path: Path
     """Path of the file that is not valid UTF-8 text, resolved against the workspace root."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -27,6 +31,9 @@ class NotText(Exception):
     @staticmethod
     def access() -> dict[NotTextField, Access]:
         return {}
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class OutOfRangeErrorField(StrEnum):
@@ -44,6 +51,7 @@ class OutOfRangeError(Exception):
     """The offset that is past the end of the file. For `update`, it is the offset that `span` ends at."""
     file_size: int
     """The size of the file in the same units the offset is reported in."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -52,6 +60,9 @@ class OutOfRangeError(Exception):
     @staticmethod
     def access() -> dict[OutOfRangeErrorField, Access]:
         return {}
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class InvalidInputField(StrEnum):
@@ -65,6 +76,7 @@ class InvalidInput(Exception):
 
     errors: list[str]
     """Each problem found in the input, written as a message followed by the path of the value it is about."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -73,3 +85,6 @@ class InvalidInput(Exception):
     @staticmethod
     def access() -> dict[InvalidInputField, Access]:
         return {}
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))

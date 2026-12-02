@@ -143,6 +143,8 @@ const PARSE_HOOKS: { name: string; type: string; invalid: string; expected: stri
 
 const PARSED_MODELS = new WeakMap<Program, Set<Model>>();
 
+const UNSTRUCTURED_MODELS = new WeakMap<Program, Set<Model>>();
+
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
   checkParseError(program);
@@ -379,6 +381,7 @@ function renderModel(ctx: Context, model: Model): string {
     ...(template === undefined ? [] : renderPrint(ctx, model, template)),
     ...renderFieldAccess(ctx, model),
     ...renderParse(ctx, model),
+    ...renderUnstructure(ctx, model),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
   const bases = [
@@ -453,9 +456,40 @@ function parsedModels(program: Program): Set<Model> {
   return models;
 }
 
-function parsedScalars(program: Program): string[] {
+function returnVariants(operation: Operation): Type[] {
+  return operation.returnType.kind === "Union"
+    ? [...operation.returnType.variants.values()].map((variant) => variant.type)
+    : [operation.returnType];
+}
+
+function unstructuredModels(program: Program): Set<Model> {
+  const cached = UNSTRUCTURED_MODELS.get(program);
+  if (cached) return cached;
+  const models = new Set<Model>();
+  const visit = (type: Type): void => {
+    const model = type.kind === "Model" && isArrayModelType(type) ? type.indexer.value : type;
+    if (!isParsedModel(program, model) || models.has(model)) return;
+    models.add(model);
+    for (const property of allProperties(model)) visit(property.type);
+    for (const derived of model.derivedModels) visit(derived);
+  };
+  const error = getParseError(program);
+  navigateTypesInNamespace(program.getGlobalNamespaceType(), {
+    interface: (type) => {
+      if (isTemplateDeclaration(type)) return;
+      for (const operation of type.operations.values()) {
+        for (const variant of returnVariants(operation)) visit(variant);
+        if (error) visit(error);
+      }
+    },
+  });
+  UNSTRUCTURED_MODELS.set(program, models);
+  return models;
+}
+
+function stringScalars(program: Program, models: Set<Model>): string[] {
   const types = new Set<string>();
-  for (const model of parsedModels(program)) {
+  for (const model of models) {
     for (const { type } of allProperties(model)) {
       const scalar = type.kind === "Model" && isArrayModelType(type) ? type.indexer.value : type;
       if (scalar.kind !== "Scalar") continue;
@@ -510,10 +544,13 @@ function renderParseRuntime(ctx: Context): string[] {
       `def ${BUILD_CONVERTER}() -> Converter:`,
       "    built: Converter = Converter(forbid_extra_keys=True)",
       ...PARSE_HOOKS.map(({ name, type }) => `    built.register_structure_hook(${type}, ${name})`),
-      ...parsedScalars(ctx.program).map((python) => {
+      ...stringScalars(ctx.program, parsedModels(ctx.program)).map((python) => {
         const name = importPython(ctx, python);
         return `    built.register_structure_hook(${name}, lambda value, kind: ${name}(structure_str(value, str)))`;
       }),
+      ...stringScalars(ctx.program, unstructuredModels(ctx.program)).map(
+        (python) => `    built.register_unstructure_hook(${importPython(ctx, python)}, str)`,
+      ),
       "    built.register_structure_hook_factory(lambda kind: get_origin(kind) is list, structure_list)",
       "    return built",
     ].join("\n"),
@@ -521,7 +558,8 @@ function renderParseRuntime(ctx: Context): string[] {
 }
 
 function renderConverter(ctx: Context, model: Model): string[] {
-  if (getParseError(ctx.program) === undefined || !parsedModels(ctx.program).has(model)) return [];
+  const converted = parsedModels(ctx.program).has(model) || unstructuredModels(ctx.program).has(model);
+  if (getParseError(ctx.program) === undefined || !converted) return [];
   addImport(ctx, "typing", "ClassVar");
   addImport(ctx, "cattrs", "Converter");
   if (ctx.module) addImport(ctx, "..", BUILD_CONVERTER);
@@ -544,6 +582,19 @@ function renderParse(ctx: Context, model: Model): string[] {
     `            return cls.${CONVERTER}.structure(data, cls)`,
     "        except BaseValidationError as error:",
     `            raise ${raise}(errors=transform_error(error, format_exception=${DESCRIBE})) from None`,
+  ];
+}
+
+function renderUnstructure(ctx: Context, model: Model): string[] {
+  const models = unstructuredModels(ctx.program);
+  const inherited = model.baseModel !== undefined && models.has(model.baseModel);
+  if (getParseError(ctx.program) === undefined || !models.has(model) || inherited) return [];
+  addImport(ctx, "typing", "Self");
+  addImport(ctx, "typing", "cast");
+  return [
+    "",
+    "    def unstructure(self: Self) -> dict[str, object]:",
+    `        return cast(dict[str, object], self.${CONVERTER}.unstructure(self))`,
   ];
 }
 
@@ -733,10 +784,7 @@ function renderCheck(ctx: Context, type: Interface, spec: OperationSpec): string
 
 function operationSpec(ctx: Context, operation: Operation): OperationSpec | undefined {
   const input = spreadInput(operation);
-  const variants = operation.returnType.kind === "Union"
-    ? [...operation.returnType.variants.values()].map((variant) => variant.type)
-    : [operation.returnType];
-  const outputs = variants.filter((variant) => !isErrorModel(ctx.program, variant));
+  const outputs = returnVariants(operation).filter((variant) => !isErrorModel(ctx.program, variant));
   if (!input?.name || input.properties.size !== operation.parameters.properties.size || outputs.length !== 1) {
     reportDiagnostic(ctx.program, { code: "unsupported-operation", format: { name: operation.name }, target: operation });
     return undefined;

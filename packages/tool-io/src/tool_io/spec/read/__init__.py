@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import ClassVar, Self, cast
 
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
@@ -79,7 +79,11 @@ class ReadResult:
     """Range of `content` in the file. The span ends one past the last character in `content`, which is where a read continues from. Its end equals its start when `content` is empty."""
     truncated: bool
     """Whether `content` stopped short of the requested range because it reached the size limit."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[ReadResultField, Access]:
         return {}
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Self, override
+from typing import ClassVar, Self, cast, override
 
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
@@ -56,15 +56,24 @@ class WriteResult:
 
     path: Path
     """The path that was written, resolved against the workspace root."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[WriteResultField, Access]:
         return {}
 
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
+
 
 @dataclass(kw_only=True)
 class WriteError(Exception):
     """The base error class for `write` errors."""
+
+    CONVERTER: ClassVar[Converter] = build_converter()
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class PathTakenErrorField(StrEnum):
@@ -78,6 +87,7 @@ class PathTakenError(WriteError):
 
     path: Path
     """Path of the entry, resolved against the workspace root."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -99,6 +109,7 @@ class NotADirectory(WriteError):
 
     path: Path
     """Path of the entry that is not a directory, resolved against the workspace root."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:

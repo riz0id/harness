@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar, Self
+from typing import ClassVar, Self, cast
 
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
@@ -40,6 +40,9 @@ class SourceSpan:
             raise InvalidInput(
                 errors=transform_error(error, format_exception=describe)
             ) from None
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class SourceLocationField(StrEnum):
@@ -83,3 +86,6 @@ class SourceLocation:
             raise InvalidInput(
                 errors=transform_error(error, format_exception=describe)
             ) from None
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))

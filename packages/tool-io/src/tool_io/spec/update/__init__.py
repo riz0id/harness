@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Self, override
+from typing import ClassVar, Self, cast, override
 
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
@@ -69,15 +69,24 @@ class UpdateResult:
     """The path that was updated, resolved against the workspace root. The file is left unchanged when `replacements` is 0."""
     replacements: int
     """Number of occurrences of `old_string` that were replaced."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @staticmethod
     def access() -> dict[UpdateResultField, Access]:
         return {}
 
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
+
 
 @dataclass(kw_only=True)
 class UpdateError(Exception):
     """The base error class for `update` errors."""
+
+    CONVERTER: ClassVar[Converter] = build_converter()
+
+    def unstructure(self: Self) -> dict[str, object]:
+        return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
 class NoChangeField(StrEnum):
@@ -91,6 +100,7 @@ class NoChange(UpdateError):
 
     text: str
     """The text that `old_string` and `new_string` were both given."""
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -104,6 +114,8 @@ class NoChange(UpdateError):
 @dataclass(kw_only=True)
 class EmptyOldString(UpdateError):
     """`old_string` is empty, so there is no text to find."""
+
+    CONVERTER: ClassVar[Converter] = build_converter()
 
     @override
     def __str__(self: Self) -> str:
