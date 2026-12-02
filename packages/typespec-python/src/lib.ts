@@ -29,6 +29,9 @@ export const $lib = createTypeSpecLibrary({
       description:
         "Access that an input field needs to the path it names before an operation runs.",
     },
+    flag: {
+      description: "Enums that are emitted as a Python enum.Flag.",
+    },
   },
 });
 

@@ -46,13 +46,9 @@ model Chmod {
   @short_name("-H")
   follow_command_line_symlinks: boolean = false;
 
-  @doc("Traverse every symbolic link to a directory encountered.")
-  @short_name("-L")
-  follow_symlinks: boolean = false;
-
-  @doc("Do not traverse any symbolic links.")
-  @short_name("-P")
-  no_follow_symlinks: boolean = false;
+  @doc("Traverse every symbolic link to a directory encountered, or do not traverse any symbolic links when turned off.")
+  @switch(#["-L"], #["-P"])
+  follow_symlinks?: boolean;
 
   @doc("Display help and exit.")
   @long_name("--help")

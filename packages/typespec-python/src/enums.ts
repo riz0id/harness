@@ -11,7 +11,9 @@ import {
 import { addImport, type Context, checkIdentifier } from "./imports.js";
 import { importPython, named } from "./modules.js";
 import { constantName, docLines, pyPrimitive, renderClass } from "./text.js";
-import { getPythonType } from "./typespec.js";
+import { getPythonType, isFlag } from "./typespec.js";
+
+const FLAG_TYPE = "enum.Flag";
 
 export interface EnumMemberSpec {
   name: string;
@@ -58,13 +60,14 @@ export function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
 }
 
 export function enumBases(ctx: Context, type: Enum): string[] {
-  return (type.node?.members ?? []).flatMap((member) => {
+  const spread = (type.node?.members ?? []).flatMap((member) => {
     if (!("target" in member)) return [];
     const target = ctx.program.checker.getTypeForNode(member.target);
     return target.kind === "Enum" && getPythonType(ctx.program, target) !== undefined
       ? [enumName(ctx, target)]
       : [];
   });
+  return isFlag(ctx.program, type) ? [importPython(ctx, FLAG_TYPE), ...spread] : spread;
 }
 
 export function unionEnumMembers(

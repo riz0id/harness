@@ -26,6 +26,7 @@ import {
   getPythonType,
   importPython,
   isArray,
+  isFlag,
   named,
   PYTHON_SCALARS,
   pyPrimitive,
@@ -138,7 +139,11 @@ function isEnumeration(type: Type): type is Enumeration {
 function membersOf(ctx: Context, type: Enumeration): EnumMemberSpec[] | undefined {
   const members =
     type.kind === "Enum" ? enumMembers(ctx, type) : unionEnumMembers(ctx, type);
-  return members?.length && members.every((member) => typeof member.value === "string")
+  const flag = type.kind === "Enum" && isFlag(ctx.program, type);
+  return members?.length &&
+    members.every((member) =>
+      flag ? Number.isInteger(member.value) : typeof member.value === "string",
+    )
     ? members
     : undefined;
 }
@@ -166,6 +171,7 @@ function renderRuntime(ctx: Context): string {
   addImport(ctx, "dataclasses", "MISSING");
   addImport(ctx, "dataclasses", "Field");
   addImport(ctx, "dataclasses", "fields");
+  addImport(ctx, "enum", "Flag");
   addImport(ctx, "enum", "StrEnum");
   addImport(ctx, "types", "UnionType");
   addImport(ctx, "typing", "Any");
@@ -182,12 +188,38 @@ function renderRuntime(ctx: Context): string {
     "        return super().normalize_choice(str(choice), ctx)",
     "",
     "",
+    "class FlagChoice(click.ParamType[Flag]):",
+    '    name: str = "flags"',
+    "",
+    "    def __init__(self: Self, flag: type[Flag]) -> None:",
+    "        self.flag: type[Flag] = flag",
+    "",
+    "    @override",
+    "    def convert(",
+    "        self: Self, value: Any, param: click.Parameter | None, ctx: click.Context | None",
+    "    ) -> Flag:",
+    "        if isinstance(value, self.flag):",
+    "            return value",
+    '        words: list[str] = str(value).split(",")',
+    "        unknown: list[str] = [",
+    "            word for word in words if word.upper() not in self.flag.__members__",
+    "        ]",
+    "        if unknown:",
+    '            self.fail(f"{unknown[0]!r} is not a valid attribute", param, ctx)',
+    "        combined: Flag = self.flag(0)",
+    "        for word in words:",
+    "            combined: Flag = combined | self.flag[word.upper()]",
+    "        return combined",
+    "",
+    "",
     "def parameter(source: Field[Any]) -> click.Parameter:",
     "    kind: Any = get_args(source.type)[0] if isinstance(source.type, UnionType) else source.type",
     "    repeated: bool = get_origin(kind) is list",
     "    element: Any = get_args(kind)[0] if repeated else kind",
     "    settings: dict[str, Any] = {",
-    '        "type": EnumChoice(element)',
+    '        "type": FlagChoice(element)',
+    "        if isinstance(element, type) and issubclass(element, Flag)",
+    "        else EnumChoice(element)",
     "        if isinstance(element, type) and issubclass(element, StrEnum)",
     "        else element,",
     '        **({} if source.default is MISSING else {"default": source.default}),',

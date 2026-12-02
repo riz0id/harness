@@ -1,4 +1,5 @@
 import {
+  type Enum,
   type EnumMember,
   isArrayModelType,
   type Model,
@@ -46,6 +47,14 @@ export function setPythonType(program: Program, type: Type, name: string): void 
 
 export function getPythonType(program: Program, type: Type): string | undefined {
   return program.stateMap($lib.stateKeys.pythonType).get(type);
+}
+
+export function setFlag(program: Program, type: Enum): void {
+  program.stateSet($lib.stateKeys.flag).add(type);
+}
+
+export function isFlag(program: Program, type: Enum): boolean {
+  return program.stateSet($lib.stateKeys.flag).has(type);
 }
 
 export function setEffect(

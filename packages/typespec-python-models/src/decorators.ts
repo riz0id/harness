@@ -7,7 +7,7 @@ import type {
   Program,
   Scalar,
 } from "@typespec/compiler";
-import { setEffect, setPythonType } from "typespec-python";
+import { setEffect, setFlag, setPythonType } from "typespec-python";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 export const PRINT_TOKENS = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}|[{}]/g;
@@ -18,6 +18,7 @@ export const $decorators = {
   TypeSpecPythonModels: {
     print: $print,
     pythonType: $pythonType,
+    flags: $flags,
     parseError: $parseError,
   },
   Sandbox: {
@@ -66,6 +67,10 @@ export function $pythonType(
     });
   }
   setPythonType(context.program, target, name);
+}
+
+export function $flags(context: DecoratorContext, target: Enum): void {
+  setFlag(context.program, target);
 }
 
 export function $parseError(context: DecoratorContext, target: Model): void {

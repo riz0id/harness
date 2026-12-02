@@ -12,7 +12,7 @@ python-downloads = "never"
 
 [tool.uv.workspace]
 members = ["packages/*"]
-exclude = ["packages/typespec-python-*"]
+exclude = ["packages/typespec-python", "packages/typespec-python-*"]
 
 [dependency-groups]
 dev = ["hypothesis>=6", "pytest>=8"]

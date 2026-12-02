@@ -18,6 +18,10 @@ namespace TypeSpecPythonCLI;
  * An argument whose type is an enum or a named union of string literals takes
  * exactly one of those words.
  *
+ * An argument whose type is an enum marked as a flag, with integer members, takes
+ * a comma-separated list of member names written in any case, and its value is the
+ * combination of those members.
+ *
  * An argument may be omitted if its property is optional or has a default. An
  * array that is given no word is empty, or has no value when its property is
  * optional with no default. The only default an array may declare is the empty

@@ -1,7 +1,7 @@
 # Generated from TypeSpec. Do not edit.
 
 from dataclasses import MISSING, Field, fields
-from enum import StrEnum
+from enum import Flag, StrEnum
 from types import UnionType
 from typing import Any, Self, get_args, get_origin, override
 
@@ -15,6 +15,30 @@ class EnumChoice(click.Choice[Any]):
         return super().normalize_choice(str(choice), ctx)
 
 
+class FlagChoice(click.ParamType[Flag]):
+    name: str = "flags"
+
+    def __init__(self: Self, flag: type[Flag]) -> None:
+        self.flag: type[Flag] = flag
+
+    @override
+    def convert(
+        self: Self, value: Any, param: click.Parameter | None, ctx: click.Context | None
+    ) -> Flag:
+        if isinstance(value, self.flag):
+            return value
+        words: list[str] = str(value).split(",")
+        unknown: list[str] = [
+            word for word in words if word.upper() not in self.flag.__members__
+        ]
+        if unknown:
+            self.fail(f"{unknown[0]!r} is not a valid attribute", param, ctx)
+        combined: Flag = self.flag(0)
+        for word in words:
+            combined: Flag = combined | self.flag[word.upper()]
+        return combined
+
+
 def parameter(source: Field[Any]) -> click.Parameter:
     kind: Any = (
         get_args(source.type)[0] if isinstance(source.type, UnionType) else source.type
@@ -22,7 +46,9 @@ def parameter(source: Field[Any]) -> click.Parameter:
     repeated: bool = get_origin(kind) is list
     element: Any = get_args(kind)[0] if repeated else kind
     settings: dict[str, Any] = {
-        "type": EnumChoice(element)
+        "type": FlagChoice(element)
+        if isinstance(element, type) and issubclass(element, Flag)
+        else EnumChoice(element)
         if isinstance(element, type) and issubclass(element, StrEnum)
         else element,
         **({} if source.default is MISSING else {"default": source.default}),

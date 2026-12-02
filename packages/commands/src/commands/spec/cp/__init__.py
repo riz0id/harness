@@ -1,7 +1,7 @@
 # Generated from TypeSpec. Do not edit.
 
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Flag, StrEnum
 from pathlib import Path
 from typing import Self
 
@@ -19,6 +19,25 @@ class CpBackup(StrEnum):
     NIL = "nil"
     SIMPLE = "simple"
     NEVER = "never"
+
+
+class Attributes(Flag):
+    """The attributes of a file that `cp` can preserve."""
+
+    MODE = 1
+    """Permissions, including any ACL and xattr permissions."""
+    OWNERSHIP = 2
+    """The user and group."""
+    TIMESTAMPS = 4
+    """The file timestamps."""
+    LINKS = 8
+    """Hard links."""
+    CONTEXT = 16
+    """The security context."""
+    XATTR = 32
+    """Extended attributes."""
+    ALL = 63
+    """All attributes."""
 
 
 class CpWhen(StrEnum):
@@ -174,11 +193,11 @@ class Cp:
     """Silently skip existing files."""
     preserve: bool = field(default=False, metadata={"short_names": ["-p"]})
     """Same as `--preserve=mode,ownership,timestamps`."""
-    preserve_attributes: str | None = field(
+    preserve_attributes: Attributes | None = field(
         default=None, metadata={"long_names": ["--preserve"]}
     )
     """Preserve the attributes in this comma-separated list."""
-    no_preserve: str | None = field(
+    no_preserve: Attributes | None = field(
         default=None, metadata={"long_names": ["--no-preserve"]}
     )
     """Do not preserve the attributes in this comma-separated list."""

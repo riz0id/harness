@@ -28,9 +28,7 @@ class ChmodField(StrEnum):
     FOLLOW_COMMAND_LINE_SYMLINKS = "follow_command_line_symlinks"
     """If a command line argument is a symbolic link to a directory, traverse it."""
     FOLLOW_SYMLINKS = "follow_symlinks"
-    """Traverse every symbolic link to a directory encountered."""
-    NO_FOLLOW_SYMLINKS = "no_follow_symlinks"
-    """Do not traverse any symbolic links."""
+    """Traverse every symbolic link to a directory encountered, or do not traverse any symbolic links when turned off."""
     HELP = "help"
     """Display help and exit."""
     VERSION = "version"
@@ -86,10 +84,10 @@ class Chmod:
         default=False, metadata={"short_names": ["-H"]}
     )
     """If a command line argument is a symbolic link to a directory, traverse it."""
-    follow_symlinks: bool = field(default=False, metadata={"short_names": ["-L"]})
-    """Traverse every symbolic link to a directory encountered."""
-    no_follow_symlinks: bool = field(default=False, metadata={"short_names": ["-P"]})
-    """Do not traverse any symbolic links."""
+    follow_symlinks: bool | None = field(
+        default=None, metadata={"short_names": ["-L"], "off_names": ["-P"]}
+    )
+    """Traverse every symbolic link to a directory encountered, or do not traverse any symbolic links when turned off."""
     help: bool = field(default=False, metadata={"long_names": ["--help"]})
     """Display help and exit."""
     version: bool = field(default=False, metadata={"long_names": ["--version"]})

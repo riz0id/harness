@@ -29,8 +29,10 @@ export {
   getEffect,
   getPythonType,
   isArray,
+  isFlag,
   PYTHON_SCALARS,
   scalarBase,
   setEffect,
+  setFlag,
   setPythonType,
 } from "./typespec.js";

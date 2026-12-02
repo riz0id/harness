@@ -1,7 +1,9 @@
 import "typespec-python-cli";
+import "typespec-python-models";
 import "sandbox";
 
 using TypeSpecPythonCLI;
+using TypeSpecPythonModels;
 using Sandbox;
 
 namespace Commands;
@@ -15,6 +17,31 @@ union CpBackup {
   "nil",
   "simple",
   "never",
+}
+
+@doc("The attributes of a file that `cp` can preserve.")
+@flags
+enum Attributes {
+  @doc("Permissions, including any ACL and xattr permissions.")
+  MODE: 1,
+
+  @doc("The user and group.")
+  OWNERSHIP: 2,
+
+  @doc("The file timestamps.")
+  TIMESTAMPS: 4,
+
+  @doc("Hard links.")
+  LINKS: 8,
+
+  @doc("The security context.")
+  CONTEXT: 16,
+
+  @doc("Extended attributes.")
+  XATTR: 32,
+
+  @doc("All attributes.")
+  ALL: 63,
 }
 
 union CpUpdate {
@@ -100,11 +127,11 @@ model Cp {
 
   @doc("Preserve the attributes in this comma-separated list.")
   @long_name("--preserve")
-  preserve_attributes?: string;
+  preserve_attributes?: Attributes;
 
   @doc("Do not preserve the attributes in this comma-separated list.")
   @long_name("--no-preserve")
-  no_preserve?: string;
+  no_preserve?: Attributes;
 
   @doc("Use the full source file name under the destination directory.")
   @long_name("--parents")
