@@ -23,6 +23,7 @@ pkgs.mkShell {
     pkgs.ty
     pkgs.nixfmt
     pkgs.nodejs
+    pkgs.biome
   ];
 
   env = {

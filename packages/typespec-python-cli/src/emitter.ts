@@ -1,10 +1,10 @@
 import {
+  type EmitContext,
+  type Enum,
   emitFile,
   getDoc,
   getMinItems,
   getTypeName,
-  type EmitContext,
-  type Enum,
   type Model,
   type ModelProperty,
   type Program,
@@ -15,8 +15,10 @@ import {
   addImport,
   allProperties,
   arrayElement,
+  type Context,
   checkIdentifier,
   docLines,
+  type EnumMemberSpec,
   enumBases,
   enumMembers,
   enumName,
@@ -35,10 +37,15 @@ import {
   sourceOf,
   specPath,
   unionEnumMembers,
-  type Context,
-  type EnumMemberSpec,
 } from "typespec-python";
-import { getCommand, getLongNames, getShortNames, getSwitch, getUnless, isOption } from "./decorators.js";
+import {
+  getCommand,
+  getLongNames,
+  getShortNames,
+  getSwitch,
+  getUnless,
+  isOption,
+} from "./decorators.js";
 import { $lib, reportDiagnostic } from "./lib.js";
 
 type Kind = "text" | "call";
@@ -129,15 +136,30 @@ function isEnumeration(type: Type): type is Enumeration {
 }
 
 function membersOf(ctx: Context, type: Enumeration): EnumMemberSpec[] | undefined {
-  const members = type.kind === "Enum" ? enumMembers(ctx, type) : unionEnumMembers(ctx, type);
-  return members?.length && members.every((member) => typeof member.value === "string") ? members : undefined;
+  const members =
+    type.kind === "Enum" ? enumMembers(ctx, type) : unionEnumMembers(ctx, type);
+  return members?.length && members.every((member) => typeof member.value === "string")
+    ? members
+    : undefined;
 }
 
 function renderEnumeration(ctx: Context, type: Enumeration): string {
   checkIdentifier(ctx, type.name, type);
   return type.kind === "Enum"
-    ? renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))
-    : renderEnum(ctx, type.name, getDoc(ctx.program, type), membersOf(ctx, type) ?? [], []);
+    ? renderEnum(
+        ctx,
+        type.name,
+        getDoc(ctx.program, type),
+        enumMembers(ctx, type),
+        enumBases(ctx, type),
+      )
+    : renderEnum(
+        ctx,
+        type.name,
+        getDoc(ctx.program, type),
+        membersOf(ctx, type) ?? [],
+        [],
+      );
 }
 
 function renderRuntime(ctx: Context): string {
@@ -248,7 +270,13 @@ function renderCommand(ctx: Context, model: Model): string[] {
     ...renderParse(ctx, command),
   ];
   return [
-    ...(effects.length ? renderFieldEnum(ctx, `${model.name}Field`, fields.map(({ property }) => property)) : []),
+    ...(effects.length
+      ? renderFieldEnum(
+          ctx,
+          `${model.name}Field`,
+          fields.map(({ property }) => property),
+        )
+      : []),
     ["@dataclass(kw_only=True)", `class ${model.name}:`, ...body].join("\n"),
   ];
 }
@@ -273,13 +301,15 @@ function elementOf(ctx: Context, property: ModelProperty, type: Type): Element {
   if (isEnumeration(type)) {
     const members = membersOf(ctx, type);
     if (members) {
-      const python = type.kind === "Enum" ? enumName(ctx, type) : named(ctx, type, type.name);
+      const python =
+        type.kind === "Enum" ? enumName(ctx, type) : named(ctx, type, type.name);
       return { python, kind: "call", members };
     }
   }
   if (type.kind === "Scalar") {
     const python = getPythonType(ctx.program, type);
-    if (python !== undefined) return { python: importPython(ctx, python), kind: "call" };
+    if (python !== undefined)
+      return { python: importPython(ctx, python), kind: "call" };
     const name = scalarBase(type, Object.keys(PYTHON_SCALARS));
     if (name !== undefined) {
       const python = PYTHON_SCALARS[name];
@@ -294,14 +324,20 @@ function elementOf(ctx: Context, property: ModelProperty, type: Type): Element {
   return { python: "object", kind: "text" };
 }
 
-function fallbackOf(ctx: Context, property: ModelProperty, element: Element): string | undefined {
+function fallbackOf(
+  ctx: Context,
+  property: ModelProperty,
+  element: Element,
+): string | undefined {
   const value = property.defaultValue;
   if (value === undefined) return property.optional ? "None" : undefined;
   switch (value.valueKind) {
     case "BooleanValue":
       return pyPrimitive(value.value);
     case "StringValue":
-      return element.members ? memberOf(element, value.value) : convert(element, pyPrimitive(value.value));
+      return element.members
+        ? memberOf(element, value.value)
+        : convert(element, pyPrimitive(value.value));
     case "EnumValue":
       return memberOf(element, value.value.value ?? value.value.name);
     case "NumericValue":
@@ -324,27 +360,48 @@ function memberOf(element: Element, value: string | number): string {
 
 function annotation(field: Field): string {
   const type = field.repeated ? `list[${field.python}]` : field.python;
-  return field.property.optional && !field.property.defaultValue ? `${type} | None` : type;
+  return field.property.optional && !field.property.defaultValue
+    ? `${type} | None`
+    : type;
 }
 
 function declared(ctx: Context, field: Field): string {
-  const minimum = field.repeated && !field.option ? (getMinItems(ctx.program, field.property) ?? 0) : 0;
+  const minimum =
+    field.repeated && !field.option
+      ? (getMinItems(ctx.program, field.property) ?? 0)
+      : 0;
   const unless = getUnless(ctx.program, field.property);
   const off = getSwitch(ctx.program, field.property)?.off ?? [];
   const metadata = [
-    ...(field.long.length ? [`${pyPrimitive(LONG_NAMES)}: [${field.long.map(pyPrimitive).join(", ")}]`] : []),
-    ...(field.short.length ? [`${pyPrimitive(SHORT_NAMES)}: [${field.short.map(pyPrimitive).join(", ")}]`] : []),
-    ...(off.length ? [`${pyPrimitive(OFF_NAMES)}: [${off.map(pyPrimitive).join(", ")}]`] : []),
+    ...(field.long.length
+      ? [`${pyPrimitive(LONG_NAMES)}: [${field.long.map(pyPrimitive).join(", ")}]`]
+      : []),
+    ...(field.short.length
+      ? [`${pyPrimitive(SHORT_NAMES)}: [${field.short.map(pyPrimitive).join(", ")}]`]
+      : []),
+    ...(off.length
+      ? [`${pyPrimitive(OFF_NAMES)}: [${off.map(pyPrimitive).join(", ")}]`]
+      : []),
     ...(minimum > 0 ? [`${pyPrimitive(MIN_ITEMS)}: ${minimum}`] : []),
-    ...(unless ? [`${pyPrimitive(UNLESS)}: [${unless.map((option) => pyPrimitive(option.name)).join(", ")}]`] : []),
+    ...(unless
+      ? [
+          `${pyPrimitive(UNLESS)}: [${unless.map((option) => pyPrimitive(option.name)).join(", ")}]`,
+        ]
+      : []),
   ];
   const factory = field.property.defaultValue?.valueKind === "ArrayValue";
   if (!metadata.length && !factory) {
-    return field.fallback === undefined ? annotation(field) : `${annotation(field)} = ${field.fallback}`;
+    return field.fallback === undefined
+      ? annotation(field)
+      : `${annotation(field)} = ${field.fallback}`;
   }
   addImport(ctx, "dataclasses", "field");
   const settings = [
-    ...(factory ? ["default_factory=list"] : field.fallback === undefined ? [] : [`default=${field.fallback}`]),
+    ...(factory
+      ? ["default_factory=list"]
+      : field.fallback === undefined
+        ? []
+        : [`default=${field.fallback}`]),
     ...(metadata.length ? [`metadata={${metadata.join(", ")}}`] : []),
   ];
   return `${annotation(field)} = field(${settings.join(", ")})`;

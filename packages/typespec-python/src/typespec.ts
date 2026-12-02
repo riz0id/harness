@@ -1,6 +1,6 @@
 import {
-  isArrayModelType,
   type EnumMember,
+  isArrayModelType,
   type Model,
   type ModelProperty,
   type Program,
@@ -18,7 +18,10 @@ export const PYTHON_SCALARS: Record<string, string> = {
 };
 
 export function allProperties(model: Model): ModelProperty[] {
-  return [...(model.baseModel ? allProperties(model.baseModel) : []), ...model.properties.values()];
+  return [
+    ...(model.baseModel ? allProperties(model.baseModel) : []),
+    ...model.properties.values(),
+  ];
 }
 
 export function isArray(property: ModelProperty): boolean {
@@ -45,10 +48,17 @@ export function getPythonType(program: Program, type: Type): string | undefined 
   return program.stateMap($lib.stateKeys.pythonType).get(type);
 }
 
-export function setEffect(program: Program, property: ModelProperty, effect: EnumMember): void {
+export function setEffect(
+  program: Program,
+  property: ModelProperty,
+  effect: EnumMember,
+): void {
   program.stateMap($lib.stateKeys.effect).set(property, effect);
 }
 
-export function getEffect(program: Program, property: ModelProperty): EnumMember | undefined {
+export function getEffect(
+  program: Program,
+  property: ModelProperty,
+): EnumMember | undefined {
   return program.stateMap($lib.stateKeys.effect).get(property);
 }

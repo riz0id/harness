@@ -24,7 +24,11 @@ const SCALARS: Record<string, string> = {
   decimal: "number",
 };
 
-export function toolDefinition(program: Program, operation: Operation, input: Model): Schema {
+export function toolDefinition(
+  program: Program,
+  operation: Operation,
+  input: Model,
+): Schema {
   return {
     name: operation.name,
     description: getDoc(program, operation),
@@ -43,27 +47,44 @@ function typeSchema(program: Program, type: Type, inlining: Set<Model>): Schema 
       break;
     }
     case "Model": {
-      if (isArrayModelType(type)) return { type: "array", items: typeSchema(program, type.indexer.value, inlining) };
+      if (isArrayModelType(type))
+        return {
+          type: "array",
+          items: typeSchema(program, type.indexer.value, inlining),
+        };
       if (isRecordModelType(type)) break;
       if (!type.name) {
         anonymous(program, type);
         return {};
       }
       if (inlining.has(type)) {
-        reportDiagnostic(program, { code: "recursive-model", format: { name: type.name }, target: type });
+        reportDiagnostic(program, {
+          code: "recursive-model",
+          format: { name: type.name },
+          target: type,
+        });
         return {};
       }
-      return described(objectSchema(program, type, new Set(inlining).add(type)), getDoc(program, type));
+      return described(
+        objectSchema(program, type, new Set(inlining).add(type)),
+        getDoc(program, type),
+      );
     }
     case "Enum":
-      return { enum: [...type.members.values()].map((member) => member.value ?? member.name) };
+      return {
+        enum: [...type.members.values()].map((member) => member.value ?? member.name),
+      };
     case "String":
     case "Number":
     case "Boolean":
       return { const: type.value };
     case "Union":
       if (type.name) break;
-      return { anyOf: [...type.variants.values()].map((variant) => typeSchema(program, variant.type, inlining)) };
+      return {
+        anyOf: [...type.variants.values()].map((variant) =>
+          typeSchema(program, variant.type, inlining),
+        ),
+      };
   }
   reportDiagnostic(program, {
     code: "unsupported-type",
@@ -79,15 +100,27 @@ function objectSchema(program: Program, model: Model, inlining: Set<Model>): Sch
   return {
     type: "object",
     properties: Object.fromEntries(
-      properties.map((property) => [property.name, propertySchema(program, property, inlining)]),
+      properties.map((property) => [
+        property.name,
+        propertySchema(program, property, inlining),
+      ]),
     ),
-    required: properties.filter((property) => !property.optional && !property.defaultValue).map(({ name }) => name),
+    required: properties
+      .filter((property) => !property.optional && !property.defaultValue)
+      .map(({ name }) => name),
     additionalProperties: false,
   };
 }
 
-function propertySchema(program: Program, property: ModelProperty, inlining: Set<Model>): Schema {
-  const schema = described(typeSchema(program, property.type, inlining), getDoc(program, property));
+function propertySchema(
+  program: Program,
+  property: ModelProperty,
+  inlining: Set<Model>,
+): Schema {
+  const schema = described(
+    typeSchema(program, property.type, inlining),
+    getDoc(program, property),
+  );
   if (!property.defaultValue) return schema;
   const value = defaultValue(property.defaultValue);
   return value === undefined ? schema : { ...schema, default: value };

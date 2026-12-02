@@ -1,26 +1,26 @@
 import {
+  type EmitContext,
+  type Enum,
+  type EnumMember,
   emitFile,
   getDoc,
   getMaxValue,
   getMinValue,
   getSourceLocation,
   getTypeName,
+  type IndeterminateEntity,
+  type Interface,
   isArrayModelType,
   isErrorModel,
   isRecordModelType,
   isStdNamespace,
   isTemplateDeclaration,
   isTemplateInstance,
-  navigateTypesInNamespace,
-  type EmitContext,
-  type Enum,
-  type EnumMember,
-  type IndeterminateEntity,
-  type Interface,
   type MixedParameterConstraint,
   type Model,
   type ModelProperty,
   type Namespace,
+  navigateTypesInNamespace,
   type Operation,
   type Program,
   type Scalar,
@@ -36,6 +36,7 @@ import {
   allProperties,
   anonymous,
   arrayElement,
+  type Context,
   checkIdentifier,
   constantName,
   docLines,
@@ -48,7 +49,6 @@ import {
   importPython,
   isArray,
   isOwnFile,
-  type Context,
   type LiteralType,
   modulePath,
   named,
@@ -92,7 +92,10 @@ interface OperationSpec {
   fields: FieldSpec[];
 }
 
-type DeclaredParameter = TemplateParameter & { constraint?: MixedParameterConstraint; default?: Type | Value };
+type DeclaredParameter = TemplateParameter & {
+  constraint?: MixedParameterConstraint;
+  default?: Type | Value;
+};
 
 const SCALARS: Record<string, string> = {
   ...PYTHON_SCALARS,
@@ -135,22 +138,33 @@ const SANDBOX_TYPE = "sandbox.Sandbox";
 
 const SANDBOX_ATTRIBUTE = "sandbox";
 
-const PARSE_HOOKS: { name: string; type: string; invalid: string; expected: string }[] = [
-  { name: "structure_str", type: "str", invalid: "not isinstance(value, str)", expected: "a string" },
-  {
-    name: "structure_int",
-    type: "int",
-    invalid: "isinstance(value, bool) or not isinstance(value, int)",
-    expected: "an integer",
-  },
-  {
-    name: "structure_float",
-    type: "float",
-    invalid: "isinstance(value, bool) or not isinstance(value, (int, float))",
-    expected: "a number",
-  },
-  { name: "structure_bool", type: "bool", invalid: "not isinstance(value, bool)", expected: "a boolean" },
-];
+const PARSE_HOOKS: { name: string; type: string; invalid: string; expected: string }[] =
+  [
+    {
+      name: "structure_str",
+      type: "str",
+      invalid: "not isinstance(value, str)",
+      expected: "a string",
+    },
+    {
+      name: "structure_int",
+      type: "int",
+      invalid: "isinstance(value, bool) or not isinstance(value, int)",
+      expected: "an integer",
+    },
+    {
+      name: "structure_float",
+      type: "float",
+      invalid: "isinstance(value, bool) or not isinstance(value, (int, float))",
+      expected: "a number",
+    },
+    {
+      name: "structure_bool",
+      type: "bool",
+      invalid: "not isinstance(value, bool)",
+      expected: "a boolean",
+    },
+  ];
 
 const PARSED_MODELS = new WeakMap<Program, Set<Model>>();
 
@@ -164,10 +178,16 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     path: specPath(context.emitterOutputDir, module, "__init__.py"),
     content: render({ program, imports: new Map(), module }, declarations),
   }));
-  const tools = [...modules.values()].flatMap((declarations) => declarations.interfaces);
+  const tools = [...modules.values()].flatMap(
+    (declarations) => declarations.interfaces,
+  );
   if (tools.length) {
     if (modules.has(TOOL_MODULE)) {
-      reportDiagnostic(program, { code: "duplicate-module", format: { name: TOOL_MODULE }, target: tools[0] });
+      reportDiagnostic(program, {
+        code: "duplicate-module",
+        format: { name: TOOL_MODULE },
+        target: tools[0],
+      });
     }
     files.push({
       path: specPath(context.emitterOutputDir, TOOL_MODULE, "__init__.py"),
@@ -175,8 +195,12 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     });
   }
   const runtime: { file: string; blocks: (ctx: Context) => string[] }[] = [
-    ...(parsedModels(program).size ? [{ file: CATTRS_FILE, blocks: renderParseRuntime }] : []),
-    ...(tools.length ? [{ file: TOOL_FILE, blocks: (ctx: Context) => [renderBaseTool(ctx)] }] : []),
+    ...(parsedModels(program).size
+      ? [{ file: CATTRS_FILE, blocks: renderParseRuntime }]
+      : []),
+    ...(tools.length
+      ? [{ file: TOOL_FILE, blocks: (ctx: Context) => [renderBaseTool(ctx)] }]
+      : []),
   ];
   if (getParseError(program) !== undefined && runtime.length) {
     if (modules.has(RUNTIME_MODULE)) {
@@ -189,7 +213,10 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     files.push(
       {
         path: specPath(context.emitterOutputDir, RUNTIME_MODULE, "__init__.py"),
-        content: renderModule({ program, imports: new Map(), module: RUNTIME_MODULE }, []),
+        content: renderModule(
+          { program, imports: new Map(), module: RUNTIME_MODULE },
+          [],
+        ),
       },
       ...runtime.map(({ file, blocks }) => {
         const ctx: Context = { program, imports: new Map(), module: RUNTIME_MODULE };
@@ -204,9 +231,20 @@ export async function $onEmit(context: EmitContext): Promise<void> {
   for (const file of files) await emitFile(program, file);
 }
 
-function render(ctx: Context, { enums, unions, models, scalars, interfaces }: Declarations): string {
+function render(
+  ctx: Context,
+  { enums, unions, models, scalars, interfaces }: Declarations,
+): string {
   const blocks = [
-    ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))),
+    ...enums.map((type) =>
+      renderEnum(
+        ctx,
+        type.name,
+        getDoc(ctx.program, type),
+        enumMembers(ctx, type),
+        enumBases(ctx, type),
+      ),
+    ),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
     ...orderModels(models).flatMap((model) => [
@@ -260,9 +298,12 @@ function collect(ctx: Context): Map<string, Declarations> {
     ) {
       continue;
     }
-    for (const segment of modulePath(ownModule(ctx.program, path))) checkIdentifier(ctx, segment, script);
+    for (const segment of modulePath(ownModule(ctx.program, path)))
+      checkIdentifier(ctx, segment, script);
   }
-  const declare = (type: Enum | Union | Model | Scalar | Interface): Declarations | undefined => {
+  const declare = (
+    type: Enum | Union | Model | Scalar | Interface,
+  ): Declarations | undefined => {
     if (
       !isNamed(type) ||
       !type.namespace ||
@@ -275,7 +316,11 @@ function collect(ctx: Context): Map<string, Declarations> {
     const module = sourceOf(ctx.program, type).module;
     const seen = names.get(module) ?? new Set<string>();
     if (seen.has(type.name)) {
-      reportDiagnostic(ctx.program, { code: "duplicate-name", format: { name: type.name }, target: type });
+      reportDiagnostic(ctx.program, {
+        code: "duplicate-name",
+        format: { name: type.name },
+        target: type,
+      });
     }
     seen.add(type.name);
     names.set(module, seen);
@@ -288,18 +333,24 @@ function collect(ctx: Context): Map<string, Declarations> {
     ctx.program.getGlobalNamespaceType(),
     {
       enum: (type) => {
-        if (getPythonType(ctx.program, type) === undefined) declare(type)?.enums.push(type);
+        if (getPythonType(ctx.program, type) === undefined)
+          declare(type)?.enums.push(type);
       },
       union: (type) => {
         if (isNamed(type)) declare(type)?.unions.push(type);
       },
       model: (type) => {
-        if (!isArrayModelType(type) && !isRecordModelType(type) && getPythonType(ctx.program, type) === undefined) {
+        if (
+          !isArrayModelType(type) &&
+          !isRecordModelType(type) &&
+          getPythonType(ctx.program, type) === undefined
+        ) {
           declare(type)?.models.push(type);
         }
       },
       scalar: (type) => {
-        if (getPythonType(ctx.program, type) === undefined) declare(type)?.scalars.push(type);
+        if (getPythonType(ctx.program, type) === undefined)
+          declare(type)?.scalars.push(type);
       },
       interface: (type) => {
         if (!isTemplateDeclaration(type)) declare(type)?.interfaces.push(type);
@@ -326,7 +377,11 @@ function isNamed<T extends { name?: string }>(type: T): type is T & { name: stri
 }
 
 function inTypeSpecNamespace(namespace: Namespace): boolean {
-  for (let current: Namespace | undefined = namespace; current; current = current.namespace) {
+  for (
+    let current: Namespace | undefined = namespace;
+    current;
+    current = current.namespace
+  ) {
     if (isStdNamespace(current)) return true;
   }
   return false;
@@ -337,10 +392,20 @@ function orderModels(models: Model[]): Model[] {
   const ordered = new Set<Model>();
   const visiting = new Set<Model>();
   const visit = (type: Type): void => {
-    if (type.kind === "Union") return type.variants.forEach((variant) => visit(variant.type));
-    if (type.kind === "Tuple") return type.values.forEach(visit);
+    if (type.kind === "Union") {
+      type.variants.forEach((variant) => {
+        visit(variant.type);
+      });
+      return;
+    }
+    if (type.kind === "Tuple") {
+      type.values.forEach(visit);
+      return;
+    }
     if (type.kind !== "Model") return;
-    type.templateMapper?.args.forEach((arg) => arg.entityKind === "Type" && visit(arg));
+    type.templateMapper?.args.forEach((arg) => {
+      if (arg.entityKind === "Type") visit(arg);
+    });
     const model = byName.get(type.name);
     if (!model || ordered.has(model) || visiting.has(model)) return;
     visiting.add(model);
@@ -376,11 +441,14 @@ function renderModel(ctx: Context, model: Model): string {
   const name = `${model.name}${typeParameters(ctx, model)}`;
   const bases = [
     ...(model.baseModel ? [pyType(ctx, model.baseModel)] : []),
-    ...(isErrorModel(ctx.program, model) && !(model.baseModel && isErrorModel(ctx.program, model.baseModel))
+    ...(isErrorModel(ctx.program, model) &&
+    !(model.baseModel && isErrorModel(ctx.program, model.baseModel))
       ? ["Exception"]
       : []),
   ];
-  const header = bases.length ? `class ${name}(${bases.join(", ")}):` : `class ${name}:`;
+  const header = bases.length
+    ? `class ${name}(${bases.join(", ")}):`
+    : `class ${name}:`;
   return `@dataclass(kw_only=True)\n${renderClass(header, body)}`;
 }
 
@@ -394,7 +462,11 @@ function checkParseError(program: Program): void {
     errors.indexer.value.kind === "Scalar" &&
     errors.indexer.value.name === "string";
   if (!isErrorModel(program, error) || !isStrings) {
-    reportDiagnostic(program, { code: "invalid-parse-error", format: { name: error.name }, target: error });
+    reportDiagnostic(program, {
+      code: "invalid-parse-error",
+      format: { name: error.name },
+      target: error,
+    });
   }
   for (const duplicate of duplicates) {
     reportDiagnostic(program, {
@@ -407,7 +479,9 @@ function checkParseError(program: Program): void {
 }
 
 function spreadInput(operation: Operation): Model | undefined {
-  const spreads = operation.parameters.sourceModels.filter((source) => source.usage === "spread");
+  const spreads = operation.parameters.sourceModels.filter(
+    (source) => source.usage === "spread",
+  );
   return spreads.length === 1 ? spreads[0].model : undefined;
 }
 
@@ -492,8 +566,10 @@ function stringScalars(program: Program, models: Set<Model>): string[] {
 }
 
 function leafTypes(type: Type): Type[] {
-  if (type.kind === "Model" && isArrayModelType(type)) return leafTypes(type.indexer.value);
-  if (type.kind === "Union") return [...type.variants.values()].flatMap((variant) => leafTypes(variant.type));
+  if (type.kind === "Model" && isArrayModelType(type))
+    return leafTypes(type.indexer.value);
+  if (type.kind === "Union")
+    return [...type.variants.values()].flatMap((variant) => leafTypes(variant.type));
   return [type];
 }
 
@@ -515,7 +591,8 @@ function primitiveHooks(program: Program, models: Set<Model>): typeof PARSE_HOOK
   for (const model of models) {
     for (const property of allProperties(model)) {
       for (const leaf of leafTypes(property.type)) {
-        if (leaf.kind !== "Scalar" || getPythonType(program, leaf) !== undefined) continue;
+        if (leaf.kind !== "Scalar" || getPythonType(program, leaf) !== undefined)
+          continue;
         const name = scalarBase(leaf, Object.keys(SCALARS));
         if (name !== undefined) types.add(SCALARS[name]);
       }
@@ -525,7 +602,9 @@ function primitiveHooks(program: Program, models: Set<Model>): typeof PARSE_HOOK
 }
 
 function hasList(models: Set<Model>): boolean {
-  return [...models].some((model) => allProperties(model).some((property) => isArray(property)));
+  return [...models].some((model) =>
+    allProperties(model).some((property) => isArray(property)),
+  );
 }
 
 function renderParseRuntime(ctx: Context): string[] {
@@ -598,7 +677,9 @@ function renderConverterFactory(ctx: Context, model: Model): string[] {
       "    built: Converter = Converter(forbid_extra_keys=True)",
       ...(parsed
         ? [
-            ...hooks.map(({ name, type }) => `    built.register_structure_hook(${type}, ${name})`),
+            ...hooks.map(
+              ({ name, type }) => `    built.register_structure_hook(${type}, ${name})`,
+            ),
             ...strings.map((python) => {
               const name = importPython(ctx, python);
               return `    built.register_structure_hook(${name}, lambda value, kind: ${name}(structure_str(value, str)))`;
@@ -606,10 +687,15 @@ function renderConverterFactory(ctx: Context, model: Model): string[] {
           ]
         : []),
       ...(unstructured
-        ? strings.map((python) => `    built.register_unstructure_hook(${importPython(ctx, python)}, str)`)
+        ? strings.map(
+            (python) =>
+              `    built.register_unstructure_hook(${importPython(ctx, python)}, str)`,
+          )
         : []),
       ...(list
-        ? [`    built.register_structure_hook_factory(lambda kind: get_origin(kind) is list, ${STRUCTURE_LIST})`]
+        ? [
+            `    built.register_structure_hook_factory(lambda kind: get_origin(kind) is list, ${STRUCTURE_LIST})`,
+          ]
         : []),
       "    return built",
     ].join("\n"),
@@ -617,7 +703,8 @@ function renderConverterFactory(ctx: Context, model: Model): string[] {
 }
 
 function renderConverter(ctx: Context, model: Model): string[] {
-  const converted = parsedModels(ctx.program).has(model) || unstructuredModels(ctx.program).has(model);
+  const converted =
+    parsedModels(ctx.program).has(model) || unstructuredModels(ctx.program).has(model);
   if (getParseError(ctx.program) === undefined || !converted) return [];
   addImport(ctx, "typing", "ClassVar");
   addImport(ctx, "cattrs", "Converter");
@@ -646,7 +733,8 @@ function renderParse(ctx: Context, model: Model): string[] {
 function renderUnstructure(ctx: Context, model: Model): string[] {
   const models = unstructuredModels(ctx.program);
   const inherited = model.baseModel !== undefined && models.has(model.baseModel);
-  if (getParseError(ctx.program) === undefined || !models.has(model) || inherited) return [];
+  if (getParseError(ctx.program) === undefined || !models.has(model) || inherited)
+    return [];
   addImport(ctx, "typing", "Self");
   addImport(ctx, "typing", "cast");
   return [
@@ -660,25 +748,36 @@ function renderBounds(ctx: Context, model: Model): string[] {
   const bounded = (type: Model): ModelProperty[] =>
     [...type.properties.values()].filter(
       (property) =>
-        getMinValue(ctx.program, property) !== undefined || getMaxValue(ctx.program, property) !== undefined,
+        getMinValue(ctx.program, property) !== undefined ||
+        getMaxValue(ctx.program, property) !== undefined,
     );
   const checks = bounded(model).flatMap((property) => {
     const { name } = property;
-    const guard = property.optional && !property.defaultValue ? `self.${name} is not None and ` : "";
+    const guard =
+      property.optional && !property.defaultValue
+        ? `self.${name} is not None and `
+        : "";
     const min = getMinValue(ctx.program, property);
     const max = getMaxValue(ctx.program, property);
     return [
       ...(min === undefined
         ? []
-        : [`        if ${guard}self.${name} < ${min}:`, `            raise ValueError("${name} must be at least ${min}")`]),
+        : [
+            `        if ${guard}self.${name} < ${min}:`,
+            `            raise ValueError("${name} must be at least ${min}")`,
+          ]),
       ...(max === undefined
         ? []
-        : [`        if ${guard}self.${name} > ${max}:`, `            raise ValueError("${name} must be at most ${max}")`]),
+        : [
+            `        if ${guard}self.${name} > ${max}:`,
+            `            raise ValueError("${name} must be at most ${max}")`,
+          ]),
     ];
   });
   if (!checks.length) return [];
   let inherited = false;
-  for (let base = model.baseModel; base && !inherited; base = base.baseModel) inherited = bounded(base).length > 0;
+  for (let base = model.baseModel; base && !inherited; base = base.baseModel)
+    inherited = bounded(base).length > 0;
   addImport(ctx, "typing", "Self");
   if (inherited) addImport(ctx, "typing", "override");
   return [
@@ -693,13 +792,17 @@ function renderBounds(ctx: Context, model: Model): string[] {
 function renderInterface(ctx: Context, type: Interface): string[] {
   addImport(ctx, "abc", "abstractmethod");
   addImport(ctx, "typing", "Self");
-  const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, operation) ?? []);
+  const specs = [...type.operations.values()].flatMap(
+    (operation) => operationSpec(ctx, operation) ?? [],
+  );
   const based = specs.length > 0 && getParseError(ctx.program) !== undefined;
   if (based) {
     importRuntime(ctx, TOOL_FILE, BASE_TOOL);
     addImport(ctx, "typing", "override");
   } else addImport(ctx, "abc", "ABC");
-  const base = based ? `${BASE_TOOL}[${opEnum(type)}, ${outputUnion(ctx, specs)}]` : "ABC";
+  const base = based
+    ? `${BASE_TOOL}[${opEnum(type)}, ${outputUnion(ctx, specs)}]`
+    : "ABC";
   const checked = specs.filter((spec) => spec.fields.length > 0);
   const sandbox = checked.length ? importPython(ctx, SANDBOX_TYPE) : undefined;
   const body = [
@@ -766,13 +869,24 @@ function renderErrors(ctx: Context, specs: OperationSpec[]): string[] {
   if (!specs.length || parseError === undefined) return [];
   addImport(ctx, "typing", "ClassVar");
   const raised = specs.flatMap((spec) =>
-    returnVariants(spec.operation).filter((variant) => isErrorModel(ctx.program, variant)),
+    returnVariants(spec.operation).filter((variant) =>
+      isErrorModel(ctx.program, variant),
+    ),
   );
-  const errors = [...new Set([...raised, parseError])].map((error) => pyType(ctx, error));
-  return ["", `    ${ERRORS}: ClassVar[tuple[type[Exception], ...]] = (${errors.map((error) => `${error},`).join(" ")})`];
+  const errors = [...new Set([...raised, parseError])].map((error) =>
+    pyType(ctx, error),
+  );
+  return [
+    "",
+    `    ${ERRORS}: ClassVar[tuple[type[Exception], ...]] = (${errors.map((error) => `${error},`).join(" ")})`,
+  ];
 }
 
-function renderDispatch(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {
+function renderDispatch(
+  ctx: Context,
+  type: Interface,
+  specs: OperationSpec[],
+): string[] {
   if (!specs.length || getParseError(ctx.program) === undefined) return [];
   return [
     "",
@@ -800,9 +914,15 @@ function outputUnion(ctx: Context, specs: OperationSpec[]): string {
   return [...new Set(specs.map((spec) => pyType(ctx, spec.output)))].join(" | ");
 }
 
-function renderMessageSchema(ctx: Context, specs: OperationSpec[], based: boolean): string[] {
+function renderMessageSchema(
+  ctx: Context,
+  specs: OperationSpec[],
+  based: boolean,
+): string[] {
   addImport(ctx, "typing", "Any");
-  const tools = specs.map(({ operation, input }) => toolDefinition(ctx.program, operation, input));
+  const tools = specs.map(({ operation, input }) =>
+    toolDefinition(ctx.program, operation, input),
+  );
   return [
     "",
     "    @staticmethod",
@@ -830,7 +950,11 @@ function opEnum(type: Interface): string {
   return `${type.name}Op`;
 }
 
-function renderOperations(ctx: Context, type: Interface, specs: OperationSpec[]): string {
+function renderOperations(
+  ctx: Context,
+  type: Interface,
+  specs: OperationSpec[],
+): string {
   return renderEnum(
     ctx,
     opEnum(type),
@@ -850,9 +974,17 @@ function renderTools(ctx: Context, interfaces: Interface[]): string {
   const seen = new Set<string>();
   const body = interfaces.flatMap((type) => {
     const name = constantName(type.name);
-    if (seen.has(name)) reportDiagnostic(ctx.program, { code: "duplicate-name", format: { name }, target: type });
+    if (seen.has(name))
+      reportDiagnostic(ctx.program, {
+        code: "duplicate-name",
+        format: { name },
+        target: type,
+      });
     seen.add(name);
-    return [`    ${name} = ${named(ctx, type, type.name)}`, ...docLines(getDoc(ctx.program, type))];
+    return [
+      `    ${name} = ${named(ctx, type, type.name)}`,
+      ...docLines(getDoc(ctx.program, type)),
+    ];
   });
   return renderModule(ctx, [renderClass(`class ${TOOL_ENUM}(Enum):`, body)]);
 }
@@ -862,16 +994,23 @@ function isGlob(program: Program, property: ModelProperty): boolean {
   return type.kind === "Scalar" && getPythonType(program, type) === GLOB_TYPE;
 }
 
-function renderOpAccess(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {
+function renderOpAccess(
+  ctx: Context,
+  type: Interface,
+  specs: OperationSpec[],
+): string[] {
   const access = importPython(ctx, ACCESS_TYPE);
-  const fieldAccess = specs.map((spec) => `dict[${named(ctx, spec.input, fieldEnum(spec.input))}, ${access}]`);
+  const fieldAccess = specs.map(
+    (spec) => `dict[${named(ctx, spec.input, fieldEnum(spec.input))}, ${access}]`,
+  );
   return [
     "",
     "    @staticmethod",
     `    def access() -> dict[${opEnum(type)}, ${[...new Set(fieldAccess)].join(" | ")}]:`,
     "        return {",
     ...specs.map(
-      (spec) => `            ${opEnum(type)}.${constantName(spec.operation.name)}: ${pyType(ctx, spec.input)}.access(),`,
+      (spec) =>
+        `            ${opEnum(type)}.${constantName(spec.operation.name)}: ${pyType(ctx, spec.input)}.access(),`,
     ),
     "        }",
   ];
@@ -911,14 +1050,26 @@ function renderCheck(ctx: Context, type: Interface, spec: OperationSpec): string
 
 function operationSpec(ctx: Context, operation: Operation): OperationSpec | undefined {
   const input = spreadInput(operation);
-  const outputs = returnVariants(operation).filter((variant) => !isErrorModel(ctx.program, variant));
-  if (!input?.name || input.properties.size !== operation.parameters.properties.size || outputs.length !== 1) {
-    reportDiagnostic(ctx.program, { code: "unsupported-operation", format: { name: operation.name }, target: operation });
+  const outputs = returnVariants(operation).filter(
+    (variant) => !isErrorModel(ctx.program, variant),
+  );
+  if (
+    !input?.name ||
+    input.properties.size !== operation.parameters.properties.size ||
+    outputs.length !== 1
+  ) {
+    reportDiagnostic(ctx.program, {
+      code: "unsupported-operation",
+      format: { name: operation.name },
+      target: operation,
+    });
     return undefined;
   }
   const fields = [...input.properties.values()].flatMap((property) => {
     const effect = getEffect(ctx.program, property);
-    return effect === undefined || isGlob(ctx.program, property) ? [] : [{ property, effect }];
+    return effect === undefined || isGlob(ctx.program, property)
+      ? []
+      : [{ property, effect }];
   });
   return { operation, input, output: outputs[0], fields };
 }
@@ -926,15 +1077,25 @@ function operationSpec(ctx: Context, operation: Operation): OperationSpec | unde
 function renderPrint(ctx: Context, model: Model, template: string): string[] {
   addImport(ctx, "typing", "Self");
   addImport(ctx, "typing", "override");
-  const formatted = [...template.matchAll(PRINT_TOKENS)].some(([, name]) => name !== undefined);
-  const text = pyPrimitive(template).replace(PRINT_TOKENS, (token: string, name?: string) => {
-    if (name === undefined) return formatted ? token : token[0];
-    const property = model.properties.get(name);
-    return property !== undefined && isArray(property)
-      ? `{', '.join(str(item) for item in self.${name})}`
-      : `{self.${name}}`;
-  });
-  return ["", "    @override", "    def __str__(self: Self) -> str:", `        return ${formatted ? "f" : ""}${text}`];
+  const formatted = [...template.matchAll(PRINT_TOKENS)].some(
+    ([, name]) => name !== undefined,
+  );
+  const text = pyPrimitive(template).replace(
+    PRINT_TOKENS,
+    (token: string, name?: string) => {
+      if (name === undefined) return formatted ? token : token[0];
+      const property = model.properties.get(name);
+      return property !== undefined && isArray(property)
+        ? `{', '.join(str(item) for item in self.${name})}`
+        : `{self.${name}}`;
+    },
+  );
+  return [
+    "",
+    "    @override",
+    "    def __str__(self: Self) -> str:",
+    `        return ${formatted ? "f" : ""}${text}`,
+  ];
 }
 
 function renderField(ctx: Context, property: ModelProperty): string[] {
@@ -964,7 +1125,9 @@ function typeParameters(ctx: Context, type: Model | Union): string {
     checkIdentifier(ctx, node.id.sv, parameter);
     const bound = parameter.constraint?.type ?? parameter.constraint?.valueType;
     const constraint = bound ? `: ${pyType(ctx, bound)}` : "";
-    const fallback = parameter.default ? ` = ${pyArgument(ctx, parameter.default)}` : "";
+    const fallback = parameter.default
+      ? ` = ${pyArgument(ctx, parameter.default)}`
+      : "";
     return `${node.id.sv}${constraint}${fallback}`;
   });
   return `[${parameters.join(", ")}]`;
@@ -983,7 +1146,8 @@ function pyType(ctx: Context, type: Type): string {
     case "Scalar": {
       const python = getPythonType(ctx.program, type);
       if (python !== undefined) return importPython(ctx, python);
-      if (!type.namespace || !isStdNamespace(type.namespace)) return named(ctx, type, type.name);
+      if (!type.namespace || !isStdNamespace(type.namespace))
+        return named(ctx, type, type.name);
       const name = scalarBase(type, Object.keys(SCALARS));
       if (name !== undefined) return importScalar(ctx, SCALARS[name]);
       break;
@@ -992,7 +1156,8 @@ function pyType(ctx: Context, type: Type): string {
       const python = getPythonType(ctx.program, type);
       if (python !== undefined) return importPython(ctx, python);
       if (isArrayModelType(type)) return `list[${pyType(ctx, type.indexer.value)}]`;
-      if (isRecordModelType(type)) return `dict[str, ${pyType(ctx, type.indexer.value)}]`;
+      if (isRecordModelType(type))
+        return `dict[str, ${pyType(ctx, type.indexer.value)}]`;
       if (!type.name) return anonymous(ctx.program, type);
       if (!isTemplateInstance(type)) return named(ctx, type, type.name);
       if (type.namespace && !inTypeSpecNamespace(type.namespace)) {
@@ -1015,7 +1180,9 @@ function pyType(ctx: Context, type: Type): string {
     case "Union": {
       if (type.name) {
         const name = named(ctx, type, type.name);
-        return isTemplateInstance(type) ? pyInstance(ctx, name, type.templateMapper) : name;
+        return isTemplateInstance(type)
+          ? pyInstance(ctx, name, type.templateMapper)
+          : name;
       }
       const variants = [...type.variants.values()].map((v) => v.type);
       if (variants.every(isLiteral)) return anonymous(ctx.program, type);
@@ -1054,19 +1221,30 @@ function pyValue(ctx: Context, value: Value): string | undefined {
 function pyDefault(ctx: Context, property: ModelProperty, value: Value): string {
   const python = pyValue(ctx, value);
   if (python === undefined) {
-    reportDiagnostic(ctx.program, { code: "unsupported-default", format: { name: property.name }, target: property });
+    reportDiagnostic(ctx.program, {
+      code: "unsupported-default",
+      format: { name: property.name },
+      target: property,
+    });
     return "None";
   }
   const type = property.type;
   if (type.kind === "Union" && type.name) {
-    const member = unionEnumMembers(ctx, type)?.find((m) => pyPrimitive(m.value) === python);
+    const member = unionEnumMembers(ctx, type)?.find(
+      (m) => pyPrimitive(m.value) === python,
+    );
     if (member) return `${named(ctx, type, type.name)}.${member.name}`;
   }
   return python;
 }
 
 function isLiteral(type: Type): type is LiteralType {
-  return type.kind === "String" || type.kind === "Number" || type.kind === "Boolean" || type.kind === "EnumMember";
+  return (
+    type.kind === "String" ||
+    type.kind === "Number" ||
+    type.kind === "Boolean" ||
+    type.kind === "EnumMember"
+  );
 }
 
 function importScalar(ctx: Context, python: string): string {

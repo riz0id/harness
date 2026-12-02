@@ -30,7 +30,9 @@ export const $lib = createTypeSpecLibrary({
     },
     "flag-default": {
       severity: "error",
-      messages: { default: paramMessage`Boolean option '${"name"}' must default to false.` },
+      messages: {
+        default: paramMessage`Boolean option '${"name"}' must default to false.`,
+      },
     },
     "ambiguous-positionals": {
       severity: "error",
@@ -57,8 +59,12 @@ export const $lib = createTypeSpecLibrary({
     command: { description: "Name of the command a model is the grammar of." },
     longName: { description: "Long names of the option a model property declares." },
     shortName: { description: "Short names of the option a model property declares." },
-    switch: { description: "Names that turn the option a model property declares on and off." },
-    unless: { description: "Options that replace the positional a model property declares." },
+    switch: {
+      description: "Names that turn the option a model property declares on and off.",
+    },
+    unless: {
+      description: "Options that replace the positional a model property declares.",
+    },
   },
 });
 

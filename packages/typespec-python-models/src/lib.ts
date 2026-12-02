@@ -25,23 +25,33 @@ export const $lib = createTypeSpecLibrary({
     },
     "duplicate-name": {
       severity: "error",
-      messages: { default: paramMessage`Python name '${"name"}' is declared more than once.` },
+      messages: {
+        default: paramMessage`Python name '${"name"}' is declared more than once.`,
+      },
     },
     "duplicate-module": {
       severity: "error",
-      messages: { default: paramMessage`Python module '${"name"}' is generated from more than one file.` },
+      messages: {
+        default: paramMessage`Python module '${"name"}' is generated from more than one file.`,
+      },
     },
     "unsupported-default": {
       severity: "error",
-      messages: { default: paramMessage`Default value of '${"name"}' cannot be emitted as Python.` },
+      messages: {
+        default: paramMessage`Default value of '${"name"}' cannot be emitted as Python.`,
+      },
     },
     "invalid-print-template": {
       severity: "error",
-      messages: { default: paramMessage`Print template '${"template"}' has an unmatched brace.` },
+      messages: {
+        default: paramMessage`Print template '${"template"}' has an unmatched brace.`,
+      },
     },
     "unknown-print-field": {
       severity: "error",
-      messages: { default: paramMessage`Print template names unknown field '${"name"}'.` },
+      messages: {
+        default: paramMessage`Print template names unknown field '${"name"}'.`,
+      },
     },
     "unsupported-operation": {
       severity: "error",
@@ -51,16 +61,22 @@ export const $lib = createTypeSpecLibrary({
     },
     "invalid-python-type": {
       severity: "error",
-      messages: { default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.` },
+      messages: {
+        default: paramMessage`Python type '${"name"}' must be a dotted path such as 'module.Name'.`,
+      },
     },
     "recursive-model": {
       severity: "error",
-      messages: { default: paramMessage`Model '${"name"}' refers to itself, so its JSON schema cannot be inlined.` },
+      messages: {
+        default: paramMessage`Model '${"name"}' refers to itself, so its JSON schema cannot be inlined.`,
+      },
     },
   },
   state: {
     print: { description: "Template rendered by the generated __str__ of a model." },
-    parseError: { description: "The error model that generated parsers raise for an invalid input." },
+    parseError: {
+      description: "The error model that generated parsers raise for an invalid input.",
+    },
   },
 });
 

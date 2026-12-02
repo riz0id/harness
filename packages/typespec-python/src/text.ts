@@ -15,7 +15,9 @@ export function docLines(doc: string | undefined, indent = "    "): string[] {
   if (!doc) return [];
   let text = doc.replaceAll("\\", "\\\\").replaceAll('"""', '\\"""');
   if (text.endsWith('"')) text = `${text.slice(0, -1)}\\"`;
-  const lines = text.split("\n").map((line, i) => (i && line ? `${indent}${line}` : line));
+  const lines = text
+    .split("\n")
+    .map((line, i) => (i && line ? `${indent}${line}` : line));
   return [`${indent}"""${lines.join("\n")}"""`];
 }
 

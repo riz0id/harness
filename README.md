@@ -1,20 +1,54 @@
+[commands]: packages/commands
+[harness]: packages/harness
+[model-io]: packages/model-io/README.md
+[sandbox]: packages/sandbox/README.md
+[tool-io]: packages/tool-io/README.md
+[typespec-python]: packages/typespec-python
+[typespec-python-cli]: packages/typespec-python-cli
+[typespec-python-models]: packages/typespec-python-models/README.md
+
 # `llm-harness`
 
 An LLM agent harness in Python.
 
 ## Packages
 
-- [`model-io`](packages/model-io/README.md): a single streaming exchange with the Messages API.
-- [`sandbox`](packages/sandbox/README.md): dynamic sandboxing of agent filesystem access.
-- [`tool-io`](packages/tool-io/README.md): management of MCP tool calls made by a model.
-- [`typespec-python-models`](packages/typespec-python-models/README.md): a TypeSpec emitter for Python dataclasses.
+- [`commands`][commands]: command line grammars, generated from TypeSpec by [`typespec-python-cli`][typespec-python-cli].
+- [`harness`][harness]: the LLM agent, built on [`model-io`][model-io], [`sandbox`][sandbox] and [`tool-io`][tool-io].
+- [`model-io`][model-io]: a single streaming exchange with the Messages API.
+- [`sandbox`][sandbox]: dynamic sandboxing of agent filesystem access.
+- [`tool-io`][tool-io]: management of MCP tool calls made by a model.
+- [`typespec-python`][typespec-python]: shared TypeSpec helpers for the Python emitters.
+- [`typespec-python-cli`][typespec-python-cli]: a TypeSpec emitter for flat command line grammars.
+- [`typespec-python-models`][typespec-python-models]: a TypeSpec emitter for Python dataclasses.
+
+Solid arrows are package dependencies, and dashed arrows are code generation. Each arrow points from what is used to what uses it.
 
 ```mermaid
 flowchart BT
-  sandbox["sandbox"] --> tool_io["tool-io"]
-  sandbox --> model_io["model-io"]
-  typespec_python_models["typespec-python-models"] --> tool_io
-  typespec_python_models --> sandbox
+  subgraph python["Python packages"]
+    model_io["model-io"]
+    sandbox["sandbox"]
+    tool_io["tool-io"]
+    commands["commands"]
+    harness["harness"]
+  end
+  subgraph typespec["TypeSpec emitters"]
+    typespec_python["typespec-python"]
+    typespec_python_models["typespec-python-models"]
+    typespec_python_cli["typespec-python-cli"]
+  end
+  model_io --> harness
+  sandbox --> tool_io
+  sandbox --> commands
+  sandbox --> harness
+  tool_io --> harness
+  typespec_python --> typespec_python_models
+  typespec_python --> typespec_python_cli
+  typespec_python_models ~~~ typespec_python_cli
+  typespec_python_models -.->|generates| sandbox
+  typespec_python_models -.->|generates| tool_io
+  typespec_python_cli -.->|generates| commands
 ```
 
 ## Development

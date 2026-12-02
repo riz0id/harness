@@ -1,4 +1,12 @@
-import type { DecoratorContext, Enum, EnumValue, Model, ModelProperty, Program, Scalar } from "@typespec/compiler";
+import type {
+  DecoratorContext,
+  Enum,
+  EnumValue,
+  Model,
+  ModelProperty,
+  Program,
+  Scalar,
+} from "@typespec/compiler";
 import { setEffect, setPythonType } from "typespec-python";
 import { $lib, reportDiagnostic } from "./lib.js";
 
@@ -17,13 +25,25 @@ export const $decorators = {
   },
 };
 
-export function $print(context: DecoratorContext, target: Model, template: string): void {
+export function $print(
+  context: DecoratorContext,
+  target: Model,
+  template: string,
+): void {
   const at = context.getArgumentTarget(0) ?? context.decoratorTarget;
   for (const [token, name] of template.matchAll(PRINT_TOKENS)) {
     if (token === "{" || token === "}") {
-      reportDiagnostic(context.program, { code: "invalid-print-template", format: { template }, target: at });
+      reportDiagnostic(context.program, {
+        code: "invalid-print-template",
+        format: { template },
+        target: at,
+      });
     } else if (name !== undefined && !hasProperty(target, name)) {
-      reportDiagnostic(context.program, { code: "unknown-print-field", format: { name }, target: at });
+      reportDiagnostic(context.program, {
+        code: "unknown-print-field",
+        format: { name },
+        target: at,
+      });
     }
   }
   context.program.stateMap($lib.stateKeys.print).set(target, template);
@@ -33,7 +53,11 @@ export function getPrint(program: Program, model: Model): string | undefined {
   return program.stateMap($lib.stateKeys.print).get(model);
 }
 
-export function $pythonType(context: DecoratorContext, target: Scalar | Enum | Model, name: string): void {
+export function $pythonType(
+  context: DecoratorContext,
+  target: Scalar | Enum | Model,
+  name: string,
+): void {
   if (!PYTHON_TYPE.test(name)) {
     reportDiagnostic(context.program, {
       code: "invalid-python-type",
@@ -56,10 +80,17 @@ export function getParseError(program: Program): Model | undefined {
   return getParseErrors(program)[0];
 }
 
-export function $effect(context: DecoratorContext, target: ModelProperty, effect: EnumValue): void {
+export function $effect(
+  context: DecoratorContext,
+  target: ModelProperty,
+  effect: EnumValue,
+): void {
   setEffect(context.program, target, effect.value);
 }
 
 function hasProperty(model: Model | undefined, name: string): boolean {
-  return model !== undefined && (model.properties.has(name) || hasProperty(model.baseModel, name));
+  return (
+    model !== undefined &&
+    (model.properties.has(name) || hasProperty(model.baseModel, name))
+  );
 }

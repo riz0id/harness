@@ -1,14 +1,14 @@
 import {
-  getDoc,
   type BooleanLiteral,
   type Enum,
   type EnumMember,
+  getDoc,
   type NumericLiteral,
   type StringLiteral,
   type Type,
   type Union,
 } from "@typespec/compiler";
-import { addImport, checkIdentifier, type Context } from "./imports.js";
+import { addImport, type Context, checkIdentifier } from "./imports.js";
 import { importPython, named } from "./modules.js";
 import { constantName, docLines, pyPrimitive, renderClass } from "./text.js";
 import { getPythonType } from "./typespec.js";
@@ -42,7 +42,10 @@ export function renderEnum(
       return [`    ${m.name} = ${pyPrimitive(m.value)}`, ...docLines(m.doc)];
     }),
   ];
-  return renderClass(`class ${name}(${bases.length ? bases.join(", ") : inferred}):`, body);
+  return renderClass(
+    `class ${name}(${bases.length ? bases.join(", ") : inferred}):`,
+    body,
+  );
 }
 
 export function enumMembers(ctx: Context, type: Enum): EnumMemberSpec[] {
@@ -58,17 +61,28 @@ export function enumBases(ctx: Context, type: Enum): string[] {
   return (type.node?.members ?? []).flatMap((member) => {
     if (!("target" in member)) return [];
     const target = ctx.program.checker.getTypeForNode(member.target);
-    return target.kind === "Enum" && getPythonType(ctx.program, target) !== undefined ? [enumName(ctx, target)] : [];
+    return target.kind === "Enum" && getPythonType(ctx.program, target) !== undefined
+      ? [enumName(ctx, target)]
+      : [];
   });
 }
 
-export function unionEnumMembers(ctx: Context, union: Union): EnumMemberSpec[] | undefined {
+export function unionEnumMembers(
+  ctx: Context,
+  union: Union,
+): EnumMemberSpec[] | undefined {
   const members: EnumMemberSpec[] = [];
   for (const variant of union.variants.values()) {
     const type = variant.type;
-    if (type.kind !== "String" && !(type.kind === "Number" && type.numericValue.isInteger)) return undefined;
+    if (
+      type.kind !== "String" &&
+      !(type.kind === "Number" && type.numericValue.isInteger)
+    )
+      return undefined;
     members.push({
-      name: constantName(typeof variant.name === "string" ? variant.name : String(type.value)),
+      name: constantName(
+        typeof variant.name === "string" ? variant.name : String(type.value),
+      ),
       value: type.value,
       doc: getDoc(ctx.program, variant),
       target: variant,

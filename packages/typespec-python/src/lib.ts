@@ -5,7 +5,9 @@ export const $lib = createTypeSpecLibrary({
   diagnostics: {
     "invalid-identifier": {
       severity: "error",
-      messages: { default: paramMessage`'${"name"}' is not a valid Python identifier.` },
+      messages: {
+        default: paramMessage`'${"name"}' is not a valid Python identifier.`,
+      },
     },
     "missing-python-module": {
       severity: "error",
@@ -13,12 +15,20 @@ export const $lib = createTypeSpecLibrary({
     },
     "anonymous-type": {
       severity: "error",
-      messages: { default: paramMessage`Anonymous type '${"name"}' must be declared with a name.` },
+      messages: {
+        default: paramMessage`Anonymous type '${"name"}' must be declared with a name.`,
+      },
     },
   },
   state: {
-    pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
-    effect: { description: "Access that an input field needs to the path it names before an operation runs." },
+    pythonType: {
+      description:
+        "Dotted path of the Python type a scalar, enum, or message is emitted as.",
+    },
+    effect: {
+      description:
+        "Access that an input field needs to the path it names before an operation runs.",
+    },
   },
 });
 
