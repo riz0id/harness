@@ -2,8 +2,8 @@
 
 from enum import Enum
 
-from ..editor import Editor
-from ..terminal import Terminal
+from ..tools.editor import Editor
+from ..tools.terminal import Terminal
 
 
 class Tool(Enum):

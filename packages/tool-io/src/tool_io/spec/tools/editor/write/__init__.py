@@ -8,8 +8,8 @@ from typing import ClassVar, Self, cast, override
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
-from ..errors import InvalidInput
-from ..runtime.cattrs import describe, structure_str
+from ....errors import InvalidInput
+from ....runtime.cattrs import describe, structure_str
 
 
 class WriteInputField(StrEnum):

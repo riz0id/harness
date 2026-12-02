@@ -12,7 +12,7 @@ $ nix develop
 $ node_modules/.bin/tsp compile main.tsp --emit ./packages/typespec-python-models
 ```
 
-The output is a `spec/` Python package. The entry file becomes `spec/__init__.py`, and every other `.tsp` file becomes `spec/<file name>/__init__.py`.
+The output is a `spec/` Python package. The entry file becomes `spec/__init__.py`, and every other `.tsp` file becomes `spec/<path of the file from the entry file's directory, without .tsp>/__init__.py`.
 
 ## Development
 

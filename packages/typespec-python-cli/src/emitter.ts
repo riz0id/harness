@@ -2,7 +2,6 @@ import {
   emitFile,
   getDoc,
   getMinItems,
-  getSourceLocation,
   getTypeName,
   resolvePath,
   type EmitContext,
@@ -20,14 +19,12 @@ import {
   checkIdentifier,
   constantName,
   docLines,
-  entryFile,
   enumBases,
   enumMembers,
   enumName,
   getEffect,
   getPythonType,
   importPython,
-  moduleName,
   named,
   pyPrimitive,
   renderEnum,
@@ -139,8 +136,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
 }
 
 function moduleOf(program: Program, model: Model): string {
-  const path = getSourceLocation(model).file.path;
-  return path === entryFile(program) ? "" : moduleName(path);
+  return sourceOf(program, model).module;
 }
 
 function isEnumeration(type: Type): type is Enumeration {

@@ -7,8 +7,8 @@ from typing import ClassVar, Self, cast
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
-from ..errors import InvalidInput
-from ..runtime.cattrs import describe, structure_int
+from ...errors import InvalidInput
+from ...runtime.cattrs import describe, structure_int
 
 
 class SourceSpanField(StrEnum):

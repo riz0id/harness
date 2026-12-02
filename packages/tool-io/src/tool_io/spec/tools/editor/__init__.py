@@ -10,11 +10,11 @@ from typing import Any, ClassVar, Self
 from sandbox import Sandbox
 from sandbox.spec import Access
 
-from ..errors import InvalidInput, NotText, OutOfRangeError
-from ..read import ReadInput, ReadInputField, ReadResult
-from ..search import SearchError, SearchInput, SearchInputField, SearchResult
-from ..update import UpdateError, UpdateInput, UpdateInputField, UpdateResult
-from ..write import WriteError, WriteInput, WriteInputField, WriteResult
+from ...errors import InvalidInput, NotText, OutOfRangeError
+from .read import ReadInput, ReadInputField, ReadResult
+from .search import SearchError, SearchInput, SearchInputField, SearchResult
+from .update import UpdateError, UpdateInput, UpdateInputField, UpdateResult
+from .write import WriteError, WriteInput, WriteInputField, WriteResult
 
 
 class EditorOp(StrEnum):

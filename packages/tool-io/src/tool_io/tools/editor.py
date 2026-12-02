@@ -4,23 +4,28 @@ from typing import Self, override
 
 from sandbox import Access, Expansion
 
-import tool_io.spec.editor as Spec
+import tool_io.spec.tools.editor as Spec
 from tool_io.spec.errors import NotText, OutOfRangeError
-from tool_io.spec.read import ReadInput, ReadResult
-from tool_io.spec.search import (
+from tool_io.spec.tools.editor.read import ReadInput, ReadResult
+from tool_io.spec.tools.editor.search import (
     InvalidPatternError,
     SearchInput,
     SearchMatch,
     SearchResult,
 )
-from tool_io.spec.source_location import SourceLocation, SourceSpan
-from tool_io.spec.update import EmptyOldString, NoChange, UpdateInput, UpdateResult
-from tool_io.spec.write import (
+from tool_io.spec.tools.editor.update import (
+    EmptyOldString,
+    NoChange,
+    UpdateInput,
+    UpdateResult,
+)
+from tool_io.spec.tools.editor.write import (
     NotADirectory,
     PathTakenError,
     WriteInput,
     WriteResult,
 )
+from tool_io.spec.tools.source_location import SourceLocation, SourceSpan
 
 __all__: list[str] = ["Editor"]
 
@@ -36,11 +41,11 @@ def advance(location: SourceLocation, text: str) -> SourceLocation:
     offset.
 
     :param location: The location that *text* starts at.
-    :type location: ~tool_io.spec.source_location.SourceLocation
+    :type location: ~tool_io.spec.tools.source_location.SourceLocation
     :param text: The characters read from *location*.
     :type text: str
     :returns: The location one past the last character of *text*.
-    :rtype: ~tool_io.spec.source_location.SourceLocation
+    :rtype: ~tool_io.spec.tools.source_location.SourceLocation
     """
 
     newlines: int = text.count("\n")
@@ -64,9 +69,9 @@ class Editor(Spec.Editor):
         Read a range of text from a text file in the workspace of :attr:`sandbox`.
 
         :param arguments: The arguments of the call.
-        :type arguments: ~tool_io.spec.read.ReadInput
+        :type arguments: ~tool_io.spec.tools.editor.read.ReadInput
         :returns: The text read, with its range and whether it was cut short.
-        :rtype: ~tool_io.spec.read.ReadResult
+        :rtype: ~tool_io.spec.tools.editor.read.ReadResult
         :raises OSError: If the sandbox does not grant read access to the path, the
             file has more than one hard link, the operating system denies access, or
             no regular file exists at the path.
@@ -121,9 +126,9 @@ class Editor(Spec.Editor):
         Replace exact text in a text file in the workspace of :attr:`sandbox`.
 
         :param arguments: The arguments of the call.
-        :type arguments: ~tool_io.spec.update.UpdateInput
+        :type arguments: ~tool_io.spec.tools.editor.update.UpdateInput
         :returns: The path updated and the number of occurrences replaced.
-        :rtype: ~tool_io.spec.update.UpdateResult
+        :rtype: ~tool_io.spec.tools.editor.update.UpdateResult
         :raises OSError: If the sandbox does not grant write access to the path, the
             file has more than one hard link, the operating system denies access, or
             no regular file exists at the path.
@@ -176,9 +181,9 @@ class Editor(Spec.Editor):
         Any parent directories of the path that do not exist are created first.
 
         :param arguments: The arguments of the call.
-        :type arguments: ~tool_io.spec.write.WriteInput
+        :type arguments: ~tool_io.spec.tools.editor.write.WriteInput
         :returns: The path written.
-        :rtype: ~tool_io.spec.write.WriteResult
+        :rtype: ~tool_io.spec.tools.editor.write.WriteResult
         :raises OSError: If the sandbox does not grant write access to the path, the
             file has more than one hard link, the operating system denies access, or
             the symlinks of the path form a cycle.
@@ -217,12 +222,12 @@ class Editor(Spec.Editor):
         0. Files that are not valid UTF-8 text are skipped.
 
         :param arguments: The arguments of the call.
-        :type arguments: ~tool_io.spec.search.SearchInput
+        :type arguments: ~tool_io.spec.tools.editor.search.SearchInput
         :returns: The matches found, ordered by path, line, and position in the
             line, whether they were cut short at the limit, and the files
             skipped because the sandbox does not grant read access to them or
             they have more than one hard link.
-        :rtype: ~tool_io.spec.search.SearchResult
+        :rtype: ~tool_io.spec.tools.editor.search.SearchResult
         :raises OSError: If a file the glob matches is removed before it
             is searched.
         :raises InvalidPatternError: If the pattern is not a valid regular

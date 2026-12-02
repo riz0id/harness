@@ -9,9 +9,9 @@ from cattrs import BaseValidationError, Converter, transform_error
 from sandbox import Glob
 from sandbox.spec import Access
 
-from ..errors import InvalidInput
-from ..runtime.cattrs import describe, structure_bool, structure_int, structure_str
-from ..source_location import SourceLocation
+from ....errors import InvalidInput
+from ....runtime.cattrs import describe, structure_bool, structure_int, structure_str
+from ...source_location import SourceLocation
 
 
 class SearchInputField(StrEnum):

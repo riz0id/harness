@@ -8,9 +8,9 @@ from typing import ClassVar, Self, cast
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
-from ..errors import InvalidInput
-from ..runtime.cattrs import describe, structure_int, structure_str
-from ..source_location import SourceSpan
+from ....errors import InvalidInput
+from ....runtime.cattrs import describe, structure_int, structure_str
+from ...source_location import SourceSpan
 
 
 class ReadInputField(StrEnum):

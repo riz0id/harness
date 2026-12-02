@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import {
   emitFile,
-  getBaseFileName,
   getDirectoryPath,
   getDoc,
   getMaxValue,
   getMinValue,
+  getRelativePathFromDirectory,
   getSourceLocation,
   getTypeName,
   isArrayModelType,
@@ -160,7 +160,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
   checkParseError(program);
   const modules = collect({ program, imports: new Map(), module: "" });
   const files = [...modules].map(([module, declarations]) => ({
-    path: resolvePath(context.emitterOutputDir, "spec", ...(module ? [module] : []), "__init__.py"),
+    path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(module), "__init__.py"),
     content: render({ program, imports: new Map(), module }, declarations),
   }));
   const tools = [...modules.values()].flatMap((declarations) => declarations.interfaces);
@@ -169,7 +169,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
       reportDiagnostic(program, { code: "duplicate-module", format: { name: TOOL_MODULE }, target: tools[0] });
     }
     files.push({
-      path: resolvePath(context.emitterOutputDir, "spec", TOOL_MODULE, "__init__.py"),
+      path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(TOOL_MODULE), "__init__.py"),
       content: renderTools({ program, imports: new Map(), module: TOOL_MODULE }, tools),
     });
   }
@@ -184,11 +184,11 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     const runtime: Context = { program, imports: new Map(), module: RUNTIME_MODULE };
     files.push(
       {
-        path: resolvePath(context.emitterOutputDir, "spec", RUNTIME_MODULE, "__init__.py"),
+        path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), "__init__.py"),
         content: renderFile({ program, imports: new Map(), module: RUNTIME_MODULE }, []),
       },
       {
-        path: resolvePath(context.emitterOutputDir, "spec", RUNTIME_MODULE, `${CATTRS_FILE}.py`),
+        path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), `${CATTRS_FILE}.py`),
         content: renderFile(runtime, renderParseRuntime(runtime)),
       },
     );
@@ -218,13 +218,20 @@ function renderFile(ctx: Context, blocks: string[]): string {
 }
 
 function importRuntime(ctx: Context, name: string): void {
-  addImport(ctx, `${ctx.module ? ".." : "."}${RUNTIME_MODULE}.${CATTRS_FILE}`, name);
+  addImport(ctx, relativeImport(ctx, `${RUNTIME_MODULE}.${CATTRS_FILE}`), name);
+}
+
+function relativeImport(ctx: Context, module: string): string {
+  const from = modulePath(ctx.module);
+  const to = modulePath(module);
+  let shared = 0;
+  while (shared < from.length && shared < to.length && from[shared] === to[shared]) shared++;
+  return ".".repeat(from.length - shared + 1) + to.slice(shared).join(".");
 }
 
 function collect(ctx: Context): Map<string, Declarations> {
   const modules = new Map<string, Declarations>([["", emptyDeclarations()]]);
   const names = new Map<string, Set<string>>();
-  const files = new Map<string, string>();
   for (const [path, script] of ctx.program.sourceFiles) {
     if (
       path === entryFile(ctx.program) ||
@@ -233,12 +240,7 @@ function collect(ctx: Context): Map<string, Declarations> {
     ) {
       continue;
     }
-    const module = moduleName(path);
-    checkIdentifier(ctx, module, script);
-    if (files.has(module)) {
-      reportDiagnostic(ctx.program, { code: "duplicate-module", format: { name: module }, target: script });
-    }
-    files.set(module, path);
+    for (const segment of modulePath(ownModule(ctx.program, path))) checkIdentifier(ctx, segment, script);
   }
   const declare = (type: Enum | Union | Model | Scalar | Interface): Declarations | undefined => {
     if (
@@ -285,6 +287,13 @@ function collect(ctx: Context): Map<string, Declarations> {
     },
     { includeTemplateDeclaration: true },
   );
+  for (const module of [...modules.keys()]) {
+    const segments = modulePath(module);
+    for (let length = 1; length < segments.length; length++) {
+      const ancestor = segments.slice(0, length).join(".");
+      if (!modules.has(ancestor)) modules.set(ancestor, emptyDeclarations());
+    }
+  }
   return modules;
 }
 
@@ -295,8 +304,17 @@ export function entryFile(program: Program): string | undefined {
   return undefined;
 }
 
-export function moduleName(path: string): string {
-  return getBaseFileName(path).replace(/\.tsp$/, "");
+export function moduleName(root: string, path: string): string {
+  return getRelativePathFromDirectory(root, path, false).replace(/\.tsp$/, "").split("/").join(".");
+}
+
+function modulePath(module: string): string[] {
+  return module ? module.split(".") : [];
+}
+
+function ownModule(program: Program, path: string): string {
+  const entry = entryFile(program);
+  return entry === undefined || path === entry ? "" : moduleName(getDirectoryPath(entry), path);
 }
 
 function emptyDeclarations(): Declarations {
@@ -310,14 +328,14 @@ function isOwnFile(program: Program, path: string): boolean {
 
 export function sourceOf(program: Program, type: Type): Source {
   const path = getSourceLocation(type).file.path;
-  if (isOwnFile(program, path)) return { module: path === entryFile(program) ? "" : moduleName(path), external: false };
+  if (isOwnFile(program, path)) return { module: ownModule(program, path), external: false };
   const root = packageRoot(path);
   const python = root === undefined ? undefined : pythonModule(joinPaths(root, "pyproject.toml"));
   if (root === undefined || python === undefined) {
     reportDiagnostic(program, { code: "missing-python-module", format: { path }, target: type });
-    return { module: moduleName(path), external: true };
+    return { module: moduleName(getDirectoryPath(path), path), external: true };
   }
-  const spec = path === joinPaths(root, "spec", "main.tsp") ? "" : `.${moduleName(path)}`;
+  const spec = path === joinPaths(root, "spec", "main.tsp") ? "" : `.${moduleName(joinPaths(root, "spec"), path)}`;
   return { module: `${python}.spec${spec}`, external: true };
 }
 
@@ -337,9 +355,7 @@ function pythonModule(pyproject: string): string | undefined {
 export function named(ctx: Context, type: Type, name: string): string {
   const source = sourceOf(ctx.program, type);
   if (source.external) addImport(ctx, source.module, name);
-  else if (source.module !== ctx.module) {
-    addImport(ctx, ctx.module ? `..${source.module}` : `.${source.module}`, name);
-  }
+  else if (source.module !== ctx.module) addImport(ctx, relativeImport(ctx, source.module), name);
   return name;
 }
 

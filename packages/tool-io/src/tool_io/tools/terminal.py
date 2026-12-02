@@ -4,8 +4,8 @@ from typing import Self, override
 
 from sandbox import Access
 
-import tool_io.spec.terminal as Spec
-from tool_io.spec.run import NotExecutable, RunInput, RunResult, TimedOut
+import tool_io.spec.tools.terminal as Spec
+from tool_io.spec.tools.terminal.run import NotExecutable, RunInput, RunResult, TimedOut
 
 __all__: list[str] = ["Terminal"]
 
@@ -25,9 +25,9 @@ class Terminal(Spec.Terminal):
         replacement characters.
 
         :param arguments: The arguments of the call.
-        :type arguments: ~tool_io.spec.run.RunInput
+        :type arguments: ~tool_io.spec.tools.terminal.run.RunInput
         :returns: The exit status and output of the program.
-        :rtype: ~tool_io.spec.run.RunResult
+        :rtype: ~tool_io.spec.tools.terminal.run.RunResult
         :raises PermissionError: If the sandbox does not grant execute access to the
             program, or the operating system denies it.
         :raises FileNotFoundError: If no regular file exists at the program path.

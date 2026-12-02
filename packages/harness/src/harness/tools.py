@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from typing import Self, override
 
-from tool_io.spec.editor import Editor, EditorOp
-from tool_io.spec.terminal import Terminal, TerminalOp
+from tool_io.spec.tools.editor import Editor, EditorOp
+from tool_io.spec.tools.terminal import Terminal, TerminalOp
 
 __all__: list[str] = ["ToolOutcome", "UnknownTool", "call_tool"]
 
