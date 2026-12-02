@@ -1,29 +1,11 @@
 import json
-from dataclasses import dataclass
-from typing import Self, override
+from dataclasses import dataclass, field
+from typing import Any, Self, override
 
 from anthropic.types import Message, ToolParam, ToolResultBlockParam, ToolUseBlock
-from tool_io.spec.tool import Tool
-from tool_io.spec.tools.editor import Editor, EditorOp
-from tool_io.spec.tools.terminal import Terminal, TerminalOp
+from tool_io.spec.runtime.tool import Tool
 
-__all__: list[str] = ["TOOLS", "Harness", "Op"]
-
-type Op = EditorOp | TerminalOp
-
-OPS: dict[str, Op] = {op.value: op for tool in Tool for op in tool.value.ops()}
-ERRORS: tuple[type[Exception], ...] = tuple(
-    error for tool in Tool for error in tool.value.ERRORS
-)
-TOOLS: list[ToolParam] = [
-    ToolParam(
-        name=schema["name"],
-        description=schema["description"],
-        input_schema=schema["input_schema"],
-    )
-    for tool in Tool
-    for schema in tool.value.message_schema()
-]
+__all__: list[str] = ["Harness"]
 
 
 @dataclass(kw_only=True)
@@ -35,28 +17,58 @@ class UnknownTool(Exception):
         return f"{self.name} is not a tool"
 
 
-class Harness:
-    def __init__(self: Self, editor: Editor, terminal: Terminal) -> None:
-        self.editor: Editor = editor
-        self.terminal: Terminal = terminal
+@dataclass(kw_only=True)
+class DuplicateOp(Exception):
+    name: str
 
-    def dispatch_tool(self: Self, op: Op, data: dict[str, object]) -> dict[str, object]:
-        match op:
-            case EditorOp():
-                return self.editor.dispatch(op=op, data=data).unstructure()
-            case TerminalOp():
-                return self.terminal.dispatch(op=op, data=data).unstructure()
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.name} is an op of more than one tool"
+
+
+@dataclass(kw_only=True)
+class Harness:
+    tools: list[Tool[Any, Any]]
+    ops: dict[str, Tool[Any, Any]] = field(init=False, repr=False)
+    errors: tuple[type[Exception], ...] = field(init=False, repr=False)
+
+    def __post_init__(self: Self) -> None:
+        self.ops: dict[str, Tool[Any, Any]] = {}
+
+        for tool in self.tools:
+            for op in tool.ops():
+                name: str = str(op)
+
+                if name in self.ops:
+                    raise DuplicateOp(name=name)
+
+                self.ops[name] = tool
+
+        self.errors: tuple[type[Exception], ...] = tuple(
+            error for tool in self.tools for error in tool.ERRORS
+        )
+
+    def definitions(self: Self) -> list[ToolParam]:
+        return [
+            ToolParam(
+                name=schema["name"],
+                description=schema["description"],
+                input_schema=schema["input_schema"],
+            )
+            for tool in self.tools
+            for schema in tool.message_schema()
+        ]
 
     def handle_tool_use(self: Self, call: ToolUseBlock) -> ToolResultBlockParam:
         try:
-            match OPS.get(call.name):
+            match self.ops.get(call.name):
                 case None:
                     raise UnknownTool(name=call.name)
-                case op:
-                    result: dict[str, object] = self.dispatch_tool(
-                        op=op, data=call.input
+                case tool:
+                    result: dict[str, object] = tool.call(
+                        name=call.name, data=call.input
                     )
-        except (*ERRORS, UnknownTool) as error:
+        except (*self.errors, UnknownTool) as error:
             return ToolResultBlockParam(
                 type="tool_result",
                 tool_use_id=call.id,

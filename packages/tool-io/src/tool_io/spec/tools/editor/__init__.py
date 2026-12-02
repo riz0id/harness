@@ -283,6 +283,10 @@ class Editor(Tool[EditorOp, ReadResult | UpdateResult | WriteResult | SearchResu
             case EditorOp.SEARCH:
                 return self.search(SearchInput.parse(data))
 
+    @override
+    def call(self: Self, name: str, data: dict[str, object]) -> dict[str, object]:
+        return self.dispatch(EditorOp(name), data).unstructure()
+
 
 def check_read(
     read: Callable[[Editor, ReadInput], ReadResult],

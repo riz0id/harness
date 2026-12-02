@@ -1,10 +1,14 @@
 import json
 import tempfile
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from importlib import import_module
+from inspect import isabstract
 from pathlib import Path
-from typing import Any
+from pkgutil import iter_modules
+from typing import Any, cast
 
+import tool_io.tools as implementations
 from anthropic.types import (
     ContentBlock,
     Message,
@@ -13,20 +17,22 @@ from anthropic.types import (
     ToolUseBlock,
     Usage,
 )
-from harness import ERRORS, OPS, TOOLS, Harness
+from harness import Harness
 from hypothesis import given
 from hypothesis import strategies as st
 from sandbox import Access, DirectoryEntry, Sandbox
 from tool_io.spec.errors import InvalidInput
-from tool_io.spec.tool import Tool
-from tool_io.tools.editor import Editor
-from tool_io.tools.terminal import Terminal
+from tool_io.spec.runtime.tool import Tool
+from tool_io.spec.tool import Tools
 
 type Call = tuple[str, dict[str, object], bool]
 
+for module in iter_modules(implementations.__path__, f"{implementations.__name__}."):
+    import_module(module.name)
+
 SCHEMAS: dict[str, dict[str, Any]] = {
     schema["name"]: schema["input_schema"]
-    for tool in Tool
+    for tool in Tools
     for schema in tool.value.message_schema()
 }
 RETYPED: dict[str, object] = {
@@ -39,7 +45,7 @@ RETYPED: dict[str, object] = {
 STRINGS: st.SearchStrategy[str] = st.sampled_from(["", "a", "b", "ab", "*"])
 UNKNOWN: st.SearchStrategy[Call] = (
     st.text(max_size=5)
-    .filter(lambda name: name not in OPS)
+    .filter(lambda name: name not in SCHEMAS)
     .map(lambda name: (name, {}, False))
 )
 
@@ -75,7 +81,7 @@ def objects(schema: dict[str, Any]) -> st.SearchStrategy[dict[str, object]]:
 
 @st.composite
 def calls(draw: st.DrawFn) -> Call:
-    name: str = draw(st.sampled_from(TOOLS))["name"]
+    name: str = draw(st.sampled_from(sorted(SCHEMAS)))
     schema: dict[str, Any] = SCHEMAS[name]
     data: dict[str, object] = draw(objects(schema))
 
@@ -105,23 +111,32 @@ def calls(draw: st.DrawFn) -> Call:
 def harnesses() -> Generator[Harness]:
     with tempfile.TemporaryDirectory() as directory:
         sandbox: Sandbox = Sandbox(
-            Path(directory), [DirectoryEntry(Path(), Access.WRITE)]
+            root=Path(directory),
+            entries=[DirectoryEntry(path=Path(), access=Access.WRITE)],
         )
 
-        yield Harness(editor=Editor(sandbox), terminal=Terminal(sandbox))
+        tools: list[Tool[Any, Any]] = []
+
+        for spec in Tools:
+            concrete: type[Tool[Any, Any]] = next(
+                sub for sub in spec.value.__subclasses__() if not isabstract(sub)
+            )
+            tools.append(cast(Callable[[Sandbox], Tool[Any, Any]], concrete)(sandbox))
+
+        yield Harness(tools=tools)
 
 
 @given(calls())
-def test_dispatch_rejects_exactly_what_the_schema_rejects(call: Call) -> None:
+def test_call_rejects_exactly_what_the_schema_rejects(call: Call) -> None:
     name, data, valid = call
 
     with harnesses() as harness:
         try:
-            harness.dispatch_tool(op=OPS[name], data=data)
+            harness.ops[name].call(name=name, data=data)
             rejected: bool = False
         except InvalidInput:
             rejected: bool = True
-        except ERRORS:
+        except harness.errors:
             rejected: bool = False
 
     assert rejected != valid
@@ -167,7 +182,7 @@ def test_handle_message_answers_every_call_in_order(
 
         assert isinstance(content, str)
 
-        if use.name not in OPS:
+        if use.name not in SCHEMAS:
             assert failed
             assert content == f"{use.name} is not a tool"
         elif not valid:

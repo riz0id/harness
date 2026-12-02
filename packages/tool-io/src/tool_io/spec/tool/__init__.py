@@ -6,7 +6,7 @@ from ..tools.editor import Editor
 from ..tools.terminal import Terminal
 
 
-class Tool(Enum):
+class Tools(Enum):
     EDITOR = Editor
     """Reads, searches, writes, and replaces text in text files in the workspace."""
     TERMINAL = Terminal

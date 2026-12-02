@@ -58,6 +58,34 @@ RESOLVE_NO_SYMLINKS: int = 0x04
 AT_FDCWD: int = -100
 PC_CASE_SENSITIVE: int = 11
 CREATE_MODE: int = 0o666
+DENIED: frozenset[int] = frozenset(
+    {errno.EACCES, errno.EPERM, errno.ELOOP, errno.EROFS, errno.ETXTBSY}
+)
+MISSING: frozenset[int] = frozenset(
+    {errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ENXIO, errno.EOPNOTSUPP}
+)
+
+
+def denied(path: Path) -> PermissionError:
+    return PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+
+
+def missing(path: Path) -> FileNotFoundError:
+    return FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))
+
+
+@contextmanager
+def reported_as(path: Path) -> Generator[None]:
+    try:
+        yield
+    except OSError as error:
+        if error.errno in DENIED:
+            raise denied(path)
+
+        if error.errno in MISSING:
+            raise missing(path)
+
+        raise
 
 
 def open_without_symlinks(path: Path, flags: int) -> int:
@@ -113,38 +141,20 @@ def open_regular_file(resolved: Path, flags: int, filepath: Path) -> int:
     :raises FileNotFoundError: If no regular file exists at *resolved*.
     """
 
-    try:
+    with reported_as(filepath):
         descriptor: int = open_without_symlinks(
             resolved, flags | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
         )
-    except PermissionError:
-        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(filepath))
-    except FileNotFoundError, NotADirectoryError:
-        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(filepath))
-    except IsADirectoryError:
-        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(filepath))
-    except OSError as error:
-        match error.errno:
-            case errno.ELOOP | errno.EROFS | errno.ETXTBSY:
-                raise PermissionError(
-                    errno.EACCES, os.strerror(errno.EACCES), str(filepath)
-                )
-            case errno.ENXIO | errno.EOPNOTSUPP:
-                raise FileNotFoundError(
-                    errno.ENOENT, os.strerror(errno.ENOENT), str(filepath)
-                )
-            case _:
-                raise
 
     status: os.stat_result = os.fstat(descriptor)
 
     if not stat.S_ISREG(status.st_mode):
         os.close(descriptor)
-        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(filepath))
+        raise missing(filepath)
 
     if status.st_nlink > 1:
         os.close(descriptor)
-        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(filepath))
+        raise denied(filepath)
 
     return descriptor
 
@@ -391,13 +401,9 @@ class Sandbox:
                 or actual is None
                 or self.key(declared) != self.key(actual)
             ):
-                raise PermissionError(
-                    errno.EACCES, os.strerror(errno.EACCES), str(path)
-                )
+                raise denied(path)
             elif key in following:
-                raise FileNotFoundError(
-                    errno.ENOENT, os.strerror(errno.ENOENT), str(path)
-                )
+                raise missing(path)
             else:
                 following.add(key)
                 pending.append(key)
@@ -433,7 +439,7 @@ class Sandbox:
         if self.allows(resolved, access):
             return resolved
         else:
-            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+            raise denied(path)
 
     def check_file(self: Self, path: Path, access: Access) -> Path:
         """
@@ -457,15 +463,13 @@ class Sandbox:
 
         resolved: Path = self.check(path, access)
 
-        try:
+        with reported_as(path):
             status: os.stat_result = resolved.stat()
-        except PermissionError:
-            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
 
         if stat.S_ISREG(status.st_mode):
             return resolved
         else:
-            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))
+            raise missing(path)
 
     @contextmanager
     def open(self: Self, filepath: Path, access: Access) -> Generator[int]:
@@ -503,9 +507,7 @@ class Sandbox:
         mode: int | None = access_code(access)
 
         if mode is None:
-            raise PermissionError(
-                errno.EACCES, os.strerror(errno.EACCES), str(filepath)
-            )
+            raise denied(filepath)
 
         resolved: Path = self.check_file(filepath, access)
 

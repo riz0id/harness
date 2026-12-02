@@ -97,6 +97,10 @@ class Terminal(Tool[TerminalOp, RunResult]):
             case TerminalOp.RUN:
                 return self.run(RunInput.parse(data))
 
+    @override
+    def call(self: Self, name: str, data: dict[str, object]) -> dict[str, object]:
+        return self.dispatch(TerminalOp(name), data).unstructure()
+
 
 def check_run(
     run: Callable[[Terminal, RunInput], RunResult],

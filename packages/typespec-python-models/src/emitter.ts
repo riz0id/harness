@@ -124,7 +124,7 @@ const ERRORS = "ERRORS";
 
 const TOOL_MODULE = "tool";
 
-const TOOL_ENUM = "Tool";
+const TOOL_ENUM = "Tools";
 
 const RUNTIME_MODULE = "runtime";
 
@@ -135,6 +135,8 @@ const TOOL_FILE = "tool";
 const BASE_TOOL = "Tool";
 
 const OPS = "ops";
+
+const CALL = "call";
 
 const STRUCTURE_LIST = "structure_list";
 
@@ -253,6 +255,9 @@ function renderBaseTool(ctx: Context): string {
     "",
     "    @abstractmethod",
     "    def dispatch(self: Self, op: Op, data: dict[str, object]) -> Result: ...",
+    "",
+    "    @abstractmethod",
+    `    def ${CALL}(self: Self, name: str, data: dict[str, object]) -> dict[str, object]: ...`,
   ]);
 }
 
@@ -872,6 +877,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
       ];
     }),
     ...renderDispatch(ctx, type, specs),
+    ...renderCall(ctx, type, specs),
   ];
   return [
     ...(specs.length ? [renderOperations(ctx, type, specs)] : []),
@@ -902,6 +908,16 @@ function renderDispatch(ctx: Context, type: Interface, specs: OperationSpec[]): 
       `            case ${opEnum(type)}.${constantName(spec.operation.name)}:`,
       `                return self.${spec.operation.name}(${pyType(ctx, spec.input)}.parse(data))`,
     ]),
+  ];
+}
+
+function renderCall(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {
+  if (!specs.length || getParseError(ctx.program) === undefined) return [];
+  return [
+    "",
+    "    @override",
+    `    def ${CALL}(self: Self, name: str, data: dict[str, object]) -> dict[str, object]:`,
+    `        return self.dispatch(${opEnum(type)}(name), data).unstructure()`,
   ];
 }
 

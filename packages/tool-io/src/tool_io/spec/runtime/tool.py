@@ -18,3 +18,6 @@ class Tool[Op: StrEnum, Result](ABC):
 
     @abstractmethod
     def dispatch(self: Self, op: Op, data: dict[str, object]) -> Result: ...
+
+    @abstractmethod
+    def call(self: Self, name: str, data: dict[str, object]) -> dict[str, object]: ...
