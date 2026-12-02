@@ -5,12 +5,13 @@ from collections.abc import Callable
 from dataclasses import replace
 from enum import StrEnum
 from functools import wraps
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from sandbox import Sandbox
 from sandbox.spec import Access
 
-from ..run import RunInput, RunInputField, RunResult
+from ..errors import InvalidInput
+from ..run import RunError, RunInput, RunInputField, RunResult
 
 
 class TerminalOp(StrEnum):
@@ -20,6 +21,13 @@ class TerminalOp(StrEnum):
 
 class Terminal(ABC):
     """Runs programs in the workspace."""
+
+    ERRORS: ClassVar[tuple[type[Exception], ...]] = (
+        FileNotFoundError,
+        PermissionError,
+        RunError,
+        InvalidInput,
+    )
 
     def __init__(self: Self, sandbox: Sandbox) -> None:
         self.sandbox: Sandbox = sandbox

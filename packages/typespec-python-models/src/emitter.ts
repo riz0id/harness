@@ -120,6 +120,8 @@ const SANDBOX_ATTRIBUTE = "sandbox";
 
 const CONVERTER = "CONVERTER";
 
+const ERRORS = "ERRORS";
+
 const BUILD_CONVERTER = "build_converter";
 
 const DESCRIBE = "describe";
@@ -294,7 +296,7 @@ export function named(ctx: Context, type: Type, name: string): string {
 
 export function importPython(ctx: Context, python: string): string {
   const dot = python.lastIndexOf(".");
-  addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
+  if (python.slice(0, dot) !== "builtins") addImport(ctx, python.slice(0, dot), python.slice(dot + 1));
   return python.slice(dot + 1);
 }
 
@@ -641,6 +643,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
   const sandbox = checked.length ? importPython(ctx, SANDBOX_TYPE) : undefined;
   const body = [
     ...docLines(getDoc(ctx.program, type)),
+    ...renderErrors(ctx, specs),
     ...(sandbox
       ? [
           "",
@@ -685,6 +688,17 @@ function renderInterface(ctx: Context, type: Interface): string[] {
     renderClass(`class ${type.name}(ABC):`, body),
     ...checked.map((spec) => renderCheck(ctx, type, spec)),
   ];
+}
+
+function renderErrors(ctx: Context, specs: OperationSpec[]): string[] {
+  const parseError = getParseError(ctx.program);
+  if (!specs.length || parseError === undefined) return [];
+  addImport(ctx, "typing", "ClassVar");
+  const raised = specs.flatMap((spec) =>
+    returnVariants(spec.operation).filter((variant) => isErrorModel(ctx.program, variant)),
+  );
+  const errors = [...new Set([...raised, parseError])].map((error) => pyType(ctx, error));
+  return ["", `    ${ERRORS}: ClassVar[tuple[type[Exception], ...]] = (${errors.map((error) => `${error},`).join(" ")})`];
 }
 
 function renderDispatch(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {

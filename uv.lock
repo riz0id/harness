@@ -260,6 +260,12 @@ wheels = [
 name = "harness"
 version = "0.0.0"
 source = { editable = "packages/harness" }
+dependencies = [
+    { name = "tool-io" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tool-io", editable = "packages/tool-io" }]
 
 [[package]]
 name = "httpcore2"

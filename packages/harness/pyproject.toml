@@ -3,7 +3,12 @@ name = "harness"
 version = "0.0.0"
 description = "An LLM agent harness"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+  "tool-io",
+]
+
+[tool.uv.sources]
+tool-io = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

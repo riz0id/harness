@@ -5,15 +5,16 @@ from collections.abc import Callable
 from dataclasses import replace
 from enum import StrEnum
 from functools import wraps
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from sandbox import Sandbox
 from sandbox.spec import Access
 
+from ..errors import InvalidInput, NotText, OutOfRangeError
 from ..read import ReadInput, ReadInputField, ReadResult
-from ..search import SearchInput, SearchInputField, SearchResult
-from ..update import UpdateInput, UpdateInputField, UpdateResult
-from ..write import WriteInput, WriteInputField, WriteResult
+from ..search import SearchError, SearchInput, SearchInputField, SearchResult
+from ..update import UpdateError, UpdateInput, UpdateInputField, UpdateResult
+from ..write import WriteError, WriteInput, WriteInputField, WriteResult
 
 
 class EditorOp(StrEnum):
@@ -29,6 +30,16 @@ class EditorOp(StrEnum):
 
 class Editor(ABC):
     """Reads, searches, writes, and replaces text in text files in the workspace."""
+
+    ERRORS: ClassVar[tuple[type[Exception], ...]] = (
+        OSError,
+        NotText,
+        OutOfRangeError,
+        UpdateError,
+        WriteError,
+        SearchError,
+        InvalidInput,
+    )
 
     def __init__(self: Self, sandbox: Sandbox) -> None:
         self.sandbox: Sandbox = sandbox
