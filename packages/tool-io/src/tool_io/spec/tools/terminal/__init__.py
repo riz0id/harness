@@ -1,16 +1,17 @@
 # Generated from TypeSpec. Do not edit.
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from enum import StrEnum
 from functools import wraps
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Self, override
 
 from sandbox import Sandbox
 from sandbox.spec import Access
 
 from ...errors import InvalidInput
+from ...runtime.tool import Tool
 from .run import RunError, RunInput, RunInputField, RunResult
 
 
@@ -19,7 +20,7 @@ class TerminalOp(StrEnum):
     """Run a program to completion and return its exit status and output."""
 
 
-class Terminal(ABC):
+class Terminal(Tool[TerminalOp, RunResult]):
     """Runs programs in the workspace."""
 
     ERRORS: ClassVar[tuple[type[Exception], ...]] = (
@@ -39,6 +40,12 @@ class Terminal(ABC):
         }
 
     @staticmethod
+    @override
+    def ops() -> type[TerminalOp]:
+        return TerminalOp
+
+    @staticmethod
+    @override
     def message_schema() -> list[dict[str, Any]]:
         return [
             {
@@ -84,6 +91,7 @@ class Terminal(ABC):
     def run(self: Self, arguments: RunInput) -> RunResult:
         """Run a program to completion and return its exit status and output."""
 
+    @override
     def dispatch(self: Self, op: TerminalOp, data: dict[str, object]) -> RunResult:
         match op:
             case TerminalOp.RUN:

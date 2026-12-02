@@ -130,6 +130,12 @@ const RUNTIME_MODULE = "runtime";
 
 const CATTRS_FILE = "cattrs";
 
+const TOOL_FILE = "tool";
+
+const BASE_TOOL = "Tool";
+
+const OPS = "ops";
+
 const STRUCTURE_LIST = "structure_list";
 
 const DESCRIBE = "describe";
@@ -173,24 +179,30 @@ export async function $onEmit(context: EmitContext): Promise<void> {
       content: renderTools({ program, imports: new Map(), module: TOOL_MODULE }, tools),
     });
   }
-  if (getParseError(program) !== undefined && parsedModels(program).size) {
+  const runtime: { file: string; blocks: (ctx: Context) => string[] }[] = [
+    ...(parsedModels(program).size ? [{ file: CATTRS_FILE, blocks: renderParseRuntime }] : []),
+    ...(tools.length ? [{ file: TOOL_FILE, blocks: (ctx: Context) => [renderBaseTool(ctx)] }] : []),
+  ];
+  if (getParseError(program) !== undefined && runtime.length) {
     if (modules.has(RUNTIME_MODULE)) {
       reportDiagnostic(program, {
         code: "duplicate-module",
         format: { name: RUNTIME_MODULE },
-        target: [...parsedModels(program)][0],
+        target: tools[0] ?? [...parsedModels(program)][0],
       });
     }
-    const runtime: Context = { program, imports: new Map(), module: RUNTIME_MODULE };
     files.push(
       {
         path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), "__init__.py"),
         content: renderFile({ program, imports: new Map(), module: RUNTIME_MODULE }, []),
       },
-      {
-        path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), `${CATTRS_FILE}.py`),
-        content: renderFile(runtime, renderParseRuntime(runtime)),
-      },
+      ...runtime.map(({ file, blocks }) => {
+        const ctx: Context = { program, imports: new Map(), module: RUNTIME_MODULE };
+        return {
+          path: resolvePath(context.emitterOutputDir, "spec", ...modulePath(RUNTIME_MODULE), `${file}.py`),
+          content: renderFile(ctx, blocks(ctx)),
+        };
+      }),
     );
   }
   if (program.hasError()) return;
@@ -217,8 +229,31 @@ function renderFile(ctx: Context, blocks: string[]): string {
   return [preamble, ...blocks].filter(Boolean).join("\n\n\n") + "\n";
 }
 
-function importRuntime(ctx: Context, name: string): void {
-  addImport(ctx, relativeImport(ctx, `${RUNTIME_MODULE}.${CATTRS_FILE}`), name);
+function importRuntime(ctx: Context, file: string, name: string): void {
+  addImport(ctx, relativeImport(ctx, `${RUNTIME_MODULE}.${file}`), name);
+}
+
+function renderBaseTool(ctx: Context): string {
+  addImport(ctx, "abc", "ABC");
+  addImport(ctx, "abc", "abstractmethod");
+  addImport(ctx, "enum", "StrEnum");
+  addImport(ctx, "typing", "Any");
+  addImport(ctx, "typing", "ClassVar");
+  addImport(ctx, "typing", "Self");
+  return renderClass(`class ${BASE_TOOL}[Op: StrEnum, Result](ABC):`, [
+    `    ${ERRORS}: ClassVar[tuple[type[Exception], ...]]`,
+    "",
+    "    @staticmethod",
+    "    @abstractmethod",
+    `    def ${OPS}() -> type[Op]: ...`,
+    "",
+    "    @staticmethod",
+    "    @abstractmethod",
+    "    def message_schema() -> list[dict[str, Any]]: ...",
+    "",
+    "    @abstractmethod",
+    "    def dispatch(self: Self, op: Op, data: dict[str, object]) -> Result: ...",
+  ]);
 }
 
 function relativeImport(ctx: Context, module: string): string {
@@ -672,10 +707,10 @@ function renderConverterFactory(ctx: Context, model: Model): string[] {
   const strings = stringScalars(ctx.program, reached);
   const hooks = parsed ? primitiveHooks(ctx.program, reached) : [];
   const list = parsed && hasList(reached);
-  for (const { name } of hooks) importRuntime(ctx, name);
+  for (const { name } of hooks) importRuntime(ctx, CATTRS_FILE, name);
   if (list) {
     addImport(ctx, "typing", "get_origin");
-    importRuntime(ctx, STRUCTURE_LIST);
+    importRuntime(ctx, CATTRS_FILE, STRUCTURE_LIST);
   }
   return [
     [
@@ -715,7 +750,7 @@ function renderParse(ctx: Context, model: Model): string[] {
   addImport(ctx, "typing", "Self");
   addImport(ctx, "cattrs", "BaseValidationError");
   addImport(ctx, "cattrs", "transform_error");
-  importRuntime(ctx, DESCRIBE);
+  importRuntime(ctx, CATTRS_FILE, DESCRIBE);
   const raise = named(ctx, error, error.name);
   return [
     "",
@@ -776,10 +811,15 @@ function renderBounds(ctx: Context, model: Model): string[] {
 }
 
 function renderInterface(ctx: Context, type: Interface): string[] {
-  addImport(ctx, "abc", "ABC");
   addImport(ctx, "abc", "abstractmethod");
   addImport(ctx, "typing", "Self");
   const specs = [...type.operations.values()].flatMap((operation) => operationSpec(ctx, operation) ?? []);
+  const based = specs.length > 0 && getParseError(ctx.program) !== undefined;
+  if (based) {
+    importRuntime(ctx, TOOL_FILE, BASE_TOOL);
+    addImport(ctx, "typing", "override");
+  } else addImport(ctx, "abc", "ABC");
+  const base = based ? `${BASE_TOOL}[${opEnum(type)}, ${outputUnion(ctx, specs)}]` : "ABC";
   const checked = specs.filter((spec) => spec.fields.length > 0);
   const sandbox = checked.length ? importPython(ctx, SANDBOX_TYPE) : undefined;
   const body = [
@@ -793,7 +833,16 @@ function renderInterface(ctx: Context, type: Interface): string[] {
         ]
       : []),
     ...(specs.length ? renderOpAccess(ctx, type, specs) : []),
-    ...renderMessageSchema(ctx, specs),
+    ...(based
+      ? [
+          "",
+          "    @staticmethod",
+          "    @override",
+          `    def ${OPS}() -> type[${opEnum(type)}]:`,
+          `        return ${opEnum(type)}`,
+        ]
+      : []),
+    ...renderMessageSchema(ctx, specs, based),
     ...(checked.length
       ? [
           "",
@@ -826,7 +875,7 @@ function renderInterface(ctx: Context, type: Interface): string[] {
   ];
   return [
     ...(specs.length ? [renderOperations(ctx, type, specs)] : []),
-    renderClass(`class ${type.name}(ABC):`, body),
+    renderClass(`class ${type.name}(${base}):`, body),
     ...checked.map((spec) => renderCheck(ctx, type, spec)),
   ];
 }
@@ -844,10 +893,10 @@ function renderErrors(ctx: Context, specs: OperationSpec[]): string[] {
 
 function renderDispatch(ctx: Context, type: Interface, specs: OperationSpec[]): string[] {
   if (!specs.length || getParseError(ctx.program) === undefined) return [];
-  const outputs = [...new Set(specs.map((spec) => pyType(ctx, spec.output)))];
   return [
     "",
-    `    def dispatch(self: Self, op: ${opEnum(type)}, data: dict[str, object]) -> ${outputs.join(" | ")}:`,
+    "    @override",
+    `    def dispatch(self: Self, op: ${opEnum(type)}, data: dict[str, object]) -> ${outputUnion(ctx, specs)}:`,
     "        match op:",
     ...specs.flatMap((spec) => [
       `            case ${opEnum(type)}.${constantName(spec.operation.name)}:`,
@@ -856,12 +905,17 @@ function renderDispatch(ctx: Context, type: Interface, specs: OperationSpec[]): 
   ];
 }
 
-function renderMessageSchema(ctx: Context, specs: OperationSpec[]): string[] {
+function outputUnion(ctx: Context, specs: OperationSpec[]): string {
+  return [...new Set(specs.map((spec) => pyType(ctx, spec.output)))].join(" | ");
+}
+
+function renderMessageSchema(ctx: Context, specs: OperationSpec[], based: boolean): string[] {
   addImport(ctx, "typing", "Any");
   const tools = specs.map(({ operation, input }) => toolDefinition(ctx.program, operation, input));
   return [
     "",
     "    @staticmethod",
+    ...(based ? ["    @override"] : []),
     "    def message_schema() -> list[dict[str, Any]]:",
     `        return ${pyData(tools, "        ")}`,
   ];

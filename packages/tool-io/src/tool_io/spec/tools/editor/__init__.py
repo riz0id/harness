@@ -1,16 +1,17 @@
 # Generated from TypeSpec. Do not edit.
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from enum import StrEnum
 from functools import wraps
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Self, override
 
 from sandbox import Sandbox
 from sandbox.spec import Access
 
 from ...errors import InvalidInput, NotText, OutOfRangeError
+from ...runtime.tool import Tool
 from .read import ReadInput, ReadInputField, ReadResult
 from .search import SearchError, SearchInput, SearchInputField, SearchResult
 from .update import UpdateError, UpdateInput, UpdateInputField, UpdateResult
@@ -28,7 +29,7 @@ class EditorOp(StrEnum):
     """Search the files in the workspace whose paths match a glob for the lines that match a regular expression."""
 
 
-class Editor(ABC):
+class Editor(Tool[EditorOp, ReadResult | UpdateResult | WriteResult | SearchResult]):
     """Reads, searches, writes, and replaces text in text files in the workspace."""
 
     ERRORS: ClassVar[tuple[type[Exception], ...]] = (
@@ -60,6 +61,12 @@ class Editor(ABC):
         }
 
     @staticmethod
+    @override
+    def ops() -> type[EditorOp]:
+        return EditorOp
+
+    @staticmethod
+    @override
     def message_schema() -> list[dict[str, Any]]:
         return [
             {
@@ -262,6 +269,7 @@ class Editor(ABC):
     def search(self: Self, arguments: SearchInput) -> SearchResult:
         """Search the files in the workspace whose paths match a glob for the lines that match a regular expression."""
 
+    @override
     def dispatch(
         self: Self, op: EditorOp, data: dict[str, object]
     ) -> ReadResult | UpdateResult | WriteResult | SearchResult:
