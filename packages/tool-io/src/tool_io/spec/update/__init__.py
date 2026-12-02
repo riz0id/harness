@@ -7,6 +7,7 @@ from typing import Self, override
 
 from sandbox.spec import Access
 
+from ..errors import InvalidInput
 from ..source_location import SourceSpan
 
 
@@ -39,6 +40,44 @@ class UpdateInput:
         return {
             UpdateInputField.PATH: Access.WRITE,
         }
+
+    @classmethod
+    def parse(cls, data: dict[str, object]) -> Self:
+        for key in data:
+            if key not in ("path", "old_string", "new_string", "span"):
+                raise InvalidInput(field=key, expected="absent")
+        if "path" not in data:
+            raise InvalidInput(field="path", expected="present")
+        path_value: object = data["path"]
+        if not isinstance(path_value, str):
+            raise InvalidInput(field="path", expected="a string")
+        if "old_string" not in data:
+            raise InvalidInput(field="old_string", expected="present")
+        old_string_value: object = data["old_string"]
+        if not isinstance(old_string_value, str):
+            raise InvalidInput(field="old_string", expected="a string")
+        if "new_string" not in data:
+            raise InvalidInput(field="new_string", expected="present")
+        new_string_value: object = data["new_string"]
+        if not isinstance(new_string_value, str):
+            raise InvalidInput(field="new_string", expected="a string")
+        span_value: object = data.get("span")
+        span_parsed: SourceSpan | None = None
+        if span_value is not None:
+            if not isinstance(span_value, dict):
+                raise InvalidInput(field="span", expected="an object")
+            try:
+                span_parsed: SourceSpan | None = SourceSpan.parse(span_value)
+            except InvalidInput as error:
+                raise InvalidInput(
+                    field=f"span.{error.field}", expected=error.expected
+                ) from None
+        return cls(
+            path=Path(path_value),
+            old_string=old_string_value,
+            new_string=new_string_value,
+            span=span_parsed,
+        )
 
 
 class UpdateResultField(StrEnum):

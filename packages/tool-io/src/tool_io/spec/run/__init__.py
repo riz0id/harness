@@ -7,6 +7,8 @@ from typing import Self, override
 
 from sandbox.spec import Access
 
+from ..errors import InvalidInput
+
 
 class RunInputField(StrEnum):
     PROGRAM = "program"
@@ -37,6 +39,30 @@ class RunInput:
         return {
             RunInputField.PROGRAM: Access.EXECUTE,
         }
+
+    @classmethod
+    def parse(cls, data: dict[str, object]) -> Self:
+        for key in data:
+            if key not in ("program", "args", "timeout"):
+                raise InvalidInput(field=key, expected="absent")
+        if "program" not in data:
+            raise InvalidInput(field="program", expected="present")
+        program_value: object = data["program"]
+        if not isinstance(program_value, str):
+            raise InvalidInput(field="program", expected="a string")
+        if "args" not in data:
+            raise InvalidInput(field="args", expected="present")
+        args_value: object = data["args"]
+        if not isinstance(args_value, list) or any(
+            not isinstance(item, str) for item in args_value
+        ):
+            raise InvalidInput(field="args", expected="a list of strings")
+        timeout_value: object = data.get("timeout", 120)
+        if isinstance(timeout_value, bool) or not isinstance(timeout_value, int):
+            raise InvalidInput(field="timeout", expected="an integer")
+        if timeout_value < 1:
+            raise InvalidInput(field="timeout", expected="at least 1")
+        return cls(program=Path(program_value), args=args_value, timeout=timeout_value)
 
 
 class RunResultField(StrEnum):

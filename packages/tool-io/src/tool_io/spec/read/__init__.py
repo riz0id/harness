@@ -7,6 +7,7 @@ from typing import Self
 
 from sandbox.spec import Access
 
+from ..errors import InvalidInput
 from ..source_location import SourceSpan
 
 
@@ -41,6 +42,28 @@ class ReadInput:
         return {
             ReadInputField.PATH: Access.READ,
         }
+
+    @classmethod
+    def parse(cls, data: dict[str, object]) -> Self:
+        for key in data:
+            if key not in ("path", "offset", "limit"):
+                raise InvalidInput(field=key, expected="absent")
+        if "path" not in data:
+            raise InvalidInput(field="path", expected="present")
+        path_value: object = data["path"]
+        if not isinstance(path_value, str):
+            raise InvalidInput(field="path", expected="a string")
+        offset_value: object = data.get("offset", 0)
+        if isinstance(offset_value, bool) or not isinstance(offset_value, int):
+            raise InvalidInput(field="offset", expected="an integer")
+        if offset_value < 0:
+            raise InvalidInput(field="offset", expected="at least 0")
+        limit_value: object = data.get("limit", 0)
+        if isinstance(limit_value, bool) or not isinstance(limit_value, int):
+            raise InvalidInput(field="limit", expected="an integer")
+        if limit_value < 0:
+            raise InvalidInput(field="limit", expected="at least 0")
+        return cls(path=Path(path_value), offset=offset_value, limit=limit_value)
 
 
 class ReadResultField(StrEnum):

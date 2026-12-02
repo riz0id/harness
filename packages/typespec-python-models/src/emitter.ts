@@ -48,12 +48,14 @@ import {
 } from "./context.js";
 import {
   getEffect,
+  getParseError,
+  getParseErrors,
   getPrint,
   getPythonType,
   PRINT_TOKENS,
 } from "./decorators.js";
 import { reportDiagnostic } from "./lib.js";
-import { toolDefinition } from "./schema.js";
+import { allProperties, toolDefinition } from "./schema.js";
 
 interface Declarations {
   enums: Enum[];
@@ -116,8 +118,45 @@ const SANDBOX_TYPE = "sandbox.Sandbox";
 
 const SANDBOX_ATTRIBUTE = "sandbox";
 
+type ParseKind = "string" | "integer" | "number" | "boolean";
+
+interface ParseScalar {
+  kind: ParseKind;
+  convert: string | undefined;
+}
+
+interface ParseField {
+  lines: string[];
+  argument: string;
+}
+
+const PARSE_KINDS: Record<string, ParseKind> = {
+  str: "string",
+  bool: "boolean",
+  int: "integer",
+  float: "number",
+};
+
+const PARSE_CHECKS: Record<ParseKind, { invalid: (value: string) => string; one: string; many: string }> = {
+  string: { invalid: (value) => `not isinstance(${value}, str)`, one: "a string", many: "strings" },
+  integer: {
+    invalid: (value) => `isinstance(${value}, bool) or not isinstance(${value}, int)`,
+    one: "an integer",
+    many: "integers",
+  },
+  number: {
+    invalid: (value) => `isinstance(${value}, bool) or not isinstance(${value}, (int, float))`,
+    one: "a number",
+    many: "numbers",
+  },
+  boolean: { invalid: (value) => `not isinstance(${value}, bool)`, one: "a boolean", many: "booleans" },
+};
+
+const PARSED_MODELS = new WeakMap<Program, Set<Model>>();
+
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
+  checkParseError(program);
   const modules = collect({ program, imports: new Map(), module: "" });
   const files = [...modules].map(([module, declarations]) => ({
     path: resolvePath(context.emitterOutputDir, "spec", ...(module ? [module] : []), "__init__.py"),
@@ -348,6 +387,7 @@ function renderModel(ctx: Context, model: Model): string {
     ...renderBounds(ctx, model),
     ...(template === undefined ? [] : renderPrint(ctx, model, template)),
     ...renderFieldAccess(ctx, model),
+    ...renderParse(ctx, model),
   ];
   const name = `${model.name}${typeParameters(ctx, model)}`;
   const bases = [
@@ -358,6 +398,170 @@ function renderModel(ctx: Context, model: Model): string {
   ];
   const header = bases.length ? `class ${name}(${bases.join(", ")}):` : `class ${name}:`;
   return `@dataclass(kw_only=True)\n${renderClass(header, body)}`;
+}
+
+function checkParseError(program: Program): void {
+  const [error, ...duplicates] = getParseErrors(program);
+  if (error === undefined) return;
+  const isString = (name: string): boolean => {
+    const type = error.properties.get(name)?.type;
+    return type?.kind === "Scalar" && type.name === "string";
+  };
+  if (!isErrorModel(program, error) || !isString("field") || !isString("expected")) {
+    reportDiagnostic(program, { code: "invalid-parse-error", format: { name: error.name }, target: error });
+  }
+  for (const duplicate of duplicates) {
+    reportDiagnostic(program, {
+      code: "invalid-parse-error",
+      messageId: "duplicate",
+      format: { name: duplicate.name },
+      target: duplicate,
+    });
+  }
+}
+
+function spreadInput(operation: Operation): Model | undefined {
+  const spreads = operation.parameters.sourceModels.filter((source) => source.usage === "spread");
+  return spreads.length === 1 ? spreads[0].model : undefined;
+}
+
+function isParsedModel(program: Program, type: Type): type is Model {
+  return (
+    type.kind === "Model" &&
+    Boolean(type.name) &&
+    !isArrayModelType(type) &&
+    !isRecordModelType(type) &&
+    !isTemplateInstance(type) &&
+    getPythonType(program, type) === undefined
+  );
+}
+
+function parsedModels(program: Program): Set<Model> {
+  const cached = PARSED_MODELS.get(program);
+  if (cached) return cached;
+  const models = new Set<Model>();
+  const visit = (model: Model): void => {
+    if (models.has(model)) return;
+    models.add(model);
+    for (const property of allProperties(model)) {
+      if (isParsedModel(program, property.type)) visit(property.type);
+    }
+  };
+  navigateTypesInNamespace(program.getGlobalNamespaceType(), {
+    interface: (type) => {
+      if (isTemplateDeclaration(type)) return;
+      for (const operation of type.operations.values()) {
+        const input = spreadInput(operation);
+        if (input && isParsedModel(program, input)) visit(input);
+      }
+    },
+  });
+  PARSED_MODELS.set(program, models);
+  return models;
+}
+
+function parseScalar(ctx: Context, type: Type): ParseScalar | undefined {
+  if (type.kind !== "Scalar") return undefined;
+  const python = getPythonType(ctx.program, type);
+  if (python === undefined && !(type.namespace && isStdNamespace(type.namespace))) return undefined;
+  for (let scalar: Scalar | undefined = type; scalar; scalar = scalar.baseScalar) {
+    if (!(scalar.name in SCALARS)) continue;
+    const kind: ParseKind | undefined = PARSE_KINDS[SCALARS[scalar.name]];
+    if (kind === undefined) return undefined;
+    if (python === undefined) return { kind, convert: undefined };
+    return kind === "string" ? { kind, convert: importPython(ctx, python) } : undefined;
+  }
+  return undefined;
+}
+
+function renderParse(ctx: Context, model: Model): string[] {
+  const error = getParseError(ctx.program);
+  if (error === undefined || !parsedModels(ctx.program).has(model)) return [];
+  addImport(ctx, "typing", "Self");
+  const raise = named(ctx, error, error.name);
+  const properties = allProperties(model);
+  const names = properties.map((property) => pyPrimitive(property.name)).join(", ");
+  const fields = properties.map((property) => parseField(ctx, property, raise));
+  return [
+    "",
+    "    @classmethod",
+    "    def parse(cls, data: dict[str, object]) -> Self:",
+    "        for key in data:",
+    `            if key not in (${names}${properties.length === 1 ? "," : ""}):`,
+    `                raise ${raise}(field=key, expected="absent")`,
+    ...fields.flatMap((field) => field.lines),
+    `        return cls(${properties.map(({ name }, i) => `${name}=${fields[i].argument}`).join(", ")})`,
+  ];
+}
+
+function parseField(ctx: Context, property: ModelProperty, raise: string): ParseField {
+  const { name, type } = property;
+  const key = pyPrimitive(name);
+  const value = `${name}_value`;
+  const nullable = property.optional && !property.defaultValue;
+  const guard = nullable ? `${value} is not None and ` : "";
+  const fail = (condition: string, expected: string, indent = "        "): string[] => [
+    `${indent}if ${condition}:`,
+    `${indent}    raise ${raise}(field=${key}, expected=${pyPrimitive(expected)})`,
+  ];
+  const guarded = (condition: string): string =>
+    guard && condition.includes(" or ") ? `${guard}(${condition})` : `${guard}${condition}`;
+  const optional = (argument: string): string =>
+    nullable && argument !== value ? `None if ${value} is None else ${argument}` : argument;
+  const fallback = property.defaultValue ? `, ${pyValue(ctx, property.defaultValue) ?? "None"}` : "";
+  const read =
+    property.optional || property.defaultValue
+      ? [`        ${value}: object = data.get(${key}${fallback})`]
+      : [...fail(`${key} not in data`, "present"), `        ${value}: object = data[${key}]`];
+  const scalar = parseScalar(ctx, type);
+  if (scalar) {
+    const check = PARSE_CHECKS[scalar.kind];
+    const min = getMinValue(ctx.program, property);
+    const max = getMaxValue(ctx.program, property);
+    return {
+      lines: [
+        ...read,
+        ...fail(guarded(check.invalid(value)), check.one),
+        ...(min === undefined ? [] : fail(`${guard}${value} < ${min}`, `at least ${min}`)),
+        ...(max === undefined ? [] : fail(`${guard}${value} > ${max}`, `at most ${max}`)),
+      ],
+      argument: optional(scalar.convert ? `${scalar.convert}(${value})` : value),
+    };
+  }
+  const element = type.kind === "Model" && isArrayModelType(type) ? parseScalar(ctx, type.indexer.value) : undefined;
+  if (element) {
+    const check = PARSE_CHECKS[element.kind];
+    const invalid = `not isinstance(${value}, list) or any(${check.invalid("item")} for item in ${value})`;
+    return {
+      lines: [...read, ...fail(guarded(invalid), `a list of ${check.many}`)],
+      argument: optional(element.convert ? `[${element.convert}(item) for item in ${value}]` : value),
+    };
+  }
+  if (isParsedModel(ctx.program, type)) {
+    const nested = pyType(ctx, type);
+    const parsed = `${name}_parsed`;
+    const annotation = nullable ? `${nested} | None` : nested;
+    const indent = nullable ? "            " : "        ";
+    return {
+      lines: [
+        ...read,
+        ...(nullable ? [`        ${parsed}: ${annotation} = None`, `        if ${value} is not None:`] : []),
+        ...fail(`not isinstance(${value}, dict)`, "an object", indent),
+        `${indent}try:`,
+        `${indent}    ${parsed}: ${annotation} = ${nested}.parse(${value})`,
+        `${indent}except ${raise} as error:`,
+        `${indent}    raise ${raise}(field=f"${name}.{error.field}", expected=error.expected) from None`,
+      ],
+      argument: parsed,
+    };
+  }
+  reportDiagnostic(ctx.program, {
+    code: "unsupported-type",
+    messageId: "parse",
+    format: { name: getTypeName(type) },
+    target: property,
+  });
+  return { lines: read, argument: value };
 }
 
 function renderBounds(ctx: Context, model: Model): string[] {
@@ -425,6 +629,13 @@ function renderInterface(ctx: Context, type: Interface): string[] {
       : []),
     ...specs.flatMap((spec) => {
       checkIdentifier(ctx, spec.operation.name, spec.operation);
+      if (getParseError(ctx.program) === undefined) {
+        reportDiagnostic(ctx.program, {
+          code: "missing-parse-error",
+          format: { name: spec.operation.name },
+          target: spec.operation,
+        });
+      }
       const doc = docLines(getDoc(ctx.program, spec.operation), "        ");
       return [
         "",
@@ -538,8 +749,7 @@ function renderCheck(ctx: Context, type: Interface, spec: OperationSpec): string
 }
 
 function operationSpec(ctx: Context, operation: Operation): OperationSpec | undefined {
-  const spreads = operation.parameters.sourceModels.filter((source) => source.usage === "spread");
-  const input = spreads.length === 1 ? spreads[0].model : undefined;
+  const input = spreadInput(operation);
   const variants = operation.returnType.kind === "Union"
     ? [...operation.returnType.variants.values()].map((variant) => variant.type)
     : [operation.returnType];

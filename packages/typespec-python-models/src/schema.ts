@@ -86,7 +86,7 @@ function objectSchema(program: Program, model: Model, inlining: Set<Model>): Sch
   };
 }
 
-function allProperties(model: Model): ModelProperty[] {
+export function allProperties(model: Model): ModelProperty[] {
   return [...(model.baseModel ? allProperties(model.baseModel) : []), ...model.properties.values()];
 }
 

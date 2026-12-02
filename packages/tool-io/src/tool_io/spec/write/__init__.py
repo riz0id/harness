@@ -7,6 +7,8 @@ from typing import Self, override
 
 from sandbox.spec import Access
 
+from ..errors import InvalidInput
+
 
 class WriteInputField(StrEnum):
     PATH = "path"
@@ -29,6 +31,23 @@ class WriteInput:
         return {
             WriteInputField.PATH: Access.WRITE,
         }
+
+    @classmethod
+    def parse(cls, data: dict[str, object]) -> Self:
+        for key in data:
+            if key not in ("path", "content"):
+                raise InvalidInput(field=key, expected="absent")
+        if "path" not in data:
+            raise InvalidInput(field="path", expected="present")
+        path_value: object = data["path"]
+        if not isinstance(path_value, str):
+            raise InvalidInput(field="path", expected="a string")
+        if "content" not in data:
+            raise InvalidInput(field="content", expected="present")
+        content_value: object = data["content"]
+        if not isinstance(content_value, str):
+            raise InvalidInput(field="content", expected="a string")
+        return cls(path=Path(path_value), content=content_value)
 
 
 class WriteResultField(StrEnum):

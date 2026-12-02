@@ -8,6 +8,7 @@ from typing import Self, override
 from sandbox import Glob
 from sandbox.spec import Access
 
+from ..errors import InvalidInput
 from ..source_location import SourceLocation
 
 
@@ -44,6 +45,36 @@ class SearchInput:
         return {
             SearchInputField.GLOB: Access.READ,
         }
+
+    @classmethod
+    def parse(cls, data: dict[str, object]) -> Self:
+        for key in data:
+            if key not in ("glob", "pattern", "case_sensitive", "limit"):
+                raise InvalidInput(field=key, expected="absent")
+        if "glob" not in data:
+            raise InvalidInput(field="glob", expected="present")
+        glob_value: object = data["glob"]
+        if not isinstance(glob_value, str):
+            raise InvalidInput(field="glob", expected="a string")
+        if "pattern" not in data:
+            raise InvalidInput(field="pattern", expected="present")
+        pattern_value: object = data["pattern"]
+        if not isinstance(pattern_value, str):
+            raise InvalidInput(field="pattern", expected="a string")
+        case_sensitive_value: object = data.get("case_sensitive", False)
+        if not isinstance(case_sensitive_value, bool):
+            raise InvalidInput(field="case_sensitive", expected="a boolean")
+        limit_value: object = data.get("limit", 0)
+        if isinstance(limit_value, bool) or not isinstance(limit_value, int):
+            raise InvalidInput(field="limit", expected="an integer")
+        if limit_value < 0:
+            raise InvalidInput(field="limit", expected="at least 0")
+        return cls(
+            glob=Glob(glob_value),
+            pattern=pattern_value,
+            case_sensitive=case_sensitive_value,
+            limit=limit_value,
+        )
 
 
 class SearchMatchField(StrEnum):

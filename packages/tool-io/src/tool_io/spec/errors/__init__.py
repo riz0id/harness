@@ -52,3 +52,28 @@ class OutOfRangeError(Exception):
     @staticmethod
     def access() -> dict[OutOfRangeErrorField, Access]:
         return {}
+
+
+class InvalidInputField(StrEnum):
+    FIELD = "field"
+    """Name of the input field that is invalid. A field of a nested value is written as a dotted path."""
+    EXPECTED = "expected"
+    """What the field must be for the input to be valid."""
+
+
+@dataclass(kw_only=True)
+class InvalidInput(Exception):
+    """The input of a tool call does not match the input the tool declares."""
+
+    field: str
+    """Name of the input field that is invalid. A field of a nested value is written as a dotted path."""
+    expected: str
+    """What the field must be for the input to be valid."""
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.field} must be {self.expected}"
+
+    @staticmethod
+    def access() -> dict[InvalidInputField, Access]:
+        return {}

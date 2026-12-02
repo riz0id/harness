@@ -18,6 +18,7 @@ export const $decorators = {
   TypeSpecPythonModels: {
     print: $print,
     pythonType: $pythonType,
+    parseError: $parseError,
   },
   Sandbox: {
     effect: $effect,
@@ -53,6 +54,18 @@ export function $pythonType(context: DecoratorContext, target: Scalar | Enum | M
 
 export function getPythonType(program: Program, type: Scalar | Enum | Model): string | undefined {
   return program.stateMap($lib.stateKeys.pythonType).get(type);
+}
+
+export function $parseError(context: DecoratorContext, target: Model): void {
+  context.program.stateSet($lib.stateKeys.parseError).add(target);
+}
+
+export function getParseErrors(program: Program): Model[] {
+  return [...program.stateSet($lib.stateKeys.parseError)] as Model[];
+}
+
+export function getParseError(program: Program): Model | undefined {
+  return getParseErrors(program)[0];
 }
 
 export function $effect(context: DecoratorContext, target: ModelProperty, effect: EnumValue): void {

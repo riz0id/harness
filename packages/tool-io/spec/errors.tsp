@@ -6,6 +6,18 @@ using Sandbox;
 namespace ToolIO.Errors;
 
 @error
+@parseError
+@doc("The input of a tool call does not match the input the tool declares.")
+@print("{field} must be {expected}")
+model InvalidInput {
+  @doc("Name of the input field that is invalid. A field of a nested value is written as a dotted path.")
+  field: string;
+
+  @doc("What the field must be for the input to be valid.")
+  expected: string;
+}
+
+@error
 @doc("The file is not valid UTF-8 text.")
 @print("{path} is not valid UTF-8 text")
 model NotText {

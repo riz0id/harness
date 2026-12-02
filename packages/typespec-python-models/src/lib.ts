@@ -8,6 +8,20 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default: paramMessage`Type '${"name"}' cannot be emitted as Python.`,
         schema: paramMessage`Type '${"name"}' cannot be emitted as a JSON schema.`,
+        parse: paramMessage`Type '${"name"}' cannot be parsed from a tool input.`,
+      },
+    },
+    "missing-parse-error": {
+      severity: "error",
+      messages: {
+        default: paramMessage`Operation '${"name"}' needs a model marked @parseError to parse its input.`,
+      },
+    },
+    "invalid-parse-error": {
+      severity: "error",
+      messages: {
+        default: paramMessage`'${"name"}' must be an @error model with string properties 'field' and 'expected' to be a parse error.`,
+        duplicate: paramMessage`'${"name"}' is a second @parseError model; only one is allowed.`,
       },
     },
     "anonymous-type": {
@@ -61,6 +75,7 @@ export const $lib = createTypeSpecLibrary({
     print: { description: "Template rendered by the generated __str__ of a model." },
     pythonType: { description: "Dotted path of the Python type a scalar, enum, or message is emitted as." },
     effect: { description: "Access that an input field needs to the path it names before an operation runs." },
+    parseError: { description: "The error model that generated parsers raise for an invalid input." },
   },
 });
 
