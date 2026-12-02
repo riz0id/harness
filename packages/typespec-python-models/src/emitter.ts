@@ -558,14 +558,15 @@ function operationSpec(ctx: Context, operation: Operation): OperationSpec | unde
 function renderPrint(ctx: Context, model: Model, template: string): string[] {
   addImport(ctx, "typing", "Self");
   addImport(ctx, "typing", "override");
+  const formatted = [...template.matchAll(PRINT_TOKENS)].some(([, name]) => name !== undefined);
   const text = pyPrimitive(template).replace(PRINT_TOKENS, (token: string, name?: string) => {
-    if (name === undefined) return token;
+    if (name === undefined) return formatted ? token : token[0];
     const type = model.properties.get(name)?.type;
     return type?.kind === "Model" && isArrayModelType(type)
       ? `{', '.join(str(item) for item in self.${name})}`
       : `{self.${name}}`;
   });
-  return ["", "    @override", "    def __str__(self: Self) -> str:", `        return f${text}`];
+  return ["", "    @override", "    def __str__(self: Self) -> str:", `        return ${formatted ? "f" : ""}${text}`];
 }
 
 function renderField(ctx: Context, property: ModelProperty): string[] {

@@ -22,15 +22,11 @@ pkgs.mkShell {
     pkgs.ruff
     pkgs.ty
     pkgs.nixfmt
-    pkgs.nodejs_latest
+    pkgs.nodejs
   ];
 
   env = {
-    # Make uv use *this* interpreter and never fetch one of its own.
     UV_PYTHON = pythonBin;
-    UV_PYTHON_DOWNLOADS = "never";
-    UV_PYTHON_PREFERENCE = "only-system";
-    UV_PROJECT_ENVIRONMENT = ".venv";
     PYTHONDONTWRITEBYTECODE = "1";
   };
 

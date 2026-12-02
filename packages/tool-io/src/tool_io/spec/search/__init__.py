@@ -25,6 +25,7 @@ class SearchInputField(StrEnum):
 @dataclass(kw_only=True)
 class SearchInput:
     """Arguments for one call of the search tool."""
+
     glob: Glob
     """Glob that the paths of the files to search must match. A relative glob is resolved against the workspace root, and a glob with no wildcards matches only the file it names."""
     pattern: str
@@ -57,6 +58,7 @@ class SearchMatchField(StrEnum):
 @dataclass(kw_only=True)
 class SearchMatch:
     """A match of `pattern` in a line of a file."""
+
     path: Path
     """Path of the file, resolved against the workspace root."""
     location: SourceLocation
@@ -81,6 +83,7 @@ class SearchResultField(StrEnum):
 @dataclass(kw_only=True)
 class SearchResult:
     """The matches found by a search."""
+
     matches: list[SearchMatch]
     """The matches, ordered by path, then by line, then by position in the line."""
     truncated: bool
@@ -106,6 +109,7 @@ class InvalidPatternErrorField(StrEnum):
 @dataclass(kw_only=True)
 class InvalidPatternError(SearchError):
     """`pattern` is not a valid regular expression."""
+
     pattern: str
     """The `pattern` the call was made with."""
 

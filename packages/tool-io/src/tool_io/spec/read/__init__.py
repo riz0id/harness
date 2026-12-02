@@ -22,6 +22,7 @@ class ReadInputField(StrEnum):
 @dataclass(kw_only=True)
 class ReadInput:
     """Arguments for one call of the read tool."""
+
     path: Path
     """Path of the file to read. A relative path is resolved against the workspace root."""
     offset: int = 0
@@ -56,6 +57,7 @@ class ReadResultField(StrEnum):
 @dataclass(kw_only=True)
 class ReadResult:
     """A range of text read from a text file."""
+
     path: Path
     """The path that was read, resolved against the workspace root."""
     content: str

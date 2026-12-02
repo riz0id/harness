@@ -34,7 +34,13 @@ class Editor(ABC):
         self.sandbox: Sandbox = sandbox
 
     @staticmethod
-    def access() -> dict[EditorOp, dict[ReadInputField, Access] | dict[UpdateInputField, Access] | dict[WriteInputField, Access] | dict[SearchInputField, Access]]:
+    def access() -> dict[
+        EditorOp,
+        dict[ReadInputField, Access]
+        | dict[UpdateInputField, Access]
+        | dict[WriteInputField, Access]
+        | dict[SearchInputField, Access],
+    ]:
         return {
             EditorOp.READ: ReadInput.access(),
             EditorOp.UPDATE: UpdateInput.access(),
@@ -216,11 +222,17 @@ class Editor(ABC):
 
     def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        if "read" in cls.__dict__ and not getattr(cls.__dict__["read"], "__isabstractmethod__", False):
+        if "read" in cls.__dict__ and not getattr(
+            cls.__dict__["read"], "__isabstractmethod__", False
+        ):
             setattr(cls, "read", check_read(cls.__dict__["read"]))
-        if "update" in cls.__dict__ and not getattr(cls.__dict__["update"], "__isabstractmethod__", False):
+        if "update" in cls.__dict__ and not getattr(
+            cls.__dict__["update"], "__isabstractmethod__", False
+        ):
             setattr(cls, "update", check_update(cls.__dict__["update"]))
-        if "write" in cls.__dict__ and not getattr(cls.__dict__["write"], "__isabstractmethod__", False):
+        if "write" in cls.__dict__ and not getattr(
+            cls.__dict__["write"], "__isabstractmethod__", False
+        ):
             setattr(cls, "write", check_write(cls.__dict__["write"]))
 
     @abstractmethod
@@ -240,28 +252,40 @@ class Editor(ABC):
         """Search the files in the workspace whose paths match a glob for the lines that match a regular expression."""
 
 
-def check_read(read: Callable[[Editor, ReadInput], ReadResult]) -> Callable[[Editor, ReadInput], ReadResult]:
+def check_read(
+    read: Callable[[Editor, ReadInput], ReadResult],
+) -> Callable[[Editor, ReadInput], ReadResult]:
     @wraps(read)
     def checked(self: Editor, arguments: ReadInput) -> ReadResult:
-        resolved: ReadInput = replace(arguments, path=self.sandbox.check(arguments.path, Access.READ))
+        resolved: ReadInput = replace(
+            arguments, path=self.sandbox.check(arguments.path, Access.READ)
+        )
         return read(self, resolved)
 
     return checked
 
 
-def check_update(update: Callable[[Editor, UpdateInput], UpdateResult]) -> Callable[[Editor, UpdateInput], UpdateResult]:
+def check_update(
+    update: Callable[[Editor, UpdateInput], UpdateResult],
+) -> Callable[[Editor, UpdateInput], UpdateResult]:
     @wraps(update)
     def checked(self: Editor, arguments: UpdateInput) -> UpdateResult:
-        resolved: UpdateInput = replace(arguments, path=self.sandbox.check(arguments.path, Access.WRITE))
+        resolved: UpdateInput = replace(
+            arguments, path=self.sandbox.check(arguments.path, Access.WRITE)
+        )
         return update(self, resolved)
 
     return checked
 
 
-def check_write(write: Callable[[Editor, WriteInput], WriteResult]) -> Callable[[Editor, WriteInput], WriteResult]:
+def check_write(
+    write: Callable[[Editor, WriteInput], WriteResult],
+) -> Callable[[Editor, WriteInput], WriteResult]:
     @wraps(write)
     def checked(self: Editor, arguments: WriteInput) -> WriteResult:
-        resolved: WriteInput = replace(arguments, path=self.sandbox.check(arguments.path, Access.WRITE))
+        resolved: WriteInput = replace(
+            arguments, path=self.sandbox.check(arguments.path, Access.WRITE)
+        )
         return write(self, resolved)
 
     return checked

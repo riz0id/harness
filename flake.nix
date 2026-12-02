@@ -16,48 +16,31 @@
         "x86_64-linux"
       ];
 
-      forAllSystems =
-        f:
-        nixpkgs.lib.genAttrs systems (
-          system:
-          f (
-            import nixpkgs {
-              inherit system;
-              overlays = [ (import ./nix/overlay.nix { inherit nixpkgs-unstable; }) ];
-            }
-          )
-        );
+      pkgsFor = nixpkgs.lib.genAttrs systems (
+        system:
+        import nixpkgs {
+          inherit system;
+          overlays = [ (import ./nix/overlay.nix { inherit nixpkgs-unstable; }) ];
+        }
+      );
+
+      forAllSystems = f: nixpkgs.lib.mapAttrs (_: f) pkgsFor;
     in
     {
       devShells = forAllSystems (pkgs: {
         default = import ./nix/shell.nix { inherit pkgs; };
       });
 
-      apps = forAllSystems (pkgs: {
-        commands-types = {
-          type = "app";
-          program = pkgs.lib.getExe pkgs.commands-types;
-        };
+      packages = forAllSystems (
+        pkgs:
+        pkgs.type-generators
+        // {
+          inherit (pkgs) types typespec-python-models typespec-python-cli;
+        }
+      );
 
-        model-io-types = {
-          type = "app";
-          program = pkgs.lib.getExe pkgs.model-io-types;
-        };
-
-        sandbox-types = {
-          type = "app";
-          program = pkgs.lib.getExe pkgs.sandbox-types;
-        };
-
-        tool-io-types = {
-          type = "app";
-          program = pkgs.lib.getExe pkgs.tool-io-types;
-        };
-
-        types = {
-          type = "app";
-          program = pkgs.lib.getExe pkgs.types;
-        };
-      });
+      checks = forAllSystems (
+        pkgs: nixpkgs.lib.mapAttrs (_: generator: generator.current) pkgs.type-generators
+      );
     };
 }

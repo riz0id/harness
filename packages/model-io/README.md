@@ -3,7 +3,7 @@
 [typespec]: https://typespec.io/
 [typespec-python-models]: ../typespec-python-models/README.md
 
-# [`model-io`](./.)
+# `model-io`
 
 [`model-io`](./.) is a Python library that handles a single streaming exchange with the [Messages API][messages-api] for the LLM harness. It is built on the [Anthropic Python SDK][anthropic-sdk].
 
@@ -46,7 +46,7 @@ $ npm --prefix packages/typespec-python-models run build
 
 #### Generate Classes from TypeSpec
 
-The classes in [`src/model_io/spec/`](./spec/) are generated from the [TypeSpec][typespec] definitions in [`spec/`](./spec/) by the [`typespec-python-models`][typespec-python-models] TypeScript emitter. Generated Python code is emitted under [`src/model_io/spec/`](./src/model_io/spec/)
+The classes in [`src/model_io/spec/`](./src/model_io/spec/) are generated from the [TypeSpec][typespec] definitions in [`spec/`](./spec/) by the [`typespec-python-models`][typespec-python-models] TypeScript emitter. Generated Python code is emitted under [`src/model_io/spec/`](./src/model_io/spec/)
 
 ```sh
 $ nix run .#model-io-types

@@ -46,7 +46,9 @@ class RetryPolicy:
             retry_after: int | datetime | None = None
 
             try:
-                retry_after = parse_retry_after(error.response.headers["retry-after"])
+                retry_after: int | datetime | None = parse_retry_after(
+                    error.response.headers["retry-after"]
+                )
             except ValueError:
                 pass
 

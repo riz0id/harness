@@ -22,9 +22,9 @@ namespace TypeSpecPythonCLI;
  * array that is given no word is empty, or has no value when its property is
  * optional with no default. The only default an array may declare is the empty
  * array. An array positional takes every remaining operand that later
- * positionals do not need. On the command line, options and positionals may be interleaved, `--`
- * ends the options so that every later word is a positional, and a lone `-` is
- * a positional.
+ * positionals do not need. On the command line, options and positionals may be
+ * interleaved, `--` ends the options so that every later word is a positional,
+ * and a lone `-` is a positional.
  *
  * @param name The name the command is run by.
  */

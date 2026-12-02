@@ -106,8 +106,9 @@ class ModelClient(AsyncAnthropic):
 
                     return
             except APIError as error:
-                if self.retry_policy.retry_limit == 0 or not self.retry_policy.is_retryable(
-                    error
+                if (
+                    self.retry_policy.retry_limit == 0
+                    or not self.retry_policy.is_retryable(error)
                 ):
                     raise
 

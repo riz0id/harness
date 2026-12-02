@@ -67,7 +67,9 @@ class Terminal(ABC):
 
     def __init_subclass__(cls: type[Self], **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        if "run" in cls.__dict__ and not getattr(cls.__dict__["run"], "__isabstractmethod__", False):
+        if "run" in cls.__dict__ and not getattr(
+            cls.__dict__["run"], "__isabstractmethod__", False
+        ):
             setattr(cls, "run", check_run(cls.__dict__["run"]))
 
     @abstractmethod
@@ -75,10 +77,14 @@ class Terminal(ABC):
         """Run a program to completion and return its exit status and output."""
 
 
-def check_run(run: Callable[[Terminal, RunInput], RunResult]) -> Callable[[Terminal, RunInput], RunResult]:
+def check_run(
+    run: Callable[[Terminal, RunInput], RunResult],
+) -> Callable[[Terminal, RunInput], RunResult]:
     @wraps(run)
     def checked(self: Terminal, arguments: RunInput) -> RunResult:
-        resolved: RunInput = replace(arguments, program=self.sandbox.check(arguments.program, Access.EXECUTE))
+        resolved: RunInput = replace(
+            arguments, program=self.sandbox.check(arguments.program, Access.EXECUTE)
+        )
         return run(self, resolved)
 
     return checked

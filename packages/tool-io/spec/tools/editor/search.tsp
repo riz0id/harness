@@ -17,7 +17,7 @@ model SearchInput {
   pattern: string;
 
   @doc("Whether `pattern` matches letters only in the same case.")
-  case_sensitive?: boolean = false;
+  case_sensitive: boolean = false;
 
   @doc("Most matches to return. The default value 0 means no limit.")
   @minValue(0)

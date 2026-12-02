@@ -27,17 +27,12 @@ def access_code(access: Access) -> int | None:
     :rtype: int | None
     """
 
-    # `os.O_RDWR` opens the file for both reading and writing.
     if Access.WRITE in access:
         return os.O_RDWR
 
-    # `os.O_RDONLY` opens the file for reading only. Its value is `0`.
     if Access.READ in access:
         return os.O_RDONLY
 
-    # `os.O_EXEC` (macOS) opens the file for execution only. Linux has no such
-    # flag, so `os.O_PATH` is used instead: it yields a descriptor that refers
-    # to the file without allowing it to be read or written.
     if Access.EXECUTE in access:
         return os.O_EXEC if sys.platform == "darwin" else os.O_PATH
 

@@ -1,7 +1,7 @@
 [typespec]: https://typespec.io/
 [typespec-python-models]: ../typespec-python-models/README.md
 
-# [`tool-io`](./.)
+# `tool-io`
 
 [`tool-io`](./.) is a Python library that defines MCP tooling integration and built-in tools.
 

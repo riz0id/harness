@@ -38,7 +38,7 @@ __all__: list[str] = [
     "SymlinkEntry",
 ]
 
-type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry, str]
+type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry]
 
 
 class OpenHow(ctypes.Structure):
@@ -172,7 +172,7 @@ def track_descriptor(descriptors: set[int], descriptor: int) -> Generator[int]:
         os.close(descriptor)
 
 
-@dataclass(frozen=False, init=False, slots=True)
+@dataclass(init=False, slots=True)
 class Sandbox:
     """
     An access-control policy for filesystem paths resolved against *root*.
@@ -315,7 +315,7 @@ class Sandbox:
                 return entry.access
 
             if isinstance(entry, DirectoryEntry) and entry.recursive:
-                access = entry.access
+                access: Access = entry.access
 
         return access
 

@@ -20,6 +20,7 @@ class RunInputField(StrEnum):
 @dataclass(kw_only=True)
 class RunInput:
     """Arguments for one call of the run tool."""
+
     program: Path
     """Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path."""
     args: list[str]
@@ -52,6 +53,7 @@ class RunResultField(StrEnum):
 @dataclass(kw_only=True)
 class RunResult:
     """The outcome of a program that ran to completion."""
+
     program: Path
     """The path that was run, resolved against the workspace root."""
     exit_code: int
@@ -79,6 +81,7 @@ class NotExecutableField(StrEnum):
 @dataclass(kw_only=True)
 class NotExecutable(RunError):
     """The file is not in a format the operating system can execute."""
+
     path: Path
     """Path of the file, resolved against the workspace root."""
 
@@ -105,6 +108,7 @@ class TimedOutField(StrEnum):
 @dataclass(kw_only=True)
 class TimedOut(RunError):
     """The program did not finish within the timeout, and was killed."""
+
     path: Path
     """Path of the program, resolved against the workspace root."""
     timeout: int

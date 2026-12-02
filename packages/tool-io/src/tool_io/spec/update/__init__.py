@@ -24,6 +24,7 @@ class UpdateInputField(StrEnum):
 @dataclass(kw_only=True)
 class UpdateInput:
     """Arguments for one call of the update tool."""
+
     path: Path
     """Path of the file to update. A relative path is resolved against the workspace root. The file is read and rewritten in full, however large it is."""
     old_string: str
@@ -50,6 +51,7 @@ class UpdateResultField(StrEnum):
 @dataclass(kw_only=True)
 class UpdateResult:
     """The outcome of a successful update."""
+
     path: Path
     """The path that was updated, resolved against the workspace root. The file is left unchanged when `replacements` is 0."""
     replacements: int
@@ -73,6 +75,7 @@ class NoChangeField(StrEnum):
 @dataclass(kw_only=True)
 class NoChange(UpdateError):
     """`old_string` and `new_string` are the same, so the update would change nothing."""
+
     text: str
     """The text that `old_string` and `new_string` were both given."""
 
@@ -91,4 +94,4 @@ class EmptyOldString(UpdateError):
 
     @override
     def __str__(self: Self) -> str:
-        return f"old_string must not be empty"
+        return "old_string must not be empty"

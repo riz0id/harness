@@ -16,6 +16,7 @@ class NotTextField(StrEnum):
 @dataclass(kw_only=True)
 class NotText(Exception):
     """The file is not valid UTF-8 text."""
+
     path: Path
     """Path of the file that is not valid UTF-8 text, resolved against the workspace root."""
 
@@ -38,6 +39,7 @@ class OutOfRangeErrorField(StrEnum):
 @dataclass(kw_only=True)
 class OutOfRangeError(Exception):
     """A position in the file is past the end of the file, so it does not lie within the file."""
+
     offset: int
     """The offset that is past the end of the file. For `update`, it is the offset that `span` ends at."""
     file_size: int

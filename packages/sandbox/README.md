@@ -1,7 +1,7 @@
 [typespec]: https://typespec.io/
 [typespec-python-models]: ../typespec-python-models/README.md
 
-# [`sandbox`](./.)
+# `sandbox`
 
 [`sandbox`](./.) is a Python library that is used to implement dynamic sandboxing of agents.
 

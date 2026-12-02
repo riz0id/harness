@@ -5,6 +5,7 @@ from enum import Flag
 
 class Access(Flag):
     """The access rights that a sandbox grants for a file path."""
+
     NONE = 0
     """No permissions are granted for this file path. Being the empty set of rights, it is contained in every other value and contributes nothing when combined with one."""
     READ = 1
