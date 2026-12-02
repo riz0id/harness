@@ -261,11 +261,19 @@ name = "harness"
 version = "0.0.0"
 source = { editable = "packages/harness" }
 dependencies = [
+    { name = "anthropic" },
+    { name = "model-io" },
+    { name = "sandbox" },
     { name = "tool-io" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tool-io", editable = "packages/tool-io" }]
+requires-dist = [
+    { name = "anthropic", specifier = ">=2.6.0" },
+    { name = "model-io", editable = "packages/model-io" },
+    { name = "sandbox", editable = "packages/sandbox" },
+    { name = "tool-io", editable = "packages/tool-io" },
+]
 
 [[package]]
 name = "httpcore2"
