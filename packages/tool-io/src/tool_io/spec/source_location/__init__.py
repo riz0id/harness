@@ -7,8 +7,8 @@ from typing import ClassVar, Self, cast
 from cattrs import BaseValidationError, Converter, transform_error
 from sandbox.spec import Access
 
-from .. import build_converter, describe
 from ..errors import InvalidInput
+from ..runtime.cattrs import describe, structure_int
 
 
 class SourceSpanField(StrEnum):
@@ -16,6 +16,12 @@ class SourceSpanField(StrEnum):
     """Position of the first character in the span."""
     END = "end"
     """Position one past the last character in the span."""
+
+
+def build_source_span_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    built.register_structure_hook(int, structure_int)
+    return built
 
 
 @dataclass(kw_only=True)
@@ -26,7 +32,7 @@ class SourceSpan:
     """Position of the first character in the span."""
     end: SourceLocation
     """Position one past the last character in the span."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_source_span_converter()
 
     @staticmethod
     def access() -> dict[SourceSpanField, Access]:
@@ -54,6 +60,12 @@ class SourceLocationField(StrEnum):
     """Position in the file, counting characters from 0, including line endings."""
 
 
+def build_source_location_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    built.register_structure_hook(int, structure_int)
+    return built
+
+
 @dataclass(kw_only=True)
 class SourceLocation:
     """A position in a text file."""
@@ -64,7 +76,7 @@ class SourceLocation:
     """Position in the line, counting characters from 0."""
     offset: int
     """Position in the file, counting characters from 0, including line endings."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_source_location_converter()
 
     def __post_init__(self: Self) -> None:
         if self.line < 1:

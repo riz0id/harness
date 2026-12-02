@@ -122,7 +122,15 @@ const CONVERTER = "CONVERTER";
 
 const ERRORS = "ERRORS";
 
-const BUILD_CONVERTER = "build_converter";
+const TOOL_MODULE = "tool";
+
+const TOOL_ENUM = "Tool";
+
+const RUNTIME_MODULE = "runtime";
+
+const CATTRS_FILE = "cattrs";
+
+const STRUCTURE_LIST = "structure_list";
 
 const DESCRIBE = "describe";
 
@@ -155,21 +163,62 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     path: resolvePath(context.emitterOutputDir, "spec", ...(module ? [module] : []), "__init__.py"),
     content: render({ program, imports: new Map(), module }, declarations),
   }));
+  const tools = [...modules.values()].flatMap((declarations) => declarations.interfaces);
+  if (tools.length) {
+    if (modules.has(TOOL_MODULE)) {
+      reportDiagnostic(program, { code: "duplicate-module", format: { name: TOOL_MODULE }, target: tools[0] });
+    }
+    files.push({
+      path: resolvePath(context.emitterOutputDir, "spec", TOOL_MODULE, "__init__.py"),
+      content: renderTools({ program, imports: new Map(), module: TOOL_MODULE }, tools),
+    });
+  }
+  if (getParseError(program) !== undefined && parsedModels(program).size) {
+    if (modules.has(RUNTIME_MODULE)) {
+      reportDiagnostic(program, {
+        code: "duplicate-module",
+        format: { name: RUNTIME_MODULE },
+        target: [...parsedModels(program)][0],
+      });
+    }
+    const runtime: Context = { program, imports: new Map(), module: RUNTIME_MODULE };
+    files.push(
+      {
+        path: resolvePath(context.emitterOutputDir, "spec", RUNTIME_MODULE, "__init__.py"),
+        content: renderFile({ program, imports: new Map(), module: RUNTIME_MODULE }, []),
+      },
+      {
+        path: resolvePath(context.emitterOutputDir, "spec", RUNTIME_MODULE, `${CATTRS_FILE}.py`),
+        content: renderFile(runtime, renderParseRuntime(runtime)),
+      },
+    );
+  }
   if (program.hasError()) return;
   for (const file of files) await emitFile(program, file);
 }
 
 function render(ctx: Context, { enums, unions, models, scalars, interfaces }: Declarations): string {
   const blocks = [
-    ...(ctx.module === "" ? renderParseRuntime(ctx) : []),
     ...enums.map((type) => renderEnum(ctx, type.name, getDoc(ctx.program, type), enumMembers(ctx, type), enumBases(ctx, type))),
     ...unions.map((union) => renderUnion(ctx, union)),
     ...scalars.map((scalar) => renderScalar(ctx, scalar)),
-    ...orderModels(models).flatMap((model) => [...renderFieldEnum(ctx, model), renderModel(ctx, model)]),
+    ...orderModels(models).flatMap((model) => [
+      ...renderFieldEnum(ctx, model),
+      ...renderConverterFactory(ctx, model),
+      renderModel(ctx, model),
+    ]),
     ...interfaces.flatMap((type) => renderInterface(ctx, type)),
   ];
+  return renderFile(ctx, blocks);
+}
+
+function renderFile(ctx: Context, blocks: string[]): string {
   const preamble = [GENERATED_HEADER, renderImports(ctx)].filter(Boolean).join("\n\n");
   return [preamble, ...blocks].filter(Boolean).join("\n\n\n") + "\n";
+}
+
+function importRuntime(ctx: Context, name: string): void {
+  addImport(ctx, `${ctx.module ? ".." : "."}${RUNTIME_MODULE}.${CATTRS_FILE}`, name);
 }
 
 function collect(ctx: Context): Map<string, Declarations> {
@@ -505,17 +554,62 @@ function stringScalars(program: Program, models: Set<Model>): string[] {
   return [...types].sort();
 }
 
+function leafTypes(type: Type): Type[] {
+  if (type.kind === "Model" && isArrayModelType(type)) return leafTypes(type.indexer.value);
+  if (type.kind === "Union") return [...type.variants.values()].flatMap((variant) => leafTypes(variant.type));
+  return [type];
+}
+
+function reachableModels(program: Program, models: Model[]): Set<Model> {
+  const reached = new Set<Model>();
+  const visit = (type: Type): void => {
+    for (const leaf of leafTypes(type)) {
+      if (!isParsedModel(program, leaf) || reached.has(leaf)) continue;
+      reached.add(leaf);
+      for (const property of allProperties(leaf)) visit(property.type);
+    }
+  };
+  models.forEach(visit);
+  return reached;
+}
+
+function primitiveHooks(program: Program, models: Set<Model>): typeof PARSE_HOOKS {
+  const types = new Set<string>(stringScalars(program, models).length ? ["str"] : []);
+  for (const model of models) {
+    for (const property of allProperties(model)) {
+      for (const leaf of leafTypes(property.type)) {
+        if (leaf.kind !== "Scalar" || getPythonType(program, leaf) !== undefined) continue;
+        for (let scalar: Scalar | undefined = leaf; scalar; scalar = scalar.baseScalar) {
+          if (scalar.name in SCALARS) {
+            types.add(SCALARS[scalar.name]);
+            break;
+          }
+        }
+      }
+    }
+  }
+  return PARSE_HOOKS.filter((hook) => types.has(hook.type));
+}
+
+function hasList(models: Set<Model>): boolean {
+  return [...models].some((model) =>
+    allProperties(model).some(({ type }) => type.kind === "Model" && isArrayModelType(type)),
+  );
+}
+
 function renderParseRuntime(ctx: Context): string[] {
-  if (getParseError(ctx.program) === undefined || !parsedModels(ctx.program).size) return [];
-  addImport(ctx, "collections.abc", "Callable");
-  addImport(ctx, "typing", "Any");
-  addImport(ctx, "typing", "get_origin");
-  addImport(ctx, "cattrs", "Converter");
-  addImport(ctx, "cattrs.cols", "list_structure_factory");
+  const reached = reachableModels(ctx.program, [...parsedModels(ctx.program)]);
+  const list = hasList(reached);
   addImport(ctx, "cattrs.v", "format_exception");
+  if (list) {
+    addImport(ctx, "collections.abc", "Callable");
+    addImport(ctx, "typing", "Any");
+    addImport(ctx, "cattrs", "Converter");
+    addImport(ctx, "cattrs.cols", "list_structure_factory");
+  }
   const hook = "Callable[[Any, Any], list[Any]]";
   return [
-    ...PARSE_HOOKS.map(({ name, type, invalid, expected }) =>
+    ...primitiveHooks(ctx.program, reached).map(({ name, type, invalid, expected }) =>
       [
         `def ${name}(value: object, kind: type[${type}]) -> ${type}:`,
         `    if ${invalid}:`,
@@ -523,17 +617,21 @@ function renderParseRuntime(ctx: Context): string[] {
         "    return value",
       ].join("\n"),
     ),
-    [
-      `def structure_list(kind: Any, converter: Converter) -> ${hook}:`,
-      `    structure: ${hook} = list_structure_factory(kind, converter)`,
-      "",
-      "    def checked(value: object, kind: Any) -> list[Any]:",
-      "        if not isinstance(value, list):",
-      '            raise TypeError("must be a list")',
-      "        return structure(value, kind)",
-      "",
-      "    return checked",
-    ].join("\n"),
+    ...(list
+      ? [
+          [
+            `def ${STRUCTURE_LIST}(kind: Any, converter: Converter) -> ${hook}:`,
+            `    structure: ${hook} = list_structure_factory(kind, converter)`,
+            "",
+            "    def checked(value: object, kind: Any) -> list[Any]:",
+            "        if not isinstance(value, list):",
+            '            raise TypeError("must be a list")',
+            "        return structure(value, kind)",
+            "",
+            "    return checked",
+          ].join("\n"),
+        ]
+      : []),
     [
       `def ${DESCRIBE}(error: BaseException, kind: type | None) -> str:`,
       "    if isinstance(error, (TypeError, ValueError)) and error.args:",
@@ -542,18 +640,46 @@ function renderParseRuntime(ctx: Context): string[] {
       '        return "must be an object"',
       "    return format_exception(error, kind)",
     ].join("\n"),
+  ];
+}
+
+function converterFactory(model: Model): string {
+  return `build_${constantName(model.name).toLowerCase()}_converter`;
+}
+
+function renderConverterFactory(ctx: Context, model: Model): string[] {
+  const parsed = parsedModels(ctx.program).has(model);
+  const unstructured = unstructuredModels(ctx.program).has(model);
+  if (getParseError(ctx.program) === undefined || !(parsed || unstructured)) return [];
+  addImport(ctx, "cattrs", "Converter");
+  const reached = reachableModels(ctx.program, [model]);
+  const strings = stringScalars(ctx.program, reached);
+  const hooks = parsed ? primitiveHooks(ctx.program, reached) : [];
+  const list = parsed && hasList(reached);
+  for (const { name } of hooks) importRuntime(ctx, name);
+  if (list) {
+    addImport(ctx, "typing", "get_origin");
+    importRuntime(ctx, STRUCTURE_LIST);
+  }
+  return [
     [
-      `def ${BUILD_CONVERTER}() -> Converter:`,
+      `def ${converterFactory(model)}() -> Converter:`,
       "    built: Converter = Converter(forbid_extra_keys=True)",
-      ...PARSE_HOOKS.map(({ name, type }) => `    built.register_structure_hook(${type}, ${name})`),
-      ...stringScalars(ctx.program, parsedModels(ctx.program)).map((python) => {
-        const name = importPython(ctx, python);
-        return `    built.register_structure_hook(${name}, lambda value, kind: ${name}(structure_str(value, str)))`;
-      }),
-      ...stringScalars(ctx.program, unstructuredModels(ctx.program)).map(
-        (python) => `    built.register_unstructure_hook(${importPython(ctx, python)}, str)`,
-      ),
-      "    built.register_structure_hook_factory(lambda kind: get_origin(kind) is list, structure_list)",
+      ...(parsed
+        ? [
+            ...hooks.map(({ name, type }) => `    built.register_structure_hook(${type}, ${name})`),
+            ...strings.map((python) => {
+              const name = importPython(ctx, python);
+              return `    built.register_structure_hook(${name}, lambda value, kind: ${name}(structure_str(value, str)))`;
+            }),
+          ]
+        : []),
+      ...(unstructured
+        ? strings.map((python) => `    built.register_unstructure_hook(${importPython(ctx, python)}, str)`)
+        : []),
+      ...(list
+        ? [`    built.register_structure_hook_factory(lambda kind: get_origin(kind) is list, ${STRUCTURE_LIST})`]
+        : []),
       "    return built",
     ].join("\n"),
   ];
@@ -564,8 +690,7 @@ function renderConverter(ctx: Context, model: Model): string[] {
   if (getParseError(ctx.program) === undefined || !converted) return [];
   addImport(ctx, "typing", "ClassVar");
   addImport(ctx, "cattrs", "Converter");
-  if (ctx.module) addImport(ctx, "..", BUILD_CONVERTER);
-  return [`    ${CONVERTER}: ClassVar[Converter] = ${BUILD_CONVERTER}()`];
+  return [`    ${CONVERTER}: ClassVar[Converter] = ${converterFactory(model)}()`];
 }
 
 function renderParse(ctx: Context, model: Model): string[] {
@@ -574,7 +699,7 @@ function renderParse(ctx: Context, model: Model): string[] {
   addImport(ctx, "typing", "Self");
   addImport(ctx, "cattrs", "BaseValidationError");
   addImport(ctx, "cattrs", "transform_error");
-  if (ctx.module) addImport(ctx, "..", DESCRIBE);
+  importRuntime(ctx, DESCRIBE);
   const raise = named(ctx, error, error.name);
   return [
     "",
@@ -757,6 +882,18 @@ function renderOperations(ctx: Context, type: Interface, specs: OperationSpec[])
     })),
     [],
   );
+}
+
+function renderTools(ctx: Context, interfaces: Interface[]): string {
+  addImport(ctx, "enum", "Enum");
+  const seen = new Set<string>();
+  const body = interfaces.flatMap((type) => {
+    const name = constantName(type.name);
+    if (seen.has(name)) reportDiagnostic(ctx.program, { code: "duplicate-name", format: { name }, target: type });
+    seen.add(name);
+    return [`    ${name} = ${named(ctx, type, type.name)}`, ...docLines(getDoc(ctx.program, type))];
+  });
+  return renderFile(ctx, [renderClass(`class ${TOOL_ENUM}(Enum):`, body)]);
 }
 
 function isGlob(program: Program, property: ModelProperty): boolean {

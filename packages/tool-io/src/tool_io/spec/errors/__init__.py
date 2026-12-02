@@ -8,12 +8,16 @@ from typing import ClassVar, Self, cast, override
 from cattrs import Converter
 from sandbox.spec import Access
 
-from .. import build_converter
-
 
 class NotTextField(StrEnum):
     PATH = "path"
     """Path of the file that is not valid UTF-8 text, resolved against the workspace root."""
+
+
+def build_not_text_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    built.register_unstructure_hook(Path, str)
+    return built
 
 
 @dataclass(kw_only=True)
@@ -22,7 +26,7 @@ class NotText(Exception):
 
     path: Path
     """Path of the file that is not valid UTF-8 text, resolved against the workspace root."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_not_text_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -43,6 +47,11 @@ class OutOfRangeErrorField(StrEnum):
     """The size of the file in the same units the offset is reported in."""
 
 
+def build_out_of_range_error_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    return built
+
+
 @dataclass(kw_only=True)
 class OutOfRangeError(Exception):
     """A position in the file is past the end of the file, so it does not lie within the file."""
@@ -51,7 +60,7 @@ class OutOfRangeError(Exception):
     """The offset that is past the end of the file. For `update`, it is the offset that `span` ends at."""
     file_size: int
     """The size of the file in the same units the offset is reported in."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_out_of_range_error_converter()
 
     @override
     def __str__(self: Self) -> str:
@@ -70,13 +79,18 @@ class InvalidInputField(StrEnum):
     """Each problem found in the input, written as a message followed by the path of the value it is about."""
 
 
+def build_invalid_input_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    return built
+
+
 @dataclass(kw_only=True)
 class InvalidInput(Exception):
     """The input of a tool call does not match the input the tool declares."""
 
     errors: list[str]
     """Each problem found in the input, written as a message followed by the path of the value it is about."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_invalid_input_converter()
 
     @override
     def __str__(self: Self) -> str:

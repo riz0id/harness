@@ -9,8 +9,8 @@ from cattrs import BaseValidationError, Converter, transform_error
 from sandbox import Glob
 from sandbox.spec import Access
 
-from .. import build_converter, describe
 from ..errors import InvalidInput
+from ..runtime.cattrs import describe, structure_bool, structure_int, structure_str
 from ..source_location import SourceLocation
 
 
@@ -25,6 +25,17 @@ class SearchInputField(StrEnum):
     """Most matches to return. The default value 0 means no limit."""
 
 
+def build_search_input_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    built.register_structure_hook(str, structure_str)
+    built.register_structure_hook(int, structure_int)
+    built.register_structure_hook(bool, structure_bool)
+    built.register_structure_hook(
+        Glob, lambda value, kind: Glob(structure_str(value, str))
+    )
+    return built
+
+
 @dataclass(kw_only=True)
 class SearchInput:
     """Arguments for one call of the search tool."""
@@ -37,7 +48,7 @@ class SearchInput:
     """Whether `pattern` matches letters only in the same case."""
     limit: int = 0
     """Most matches to return. The default value 0 means no limit."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_search_input_converter()
 
     def __post_init__(self: Self) -> None:
         if self.limit < 0:
@@ -68,6 +79,12 @@ class SearchMatchField(StrEnum):
     """The text that `pattern` matched, in full, however long it is."""
 
 
+def build_search_match_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    built.register_unstructure_hook(Path, str)
+    return built
+
+
 @dataclass(kw_only=True)
 class SearchMatch:
     """A match of `pattern` in a line of a file."""
@@ -78,7 +95,7 @@ class SearchMatch:
     """Location of the first character of the match."""
     text: str
     """The text that `pattern` matched, in full, however long it is."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_search_match_converter()
 
     @staticmethod
     def access() -> dict[SearchMatchField, Access]:
@@ -97,6 +114,12 @@ class SearchResultField(StrEnum):
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
 
 
+def build_search_result_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    built.register_unstructure_hook(Path, str)
+    return built
+
+
 @dataclass(kw_only=True)
 class SearchResult:
     """The matches found by a search."""
@@ -107,7 +130,7 @@ class SearchResult:
     """Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0."""
     denied: list[Path]
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_search_result_converter()
 
     @staticmethod
     def access() -> dict[SearchResultField, Access]:
@@ -117,11 +140,16 @@ class SearchResult:
         return cast(dict[str, object], self.CONVERTER.unstructure(self))
 
 
+def build_search_error_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    return built
+
+
 @dataclass(kw_only=True)
 class SearchError(Exception):
     """The base error class for `search` errors."""
 
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_search_error_converter()
 
     def unstructure(self: Self) -> dict[str, object]:
         return cast(dict[str, object], self.CONVERTER.unstructure(self))
@@ -132,13 +160,18 @@ class InvalidPatternErrorField(StrEnum):
     """The `pattern` the call was made with."""
 
 
+def build_invalid_pattern_error_converter() -> Converter:
+    built: Converter = Converter(forbid_extra_keys=True)
+    return built
+
+
 @dataclass(kw_only=True)
 class InvalidPatternError(SearchError):
     """`pattern` is not a valid regular expression."""
 
     pattern: str
     """The `pattern` the call was made with."""
-    CONVERTER: ClassVar[Converter] = build_converter()
+    CONVERTER: ClassVar[Converter] = build_invalid_pattern_error_converter()
 
     @override
     def __str__(self: Self) -> str:
