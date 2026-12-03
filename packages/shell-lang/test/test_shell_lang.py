@@ -1,15 +1,15 @@
 import pytest
-from commands.spec.cat import Cat
-from commands.spec.ls import Ls
 from hypothesis import given
 from hypothesis import strategies as st
 from shell_lang import (
     AndOr,
     AndOrOp,
+    Assignment,
     DoubleQuoted,
     Duplicate,
     Escaped,
-    InvalidArguments,
+    For,
+    If,
     InvalidSyntax,
     Literal,
     Pipeline,
@@ -18,7 +18,10 @@ from shell_lang import (
     RedirectOp,
     SimpleCommand,
     SingleQuoted,
+    Stage,
     Unsupported,
+    Variable,
+    While,
     Word,
     WordPart,
     parse,
@@ -40,33 +43,21 @@ def merge[Part: WordPart](parts: list[Part]) -> list[Part | Literal]:
     return merged
 
 
-def unquoted(word: Word) -> str:
-    texts: list[str] = []
-
-    for part in word.parts:
-        if isinstance(part, DoubleQuoted):
-            texts.extend(inner.text for inner in part.parts)
-        else:
-            texts.append(part.text)
-
-    return "".join(texts)
-
-
-def command(
-    named: tuple[str, type[Cat | Ls]],
-    operands: list[Word],
-    redirects: list[Redirect | Duplicate],
-) -> SimpleCommand:
-    name, kind = named
-
-    return SimpleCommand(
-        words=[Word([Literal(name)]), Word([Literal("--")]), *operands],
-        command=kind.parse(["--", *(unquoted(operand) for operand in operands)]),
-        redirects=redirects,
+def nonempty(command: SimpleCommand) -> bool:
+    return (
+        len(command.assignments) > 0
+        or len(command.words) > 0
+        or len(command.redirects) > 0
     )
 
 
-NAMED: list[tuple[str, type[Cat | Ls]]] = [("cat", Cat), ("ls", Ls)]
+RESERVED: frozenset[str] = frozenset(
+    {"if", "then", "elif", "else", "fi", "while", "until", "for", "in", "do", "done"}
+)
+NAMES: st.SearchStrategy[str] = st.from_regex(
+    r"[A-Za-z_][A-Za-z0-9_]{0,5}", fullmatch=True
+).filter(lambda name: name not in RESERVED)
+VARIABLES: st.SearchStrategy[Variable] = st.builds(Variable, NAMES | st.just("?"))
 LITERALS: st.SearchStrategy[Literal] = st.builds(
     Literal, st.text("abz019_-./*?:,+@%^~", min_size=1)
 )
@@ -82,51 +73,54 @@ DOUBLE_QUOTED: st.SearchStrategy[DoubleQuoted] = st.builds(
         st.one_of(
             st.builds(Literal, st.text("ab *'\n|;<>&#", min_size=1)),
             st.builds(Escaped, st.sampled_from('$`"\\')),
+            VARIABLES,
         )
     ).map(merge),
 )
 WORDS: st.SearchStrategy[Word] = st.builds(
     Word,
     st.lists(
-        st.one_of(LITERALS, ESCAPES, SINGLE_QUOTED, DOUBLE_QUOTED), min_size=1
+        st.one_of(LITERALS, ESCAPES, SINGLE_QUOTED, DOUBLE_QUOTED, VARIABLES),
+        min_size=1,
     ).map(merge),
 )
-DESCRIPTORS: st.SearchStrategy[int] = st.integers(min_value=0, max_value=99)
+ASSIGNMENTS: st.SearchStrategy[Assignment] = st.builds(
+    Assignment, NAMES, WORDS | st.just(Word(parts=[]))
+)
+DESCRIPTORS: st.SearchStrategy[int] = st.integers(min_value=0, max_value=2)
 REDIRECTS: st.SearchStrategy[Redirect | Duplicate] = st.one_of(
     st.builds(Redirect, st.none() | DESCRIPTORS, st.sampled_from([*RedirectOp]), WORDS),
     st.builds(Duplicate, DESCRIPTORS, DESCRIPTORS),
 )
-NAMES: frozenset[str] = frozenset(
-    {"cat", "chmod", "cp", "grep", "ls", "mv", "rg", "stat"}
-)
-KNOWN: st.SearchStrategy[SimpleCommand] = st.builds(
-    command,
-    st.sampled_from(NAMED),
+COMMANDS: st.SearchStrategy[SimpleCommand] = st.builds(
+    SimpleCommand,
+    st.lists(ASSIGNMENTS, max_size=2),
     st.lists(WORDS, max_size=3),
     st.lists(REDIRECTS, max_size=3),
-)
-UNKNOWN: st.SearchStrategy[SimpleCommand] = st.builds(
-    SimpleCommand,
-    st.lists(WORDS, min_size=1, max_size=4).filter(
-        lambda words: unquoted(words[0]) not in NAMES
-    ),
-    st.none(),
-    st.lists(REDIRECTS, max_size=3),
-)
-NAMELESS: st.SearchStrategy[SimpleCommand] = st.builds(
-    SimpleCommand,
-    st.just([]),
-    st.none(),
-    st.lists(REDIRECTS, min_size=1, max_size=3),
-)
-COMMANDS: st.SearchStrategy[SimpleCommand] = st.one_of(KNOWN, UNKNOWN, NAMELESS)
-PIPELINES: st.SearchStrategy[Pipeline] = st.builds(
+).filter(nonempty)
+SIMPLE_PIPELINES: st.SearchStrategy[Pipeline] = st.builds(
     Pipeline, st.lists(COMMANDS, min_size=1, max_size=3)
+)
+SIMPLE_AND_ORS: st.SearchStrategy[AndOr] = st.builds(
+    AndOr,
+    SIMPLE_PIPELINES,
+    st.lists(st.tuples(st.sampled_from([*AndOrOp]), SIMPLE_PIPELINES), max_size=2),
+)
+BODIES: st.SearchStrategy[list[AndOr]] = st.lists(
+    SIMPLE_AND_ORS, min_size=1, max_size=2
+)
+COMPOUNDS: st.SearchStrategy[Stage] = st.one_of(
+    st.builds(If, BODIES, BODIES, st.just([]) | BODIES),
+    st.builds(While, BODIES, BODIES, st.booleans()),
+    st.builds(For, NAMES, st.lists(WORDS, max_size=3), BODIES),
+)
+PIPELINES: st.SearchStrategy[Pipeline] = SIMPLE_PIPELINES | st.builds(
+    Pipeline, st.lists(COMPOUNDS, min_size=1, max_size=1)
 )
 AND_ORS: st.SearchStrategy[AndOr] = st.builds(
     AndOr,
     PIPELINES,
-    st.lists(st.tuples(st.sampled_from([*AndOrOp]), PIPELINES), max_size=3),
+    st.lists(st.tuples(st.sampled_from([*AndOrOp]), PIPELINES), max_size=2),
 )
 PROGRAMS: st.SearchStrategy[Program] = st.builds(Program, st.lists(AND_ORS, max_size=3))
 UNSUPPORTED: st.SearchStrategy[str] = st.sampled_from(
@@ -142,21 +136,20 @@ UNSUPPORTED: st.SearchStrategy[str] = st.sampled_from(
         "{} >&f",
         "{} >&-",
         "{} <&0",
-        "X=1 {}",
+        "{} 3>f",
+        "{} >&3",
         "({})",
         "{{ {}; }}",
-        "if {}; then {}; fi",
-        "{} $x",
-        "{} ${{x}}",
+        "{} | if {}; then {}; fi",
+        "if {}; then {}; fi >f",
+        "for x; do {}; done",
+        "{} $1",
+        "{} ${{x:-y}}",
         "{} $(x)",
         "{} `x`",
-        '{} "$x"',
         "{} $((1))",
         "{} a\\\nb",
     ]
-)
-REFUSED: st.SearchStrategy[str] = st.sampled_from(
-    ["cat --nope", "cat --number=3", "ls --nope", "cp", "mv", "chmod"]
 )
 INVALID: st.SearchStrategy[str] = st.sampled_from(
     ["{} |", "{} &&", "{} 'x", '{} "x', "{} >", "| {}", "{} ;; {}"]
@@ -171,6 +164,8 @@ def render_part(part: WordPart) -> str:
             return f"\\{text}"
         case SingleQuoted(text=text):
             return f"'{text}'"
+        case Variable(name=name):
+            return f"${{{name}}}"
         case DoubleQuoted(parts=parts):
             return '"' + "".join(render_part(inner) for inner in parts) + '"'
 
@@ -192,14 +187,41 @@ def render_redirect(redirect: Redirect | Duplicate) -> str:
 def render_command(command: SimpleCommand) -> str:
     return " ".join(
         [
+            *(
+                f"{assignment.name}={render_word(assignment.value)}"
+                for assignment in command.assignments
+            ),
             *(render_word(word) for word in command.words),
             *(render_redirect(redirect) for redirect in command.redirects),
         ]
     )
 
 
+def render_items(items: list[AndOr]) -> str:
+    return " ; ".join(render_and_or(item) for item in items)
+
+
+def render_stage(stage: Stage) -> str:
+    match stage:
+        case SimpleCommand():
+            return render_command(stage)
+        case If(condition=condition, then=then, otherwise=[]):
+            return f"if {render_items(condition)}; then {render_items(then)}; fi"
+        case If(condition=condition, then=then, otherwise=otherwise):
+            return (
+                f"if {render_items(condition)}; then {render_items(then)}; "
+                f"else {render_items(otherwise)}; fi"
+            )
+        case While(condition=condition, body=body, until=until):
+            keyword: str = "until" if until else "while"
+            return f"{keyword} {render_items(condition)}; do {render_items(body)}; done"
+        case For(name=name, items=items, body=body):
+            words: str = "".join(f" {render_word(word)}" for word in items)
+            return f"for {name} in{words}; do {render_items(body)}; done"
+
+
 def render_pipeline(pipeline: Pipeline) -> str:
-    return " | ".join(render_command(command) for command in pipeline.commands)
+    return " | ".join(render_stage(stage) for stage in pipeline.commands)
 
 
 def render_and_or(item: AndOr) -> str:
@@ -209,7 +231,7 @@ def render_and_or(item: AndOr) -> str:
 
 
 def render_program(program: Program) -> str:
-    return " ; ".join(render_and_or(item) for item in program.items)
+    return render_items(program.items)
 
 
 @given(WORDS)
@@ -217,6 +239,20 @@ def test_a_rendered_word_parses_to_itself(word: Word) -> None:
     source: str = render_word(word)
 
     assert parse_word(source, 0, len(source)) == word
+
+
+@given(NAMES)
+def test_a_bare_variable_parses_as_a_braced_one(name: str) -> None:
+    source: str = f"${name}"
+
+    assert parse_word(source, 0, len(source)) == Word(parts=[Variable(name=name)])
+
+
+@given(LITERALS)
+def test_a_dollar_that_starts_no_expansion_is_literal(literal: Literal) -> None:
+    source: str = f"{literal.text}$"
+
+    assert parse_word(source, 0, len(source)) == Word(parts=[Literal(text=source)])
 
 
 @given(PROGRAMS)
@@ -238,13 +274,37 @@ def test_a_source_with_no_command_is_an_empty_program(lines: list[str]) -> None:
     assert parse("\n".join(lines)) == Program(items=[])
 
 
+@given(BODIES, BODIES, BODIES, BODIES)
+def test_elif_is_an_if_in_the_else_branch(
+    condition: list[AndOr],
+    then: list[AndOr],
+    other: list[AndOr],
+    otherwise: list[AndOr],
+) -> None:
+    inner: If = If(condition=other, then=then, otherwise=otherwise)
+    expected: If = If(
+        condition=condition,
+        then=then,
+        otherwise=[AndOr(first=Pipeline(commands=[inner]), rest=[])],
+    )
+    source: str = (
+        f"if {render_items(condition)}; then {render_items(then)}; "
+        f"elif {render_items(other)}; then {render_items(then)}; "
+        f"else {render_items(otherwise)}; fi"
+    )
+
+    assert parse(source) == Program(
+        items=[AndOr(first=Pipeline(commands=[expected]), rest=[])]
+    )
+
+
 @given(COMMANDS, DESCRIPTORS)
 def test_duplicating_with_no_descriptor_duplicates_standard_output(
     command: SimpleCommand, target: int
 ) -> None:
     expected: SimpleCommand = SimpleCommand(
+        assignments=command.assignments,
         words=command.words,
-        command=command.command,
         redirects=[*command.redirects, Duplicate(descriptor=1, target=target)],
     )
 
@@ -260,7 +320,7 @@ def test_a_construct_outside_the_language_is_unsupported(
     rendered: str = render_command(command)
 
     with pytest.raises(Unsupported):
-        parse(template.format(rendered, rendered))
+        parse(template.format(rendered, rendered, rendered))
 
 
 @given(INVALID, COMMANDS)
@@ -271,20 +331,3 @@ def test_a_malformed_source_is_invalid_syntax(
 
     with pytest.raises(InvalidSyntax):
         parse(template.format(rendered, rendered))
-
-
-@given(st.one_of(UNKNOWN, NAMELESS))
-def test_a_command_outside_the_specified_ones_keeps_only_its_words(
-    command: SimpleCommand,
-) -> None:
-    assert parse(render_command(command)) == Program(
-        items=[AndOr(first=Pipeline(commands=[command]), rest=[])]
-    )
-
-
-@given(REFUSED, COMMANDS)
-def test_arguments_a_command_refuses_are_invalid(
-    refused: str, command: SimpleCommand
-) -> None:
-    with pytest.raises(InvalidArguments):
-        parse(f"{render_command(command)} && {refused}")

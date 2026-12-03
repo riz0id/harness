@@ -63,6 +63,7 @@ in
       pythonPackages.bashlex
       click
       commands
+      sandbox
     ];
   };
 

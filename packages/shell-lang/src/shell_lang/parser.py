@@ -1,49 +1,38 @@
 import bashlex
 import bashlex.ast
 import bashlex.errors
-import click
-from commands.spec.cat import Cat
-from commands.spec.chmod import Chmod
-from commands.spec.cp import Cp
-from commands.spec.grep import Grep
-from commands.spec.ls import Ls
-from commands.spec.mv import Mv
-from commands.spec.rg import Rg
-from commands.spec.stat import Stat
 
 from shell_lang.ast import (
     AndOr,
     AndOrOp,
-    Command,
+    Assignment,
     Duplicate,
+    For,
+    If,
     Pipeline,
     Program,
     Redirect,
     RedirectOp,
     SimpleCommand,
+    Stage,
+    While,
     Word,
 )
-from shell_lang.errors import InvalidArguments, InvalidSyntax, Unsupported
-from shell_lang.word import parse_word, unquote
+from shell_lang.errors import InvalidSyntax, Unsupported
+from shell_lang.word import is_name, parse_word
 
 __all__: list[str] = ["parse"]
 
-COMMANDS: dict[str, type[Command]] = {
-    "cat": Cat,
-    "chmod": Chmod,
-    "cp": Cp,
-    "grep": Grep,
-    "ls": Ls,
-    "mv": Mv,
-    "rg": Rg,
-    "stat": Stat,
-}
 REDIRECT_OPS: dict[str, RedirectOp] = {op.value: op for op in RedirectOp}
 AND_OR_OPS: dict[str, AndOrOp] = {op.value: op for op in AndOrOp}
 SEPARATORS: frozenset[str] = frozenset({";", "\n"})
 DUPLICATE_OUTPUT: str = ">&"
 STANDARD_OUTPUT: int = 1
+DESCRIPTORS: frozenset[int] = frozenset({0, 1, 2})
 NO_EXPANSION: int = -1
+ELSE: str = "else"
+UNTIL: str = "until"
+IN: str = "in"
 
 
 def unsupported(source: str, node: bashlex.ast.node, construct: str) -> Unsupported:
@@ -60,7 +49,13 @@ def convert_redirect(source: str, node: bashlex.ast.node) -> Redirect | Duplicat
     if isinstance(descriptor, str):
         raise unsupported(source, node, f"redirection of {descriptor}")
 
+    if descriptor is not None and descriptor not in DESCRIPTORS:
+        raise unsupported(source, node, f"redirection of descriptor {descriptor}")
+
     if node.type == DUPLICATE_OUTPUT and isinstance(output, int):
+        if output not in DESCRIPTORS:
+            raise unsupported(source, node, f"duplication of descriptor {output}")
+
         return Duplicate(
             descriptor=STANDARD_OUTPUT if descriptor is None else descriptor,
             target=output,
@@ -76,34 +71,26 @@ def convert_redirect(source: str, node: bashlex.ast.node) -> Redirect | Duplicat
     raise unsupported(source, node, f"redirection {node.type}")
 
 
-def parse_command(
-    source: str, node: bashlex.ast.node, words: list[Word]
-) -> Command | None:
-    if len(words) == 0:
-        return None
+def convert_assignment(source: str, node: bashlex.ast.node) -> Assignment:
+    start, end = node.pos
+    name: str = source[start:end].split("=", 1)[0]
+    value: int = start + len(name) + 1
 
-    name: str = unquote(words[0])
-
-    if name not in COMMANDS:
-        return None
-
-    try:
-        return COMMANDS[name].parse([unquote(word) for word in words[1:]])
-    except click.ClickException as error:
-        raise InvalidArguments(
-            source=source,
-            position=node.pos[0],
-            command=name,
-            message=error.format_message(),
-        )
+    return Assignment(
+        name=name,
+        value=parse_word(source, value, end) if value < end else Word(parts=[]),
+    )
 
 
 def convert_command(source: str, node: bashlex.ast.node) -> SimpleCommand:
+    assignments: list[Assignment] = []
     words: list[Word] = []
     redirects: list[Redirect | Duplicate] = []
 
     for part in node.parts:
         match part.kind:
+            case "assignment":
+                assignments.append(convert_assignment(source, part))
             case "word":
                 words.append(parse_word(source, part.pos[0], part.pos[1]))
             case "redirect":
@@ -111,19 +98,96 @@ def convert_command(source: str, node: bashlex.ast.node) -> SimpleCommand:
             case kind:
                 raise unsupported(source, part, kind)
 
-    return SimpleCommand(
-        words=words,
-        command=parse_command(source, node, words),
-        redirects=redirects,
+    return SimpleCommand(assignments=assignments, words=words, redirects=redirects)
+
+
+def sections(source: str, node: bashlex.ast.node) -> list[tuple[str, list[AndOr]]]:
+    found: list[tuple[str, list[AndOr]]] = []
+    keyword: str = ""
+
+    for part in node.parts:
+        if part.kind == "reservedword":
+            keyword: str = part.word
+        else:
+            found.append((keyword, convert_list(source, part)))
+
+    return found
+
+
+def convert_if(source: str, node: bashlex.ast.node) -> If:
+    found: list[tuple[str, list[AndOr]]] = sections(source, node)
+    otherwise: list[AndOr] = found[-1][1] if found[-1][0] == ELSE else []
+    branches: list[tuple[str, list[AndOr]]] = (
+        found[:-1] if found[-1][0] == ELSE else found
     )
+    result: If = If(condition=[], then=[], otherwise=otherwise)
+
+    for (_, condition), (_, then) in reversed(
+        [*zip(branches[0::2], branches[1::2], strict=True)]
+    ):
+        result: If = If(condition=condition, then=then, otherwise=otherwise)
+        otherwise: list[AndOr] = [AndOr(first=Pipeline(commands=[result]), rest=[])]
+
+    return result
+
+
+def convert_while(source: str, node: bashlex.ast.node) -> While:
+    (_, condition), (_, body) = sections(source, node)
+
+    return While(condition=condition, body=body, until=node.kind == UNTIL)
+
+
+def convert_for(source: str, node: bashlex.ast.node) -> For:
+    name: bashlex.ast.node = node.parts[1]
+    items: list[Word] = []
+    body: list[AndOr] = []
+    listed: bool = False
+
+    if not is_name(source[name.pos[0] : name.pos[1]]):
+        raise InvalidSyntax(source=source, position=name.pos[0])
+
+    for part in node.parts[2:]:
+        if part.kind == "reservedword":
+            listed: bool = listed or part.word == IN
+        elif part.kind == "word":
+            items.append(parse_word(source, part.pos[0], part.pos[1]))
+        else:
+            body: list[AndOr] = convert_list(source, part)
+
+    if not listed:
+        raise unsupported(source, node, "for loop without in")
+
+    return For(name=source[name.pos[0] : name.pos[1]], items=items, body=body)
+
+
+def convert_compound(source: str, node: bashlex.ast.node) -> Stage:
+    if len(node.redirects) > 0:
+        raise unsupported(source, node, "redirection of a compound command")
+
+    if len(node.list) != 1:
+        raise unsupported(source, node, "group")
+
+    inner: bashlex.ast.node = node.list[0]
+
+    match inner.kind:
+        case "if":
+            return convert_if(source, inner)
+        case "while" | "until":
+            return convert_while(source, inner)
+        case "for":
+            return convert_for(source, inner)
+        case kind:
+            raise unsupported(source, inner, f"{kind} command")
 
 
 def convert_pipeline(source: str, node: bashlex.ast.node) -> Pipeline:
     match node.kind:
         case "command":
             return Pipeline(commands=[convert_command(source, node)])
+        case "compound":
+            return Pipeline(commands=[convert_compound(source, node)])
         case "pipeline":
-            commands: list[SimpleCommand] = []
+            commands: list[Stage] = []
 
             for part in node.parts:
                 match part.kind:
@@ -135,6 +199,10 @@ def convert_pipeline(source: str, node: bashlex.ast.node) -> Pipeline:
                         raise unsupported(source, part, part.pipe)
                     case "reservedword":
                         raise unsupported(source, part, "negation of a pipeline")
+                    case "compound":
+                        raise unsupported(
+                            source, part, "compound command in a pipeline"
+                        )
                     case kind:
                         raise unsupported(source, part, kind)
 
@@ -176,23 +244,17 @@ def parse(source: str) -> Program:
 
     The language is simple commands joined by ``|`` into pipelines, pipelines
     joined by ``&&`` and ``||``, and those separated by ``;`` or a newline. A
-    command may redirect a descriptor with ``<``, ``>`` and ``>>``, and
-    duplicate an output descriptor as ``2>&1`` does. Words keep their quoting,
-    as :func:`~shell_lang.word.parse_word` describes. A comment is ignored.
-
-    The first word of a command names it, with its quoting removed. If the
-    name is one of ``cat``, ``chmod``, ``cp``, ``grep``, ``ls``, ``mv``, ``rg``
-    and ``stat``, the words after it are parsed, with their quoting removed, by
-    the class of :mod:`commands.spec` for that command. Any other command is
-    kept as its words alone.
+    command may start with assignments, redirect a descriptor with ``<``,
+    ``>`` and ``>>``, and duplicate an output descriptor as ``2>&1`` does.
+    ``if``, ``while``, ``until`` and ``for … in`` may stand where a pipeline of
+    one command does, without redirections. Words keep their quoting, as
+    :func:`~shell_lang.word.parse_word` describes. A comment is ignored.
 
     :param source: The source to parse.
     :type source: str
     :returns: The program, which has no items if *source* holds no command.
     :rtype: ~shell_lang.ast.Program
     :raises InvalidSyntax: If *source* is not valid shell syntax.
-    :raises InvalidArguments: If the arguments of a command of
-        :mod:`commands.spec` are not ones the command accepts.
     :raises Unsupported: If *source* uses a construct that is outside the
         supported language.
     """

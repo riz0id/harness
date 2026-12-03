@@ -10,4 +10,4 @@ class Tools(Enum):
     EDITOR = Editor
     """Reads, searches, writes, and replaces text in text files in the workspace."""
     TERMINAL = Terminal
-    """Runs programs in the workspace."""
+    """Runs shell source in the workspace."""

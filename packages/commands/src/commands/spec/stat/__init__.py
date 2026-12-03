@@ -83,14 +83,27 @@ class Stat:
         """Parse the words of one command line, not including the command name."""
         return cls(**parse_arguments(cls, "stat", arguments))
 
-    def run(self: Self, sandbox: Sandbox) -> subprocess.CompletedProcess[bytes]:
-        """Check the paths of this command against the sandbox, and run it in the root of the sandbox."""
+    def check(self: Self, sandbox: Sandbox) -> None:
+        """Check the paths of this command against the sandbox."""
         for path in self.files:
             sandbox.check(path, Access.READ)
-        return subprocess.run(
+
+    def start(
+        self: Self,
+        sandbox: Sandbox,
+        executable: Path,
+        environment: dict[str, str],
+        stdin: int,
+        stdout: int,
+        stderr: int,
+    ) -> subprocess.Popen[bytes]:
+        """Start this command in the root of the sandbox, without checking it."""
+        return subprocess.Popen(
             ["stat", *format_arguments(self)],
+            executable=executable,
             cwd=sandbox.root,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            check=False,
+            env=environment,
+            stdin=stdin,
+            stdout=stdout,
+            stderr=stderr,
         )

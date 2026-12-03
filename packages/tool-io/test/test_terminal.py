@@ -1,55 +1,30 @@
 import os
-import sys
 import tempfile
 from pathlib import Path
 
 import pytest
-from commands.spec.cat import Cat
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from sandbox import Access, FileEntry, Sandbox
-from tool_io.spec.tools.terminal.run import RunInput, RunResult
+from sandbox import Access, DirectoryEntry, FileEntry, Sandbox
+from tool_io.spec.tools.terminal.run import (
+    RunInput,
+    RunResult,
+    ShellError,
+    TimedOut,
+)
 from tool_io.tools.terminal import Terminal
 
-SCRIPT: str = (
-    "import sys; sys.stdout.write(ascii(sys.argv[2:])); sys.exit(int(sys.argv[1]))"
-)
-ARGUMENTS: st.SearchStrategy[list[str]] = st.lists(
-    st.text(
-        st.characters(exclude_characters="\x00", exclude_categories=["Cs"]),
-        max_size=8,
-    ),
-    max_size=4,
-)
-FILES: st.SearchStrategy[list[list[str]]] = st.lists(
-    st.lists(st.text("abc ", max_size=8), max_size=4), min_size=1, max_size=3
-)
+LINES: st.SearchStrategy[list[str]] = st.lists(st.text("abc ", max_size=8), max_size=4)
+VALUES: st.SearchStrategy[str] = st.text("abc xyz", max_size=8)
+
+
+def lines_text(lines: list[str]) -> str:
+    return "".join(f"{line}\n" for line in lines)
 
 
 @settings(max_examples=20, deadline=None)
-@given(ARGUMENTS, st.integers(0, 255))
-def test_run_passes_arguments_through(arguments: list[str], status: int) -> None:
-    program: Path = Path(os.path.realpath(sys.executable))
-    data: dict[str, object] = {
-        "program": str(program),
-        "args": ["-c", SCRIPT, str(status), *arguments],
-    }
-
-    with tempfile.TemporaryDirectory() as directory:
-        terminal: Terminal = Terminal(
-            Sandbox(Path(directory), [FileEntry(program, Access.EXECUTE)])
-        )
-        result: RunResult = terminal.run(RunInput.parse(data))
-
-    assert result.program == program
-    assert result.exit_code == status
-    assert result.stdout == ascii(arguments)
-    assert result.stderr == ""
-
-
-@settings(max_examples=20, deadline=None)
-@given(st.lists(st.text("abc ", max_size=8), max_size=4), st.booleans())
-def test_run_runs_a_command(lines: list[str], number: bool) -> None:
+@given(LINES, st.booleans())
+def test_run_runs_shell_source(lines: list[str], number: bool) -> None:
     expected: str = "".join(
         f"{index:6}\t{line}\n" if number else f"{line}\n"
         for index, line in enumerate(lines, start=1)
@@ -57,30 +32,58 @@ def test_run_runs_a_command(lines: list[str], number: bool) -> None:
 
     with tempfile.TemporaryDirectory() as directory:
         root: Path = Path(os.path.realpath(directory))
-        (root / "file").write_text("".join(f"{line}\n" for line in lines))
+        (root / "file").write_text(lines_text(lines))
         terminal: Terminal = Terminal(
             Sandbox(root, [FileEntry(root / "file", Access.READ)])
         )
         result: RunResult = terminal.run(
-            Cat.parse([*(["-n"] if number else []), "file"])
+            RunInput.parse({"source": f"cat {'-n ' if number else ''}file"})
         )
 
-    assert result.program == Path("cat")
-    assert result.exit_code == 0
-    assert result.stdout == expected
-    assert result.stderr == ""
+    assert result == RunResult(exit_code=0, stdout=expected, stderr="")
 
 
 @settings(max_examples=20, deadline=None)
-@given(FILES)
-def test_run_checks_the_paths_of_a_command(files: list[list[str]]) -> None:
-    names: list[str] = [f"file{index}" for index in range(len(files))]
-
+@given(VALUES)
+def test_variables_persist_across_calls(value: str) -> None:
     with tempfile.TemporaryDirectory() as directory:
         root: Path = Path(os.path.realpath(directory))
-        for name, file in zip(names, files):
-            (root / name).write_text("".join(f"{line}\n" for line in file))
-        terminal: Terminal = Terminal(Sandbox(root, []))
+        terminal: Terminal = Terminal(
+            Sandbox(root, [DirectoryEntry(root, Access.WRITE)])
+        )
+        terminal.run(RunInput.parse({"source": f"NAME='{value}'"}))
+        terminal.run(RunInput.parse({"source": 'cat "$NAME" > out 2>&1'}))
+
+        assert terminal.runtime.variables["NAME"] == value
+        assert (root / "out").exists()
+
+
+@given(st.sampled_from(["cat |", "cat 'x", "cat $(x)", "nope", "cat $UNSET_X", "[ a"]))
+def test_a_source_that_cannot_run_is_a_shell_error(source: str) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        terminal: Terminal = Terminal(Sandbox(Path(directory)))
+
+        with pytest.raises(ShellError):
+            terminal.run(RunInput.parse({"source": source}))
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.sampled_from(["cat file", "cat < file", "cat /etc/hosts > file"]))
+def test_run_checks_the_paths_of_the_source(source: str) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root: Path = Path(os.path.realpath(directory))
+        (root / "file").write_text("")
+        terminal: Terminal = Terminal(Sandbox(root))
 
         with pytest.raises(PermissionError):
-            terminal.run(Cat.parse(names))
+            terminal.run(RunInput.parse({"source": source}))
+
+
+@settings(max_examples=2, deadline=None)
+@given(st.sampled_from(["while true; do true; done", "until false; do true; done"]))
+def test_a_source_past_its_timeout_times_out(source: str) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        terminal: Terminal = Terminal(Sandbox(Path(directory)))
+
+        with pytest.raises(TimedOut):
+            terminal.run(RunInput.parse({"source": source, "timeout": 1}))

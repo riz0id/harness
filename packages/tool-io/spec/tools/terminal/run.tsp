@@ -7,30 +7,23 @@ namespace ToolIO.Tools.Run;
 
 @doc("Arguments for one call of the run tool.")
 model RunInput {
-  @doc("Path of the program to run. A relative path is resolved against the workspace root, and is not looked up on the search path.")
-  @effect(Access.EXECUTE)
-  program: Path;
+  @doc("The shell source to run.")
+  source: string;
 
-  @doc("The arguments passed to the program, in order, not including the program itself. Each is passed as written, with no shell expansion.")
-  args: string[];
-
-  @doc("Most seconds the program may run for before it is killed. 120 when omitted.")
+  @doc("Most seconds the whole source may run for before it is stopped. 120 when omitted.")
   @minValue(1)
   timeout: int32 = 120;
 }
 
-@doc("The outcome of a program that ran to completion.")
+@doc("The outcome of shell source that ran to completion.")
 model RunResult {
-  @doc("The path that was run, resolved against the workspace root.")
-  program: Path;
-
-  @doc("Exit status of the program. A negative value -N means the program was ended by signal N.")
+  @doc("Exit status of the last pipeline run. A negative value -N means the program was ended by signal N.")
   exit_code: int32;
 
-  @doc("The text the program wrote to standard output, in full, however long it is.")
+  @doc("The text the source wrote to standard output, in full, however long it is.")
   stdout: string;
 
-  @doc("The text the program wrote to standard error, in full, however long it is.")
+  @doc("The text the source wrote to standard error, in full, however long it is.")
   stderr: string;
 }
 
@@ -38,25 +31,22 @@ model RunResult {
 @doc("The base error class for `run` errors.")
 model RunError {}
 
-@doc("The file is not in a format the operating system can execute.")
-@print("{path} is not an executable program")
-model NotExecutable extends RunError {
-  @doc("Path of the file, resolved against the workspace root.")
-  path: Path;
-}
-
-@doc("The program did not finish within the timeout, and was killed.")
-@print("{path} did not finish within {timeout} seconds")
+@doc("The source did not finish within the timeout, and was stopped.")
+@print("the source did not finish within {timeout} seconds")
 model TimedOut extends RunError {
-  @doc("Path of the program, resolved against the workspace root.")
-  path: Path;
-
   @doc("The timeout that elapsed, in seconds.")
   timeout: int32;
 
-  @doc("The text the program wrote to standard output before it was killed.")
+  @doc("The text the source wrote to standard output before it was stopped.")
   stdout: string;
 
-  @doc("The text the program wrote to standard error before it was killed.")
+  @doc("The text the source wrote to standard error before it was stopped.")
   stderr: string;
+}
+
+@doc("The source is not valid in the supported shell language, or could not be run.")
+@print("{message}")
+model ShellError extends RunError {
+  @doc("A description of what is wrong.")
+  message: string;
 }

@@ -1,98 +1,96 @@
-import errno
-import subprocess
-from pathlib import Path
-from typing import Self, overload, override
+import os
+import tempfile
+import time
+from typing import IO, Self, override
 
-from commands.spec.cat import Cat
-from commands.spec.chmod import Chmod
-from commands.spec.cp import Cp
-from commands.spec.grep import Grep
-from commands.spec.ls import Ls
-from commands.spec.mv import Mv
-from commands.spec.rg import Rg
-from commands.spec.stat import Stat
-from sandbox import Access
+import shell_lang
+from sandbox import Sandbox
+from shell_lang import (
+    COMMANDS,
+    DeadlineExceeded,
+    InvalidArguments,
+    InvalidSyntax,
+    Program,
+    Runtime,
+    UnknownCommand,
+    UnsetVariable,
+    Unsupported,
+)
 
 import tool_io.spec.tools.terminal as Spec
-from tool_io.spec.tools.terminal.run import NotExecutable, RunInput, RunResult, TimedOut
+from tool_io.spec.tools.terminal.run import RunInput, RunResult, ShellError, TimedOut
 
-__all__: list[str] = ["Command", "Terminal"]
+__all__: list[str] = ["Terminal"]
 
-type Command = Cat | Chmod | Cp | Grep | Ls | Mv | Rg | Stat
+
+def read(file: IO[bytes]) -> str:
+    file.seek(0)
+    return file.read().decode("utf-8", errors="replace")
 
 
 class Terminal(Spec.Terminal):
     """
-    Run programs that :attr:`sandbox` grants execute access to.
+    Run shell source in the root of :attr:`sandbox`, with one
+    :class:`~shell_lang.runtime.Runtime` kept across calls.
+
+    :ivar sandbox: The sandbox every path the source names is checked against.
+    :vartype sandbox: ~sandbox.Sandbox
+    :ivar runtime: The runtime every call runs with, which starts with a copy
+        of the environment of this process as its variables.
+    :vartype runtime: ~shell_lang.runtime.Runtime
     """
 
-    @overload
-    def run(self: Self, arguments: RunInput) -> RunResult: ...
-
-    @overload
-    def run(self: Self, arguments: Command) -> RunResult: ...
+    def __init__(self: Self, sandbox: Sandbox) -> None:
+        self.sandbox: Sandbox = sandbox
+        self.runtime: Runtime = Runtime(
+            sandbox=sandbox, commands=COMMANDS, variables=dict(os.environ)
+        )
 
     @override
-    def run(self: Self, arguments: RunInput | Command) -> RunResult:
+    def run(self: Self, arguments: RunInput) -> RunResult:
         """
-        Run a program or a command to completion in the root of :attr:`sandbox`.
+        Run shell source to completion in the root of :attr:`sandbox`.
 
-        A program is given no standard input, and is killed when the timeout
-        of the call elapses. A command is checked against :attr:`sandbox` and
-        run by its own ``run`` method, with no standard input and no timeout.
-        Output that is not valid UTF-8 text is decoded with replacement
-        characters.
+        The source is parsed by :func:`shell_lang.parse` and run by
+        :func:`shell_lang.run` with :attr:`runtime`, so variables it sets are
+        kept for later calls. Output that is not valid UTF-8 text is decoded
+        with replacement characters.
 
-        :param arguments: The arguments of the call, or a parsed command.
-        :type arguments: ~tool_io.spec.tools.terminal.run.RunInput |
-            ~tool_io.tools.terminal.Command
-        :returns: The exit status and output of the program.
+        :param arguments: The arguments of the call.
+        :type arguments: ~tool_io.spec.tools.terminal.run.RunInput
+        :returns: The exit status of the last pipeline run and the output.
         :rtype: ~tool_io.spec.tools.terminal.run.RunResult
-        :raises PermissionError: If the sandbox does not grant execute access to the
-            program or the access a command needs to one of its paths, or the
-            operating system denies it.
-        :raises FileNotFoundError: If no regular file exists at the program path,
-            or the program of a command is not on the search path.
-        :raises NotExecutable: If the operating system cannot execute the file.
-        :raises TimedOut: If the program does not finish within the timeout.
+        :raises ShellError: If the source is not valid in the supported
+            language, names an unknown command, gives a command arguments it
+            does not accept, or refers to a variable that is not set.
+        :raises PermissionError: If the sandbox does not grant the access a
+            command or a redirection needs to one of its paths.
+        :raises FileNotFoundError: If the program of a command is not on the
+            search path.
+        :raises TimedOut: If the source does not finish within the timeout.
         """
 
-        if not isinstance(arguments, RunInput):
-            ran: subprocess.CompletedProcess[bytes] = arguments.run(self.sandbox)
+        with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+            try:
+                program: Program = shell_lang.parse(arguments.source)
+                status: int = shell_lang.run(
+                    self.runtime,
+                    program,
+                    stdout.fileno(),
+                    stderr.fileno(),
+                    time.monotonic() + arguments.timeout,
+                )
+            except (
+                InvalidSyntax,
+                Unsupported,
+                InvalidArguments,
+                UnknownCommand,
+                UnsetVariable,
+            ) as error:
+                raise ShellError(message=str(error))
+            except DeadlineExceeded:
+                raise TimedOut(
+                    timeout=arguments.timeout, stdout=read(stdout), stderr=read(stderr)
+                )
 
-            return RunResult(
-                program=Path(ran.args[0]),
-                exit_code=ran.returncode,
-                stdout=ran.stdout.decode("utf-8", errors="replace"),
-                stderr=ran.stderr.decode("utf-8", errors="replace"),
-            )
-
-        self.sandbox.check_file(arguments.program, Access.EXECUTE)
-
-        try:
-            completed: subprocess.CompletedProcess[bytes] = subprocess.run(
-                [arguments.program, *arguments.args],
-                cwd=self.sandbox.root,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                check=False,
-                timeout=arguments.timeout,
-            )
-        except subprocess.TimeoutExpired as error:
-            raise TimedOut(
-                path=arguments.program,
-                timeout=arguments.timeout,
-                stdout=(error.stdout or b"").decode("utf-8", errors="replace"),
-                stderr=(error.stderr or b"").decode("utf-8", errors="replace"),
-            )
-        except OSError as error:
-            if error.errno == errno.ENOEXEC:
-                raise NotExecutable(path=arguments.program)
-            raise
-
-        return RunResult(
-            program=arguments.program,
-            exit_code=completed.returncode,
-            stdout=completed.stdout.decode("utf-8", errors="replace"),
-            stderr=completed.stderr.decode("utf-8", errors="replace"),
-        )
+            return RunResult(exit_code=status, stdout=read(stdout), stderr=read(stderr))

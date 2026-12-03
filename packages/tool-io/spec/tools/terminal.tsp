@@ -7,8 +7,8 @@ using ToolIO.Tools.Run;
 
 namespace ToolIO.Tools.Terminal;
 
-@doc("Runs programs in the workspace.")
+@doc("Runs shell source in the workspace.")
 interface Terminal {
-  @doc("Run a program to completion and return its exit status and output.")
+  @doc("Run shell source to completion and return the status of its last pipeline and its output.")
   run(...RunInput): RunResult | FileNotFoundError | PermissionError | RunError;
 }

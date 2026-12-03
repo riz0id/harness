@@ -1,22 +1,15 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from commands.spec.cat import Cat
-from commands.spec.chmod import Chmod
-from commands.spec.cp import Cp
-from commands.spec.grep import Grep
-from commands.spec.ls import Ls
-from commands.spec.mv import Mv
-from commands.spec.rg import Rg
-from commands.spec.stat import Stat
-
 __all__: list[str] = [
     "AndOr",
     "AndOrOp",
-    "Command",
+    "Assignment",
     "DoubleQuoted",
     "Duplicate",
     "Escaped",
+    "For",
+    "If",
     "Literal",
     "Pipeline",
     "Program",
@@ -24,6 +17,9 @@ __all__: list[str] = [
     "RedirectOp",
     "SimpleCommand",
     "SingleQuoted",
+    "Stage",
+    "Variable",
+    "While",
     "Word",
     "WordPart",
 ]
@@ -92,19 +88,33 @@ class SingleQuoted:
 
 
 @dataclass
+class Variable:
+    """
+    A reference to a variable, written ``$NAME``, ``${NAME}`` or ``$?``.
+
+    :ivar name: The name of the variable, or ``?`` for the exit status of the
+        last pipeline. Its value is never split into words and never matched as
+        a glob.
+    :vartype name: str
+    """
+
+    name: str
+
+
+@dataclass
 class DoubleQuoted:
     """
     The content of a word between double quotes.
 
-    :ivar parts: The literal text and escaped characters between the quotes, in
-        order. Glob characters in them have no special meaning.
-    :vartype parts: list[Literal | Escaped]
+    :ivar parts: The literal text, escaped characters and variables between the
+        quotes, in order. Glob characters in them have no special meaning.
+    :vartype parts: list[Literal | Escaped | Variable]
     """
 
-    parts: list[Literal | Escaped]
+    parts: list[Literal | Escaped | Variable]
 
 
-type WordPart = Literal | Escaped | SingleQuoted | DoubleQuoted
+type WordPart = Literal | Escaped | SingleQuoted | DoubleQuoted | Variable
 
 
 @dataclass
@@ -117,6 +127,21 @@ class Word:
     """
 
     parts: list[WordPart]
+
+
+@dataclass
+class Assignment:
+    """
+    An assignment of a value to a variable, written ``NAME=value``.
+
+    :ivar name: The name of the variable.
+    :vartype name: str
+    :ivar value: The value, which has no parts if it is empty.
+    :vartype value: Word
+    """
+
+    name: str
+    value: Word
 
 
 @dataclass
@@ -154,29 +179,85 @@ class Duplicate:
     target: int
 
 
-type Command = Cat | Chmod | Cp | Grep | Ls | Mv | Rg | Stat
-
-
 @dataclass
 class SimpleCommand:
     """
-    A command name with its arguments and redirections.
+    A command name with its arguments, assignments and redirections.
 
+    :ivar assignments: The assignments written before the first word, in source
+        order. With no words they set variables of the runtime, and otherwise
+        they set variables for this command alone.
+    :vartype assignments: list[Assignment]
     :ivar words: The words of the command, in source order. The first names the
         command.
     :vartype words: list[Word]
-    :ivar command: The arguments of the command, parsed from the words after
-        the first with their quoting removed, or :data:`None` if the first
-        word does not name a command of :mod:`commands.spec` or there are no
-        words.
-    :vartype command: Command | None
     :ivar redirects: The redirections of the command, in source order.
     :vartype redirects: list[Redirect | Duplicate]
     """
 
+    assignments: list[Assignment]
     words: list[Word]
-    command: Command | None
     redirects: list[Redirect | Duplicate]
+
+
+@dataclass
+class If:
+    """
+    A conditional, written ``if … then … elif … else … fi``.
+
+    :ivar condition: The items whose exit status chooses the branch.
+    :vartype condition: list[AndOr]
+    :ivar then: The items run if the exit status of :attr:`condition` is zero.
+    :vartype then: list[AndOr]
+    :ivar otherwise: The items run if it is not zero. An ``elif`` is an
+        :class:`If` here, and a missing ``else`` is no items.
+    :vartype otherwise: list[AndOr]
+    """
+
+    condition: list[AndOr]
+    then: list[AndOr]
+    otherwise: list[AndOr]
+
+
+@dataclass
+class While:
+    """
+    A loop, written ``while … do … done`` or ``until … do … done``.
+
+    :ivar condition: The items run before each pass of the loop.
+    :vartype condition: list[AndOr]
+    :ivar body: The items run on each pass.
+    :vartype body: list[AndOr]
+    :ivar until: :data:`True` if the loop runs while the exit status of
+        :attr:`condition` is not zero, and :data:`False` if it runs while it
+        is zero.
+    :vartype until: bool
+    """
+
+    condition: list[AndOr]
+    body: list[AndOr]
+    until: bool
+
+
+@dataclass
+class For:
+    """
+    A loop over words, written ``for NAME in … do … done``.
+
+    :ivar name: The variable that holds each value in turn.
+    :vartype name: str
+    :ivar items: The words whose values the loop walks, in order.
+    :vartype items: list[Word]
+    :ivar body: The items run for each value.
+    :vartype body: list[AndOr]
+    """
+
+    name: str
+    items: list[Word]
+    body: list[AndOr]
+
+
+type Stage = SimpleCommand | If | While | For
 
 
 @dataclass
@@ -185,11 +266,12 @@ class Pipeline:
     Commands joined by ``|``, each reading the output of the one before it.
 
     :ivar commands: The commands of the pipeline, in order. A command that is
-        joined to no other is a pipeline of one.
-    :vartype commands: list[SimpleCommand]
+        joined to no other is a pipeline of one, and only such a pipeline holds
+        an :class:`If`, :class:`While` or :class:`For`.
+    :vartype commands: list[Stage]
     """
 
-    commands: list[SimpleCommand]
+    commands: list[Stage]
 
 
 @dataclass

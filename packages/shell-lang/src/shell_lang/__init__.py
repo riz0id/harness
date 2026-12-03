@@ -1,10 +1,12 @@
 from shell_lang.ast import (
     AndOr,
     AndOrOp,
-    Command,
+    Assignment,
     DoubleQuoted,
     Duplicate,
     Escaped,
+    For,
+    If,
     Literal,
     Pipeline,
     Program,
@@ -12,20 +14,37 @@ from shell_lang.ast import (
     RedirectOp,
     SimpleCommand,
     SingleQuoted,
+    Stage,
+    Variable,
+    While,
     Word,
     WordPart,
 )
-from shell_lang.errors import InvalidArguments, InvalidSyntax, Unsupported
+from shell_lang.errors import (
+    DeadlineExceeded,
+    InvalidArguments,
+    InvalidSyntax,
+    UnknownCommand,
+    UnsetVariable,
+    Unsupported,
+)
+from shell_lang.interpreter import run
 from shell_lang.parser import parse
+from shell_lang.runtime import COMMANDS, Command, Runtime
 from shell_lang.word import parse_word
 
 __all__: list[str] = [
+    "COMMANDS",
     "AndOr",
     "AndOrOp",
+    "Assignment",
     "Command",
+    "DeadlineExceeded",
     "DoubleQuoted",
     "Duplicate",
     "Escaped",
+    "For",
+    "If",
     "InvalidArguments",
     "InvalidSyntax",
     "Literal",
@@ -33,11 +52,18 @@ __all__: list[str] = [
     "Program",
     "Redirect",
     "RedirectOp",
+    "Runtime",
     "SimpleCommand",
     "SingleQuoted",
+    "Stage",
+    "UnknownCommand",
+    "UnsetVariable",
     "Unsupported",
+    "Variable",
+    "While",
     "Word",
     "WordPart",
     "parse",
     "parse_word",
+    "run",
 ]

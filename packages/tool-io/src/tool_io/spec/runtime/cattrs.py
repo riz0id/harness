@@ -1,10 +1,5 @@
 # Generated from TypeSpec. Do not edit.
 
-from collections.abc import Callable
-from typing import Any
-
-from cattrs import Converter
-from cattrs.cols import list_structure_factory
 from cattrs.v import format_exception
 
 
@@ -24,17 +19,6 @@ def structure_bool(value: object, kind: type[bool]) -> bool:
     if not isinstance(value, bool):
         raise TypeError("must be a boolean")
     return value
-
-
-def structure_list(kind: Any, converter: Converter) -> Callable[[Any, Any], list[Any]]:
-    structure: Callable[[Any, Any], list[Any]] = list_structure_factory(kind, converter)
-
-    def checked(value: object, kind: Any) -> list[Any]:
-        if not isinstance(value, list):
-            raise TypeError("must be a list")
-        return structure(value, kind)
-
-    return checked
 
 
 def describe(error: BaseException, kind: type | None) -> str:

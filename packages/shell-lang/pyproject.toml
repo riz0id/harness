@@ -7,10 +7,12 @@ dependencies = [
   "bashlex>=0.18",
   "click>=8.4",
   "commands",
+  "sandbox",
 ]
 
 [tool.uv.sources]
 commands = { workspace = true }
+sandbox = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

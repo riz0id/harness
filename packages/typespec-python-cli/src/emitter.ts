@@ -352,7 +352,8 @@ function renderCommand(ctx: Context, model: Model): string[] {
     ]),
     ...(effects.length ? renderAccess(ctx, `${model.name}Field`, effects) : []),
     ...renderParse(ctx, command),
-    ...renderRun(ctx, command, effects),
+    ...renderCheck(ctx, effects),
+    ...renderStart(ctx, command),
   ];
   return [
     ...(effects.length
@@ -513,13 +514,10 @@ function renderParse(ctx: Context, command: string): string[] {
   ];
 }
 
-function renderRun(
+function renderCheck(
   ctx: Context,
-  command: string,
   effects: { property: ModelProperty; effect: EnumMember }[],
 ): string[] {
-  addImport(ctx, "subprocess");
-  if (ctx.module) addImport(ctx, "..", FORMAT_ARGUMENTS);
   const sandbox = importPython(ctx, SANDBOX_TYPE);
   const checks = effects.flatMap(({ property, effect }) => {
     const value = `self.${property.name}`;
@@ -540,15 +538,37 @@ function renderRun(
   });
   return [
     "",
-    `    def run(self: Self, sandbox: ${sandbox}) -> subprocess.CompletedProcess[bytes]:`,
-    '        """Check the paths of this command against the sandbox, and run it in the root of the sandbox."""',
-    ...checks,
-    "        return subprocess.run(",
+    `    def check(self: Self, sandbox: ${sandbox}) -> None:`,
+    '        """Check the paths of this command against the sandbox."""',
+    ...(checks.length ? checks : ["        pass"]),
+  ];
+}
+
+function renderStart(ctx: Context, command: string): string[] {
+  addImport(ctx, "subprocess");
+  addImport(ctx, "pathlib", "Path");
+  if (ctx.module) addImport(ctx, "..", FORMAT_ARGUMENTS);
+  const sandbox = importPython(ctx, SANDBOX_TYPE);
+  return [
+    "",
+    "    def start(",
+    "        self: Self,",
+    `        sandbox: ${sandbox},`,
+    "        executable: Path,",
+    "        environment: dict[str, str],",
+    "        stdin: int,",
+    "        stdout: int,",
+    "        stderr: int,",
+    "    ) -> subprocess.Popen[bytes]:",
+    '        """Start this command in the root of the sandbox, without checking it."""',
+    "        return subprocess.Popen(",
     `            [${command}, *${FORMAT_ARGUMENTS}(self)],`,
+    "            executable=executable,",
     "            cwd=sandbox.root,",
-    "            stdin=subprocess.DEVNULL,",
-    "            capture_output=True,",
-    "            check=False,",
+    "            env=environment,",
+    "            stdin=stdin,",
+    "            stdout=stdout,",
+    "            stderr=stderr,",
     "        )",
   ];
 }

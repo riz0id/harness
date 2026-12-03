@@ -31,9 +31,11 @@ flowchart BT
   subgraph python["Python packages"]
     model_io["model-io"]
     sandbox["sandbox"]
-    tool_io["tool-io"]
-    commands["commands"]
-    shell_lang["shell-lang"]
+    subgraph tools["Tools"]
+      tool_io["tool-io"]
+      commands["commands"]
+      shell_lang["shell-lang"]
+    end
     harness["harness"]
   end
   subgraph typespec["TypeSpec emitters"]
@@ -44,6 +46,7 @@ flowchart BT
   model_io --> harness
   sandbox --> tool_io
   sandbox --> commands
+  sandbox --> shell_lang
   sandbox --> harness
   commands --> shell_lang
   shell_lang --> tool_io
