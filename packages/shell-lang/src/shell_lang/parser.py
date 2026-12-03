@@ -1,10 +1,20 @@
 import bashlex
 import bashlex.ast
 import bashlex.errors
+import click
+from commands.spec.cat import Cat
+from commands.spec.chmod import Chmod
+from commands.spec.cp import Cp
+from commands.spec.grep import Grep
+from commands.spec.ls import Ls
+from commands.spec.mv import Mv
+from commands.spec.rg import Rg
+from commands.spec.stat import Stat
 
 from shell_lang.ast import (
     AndOr,
     AndOrOp,
+    Command,
     Duplicate,
     Pipeline,
     Program,
@@ -13,11 +23,21 @@ from shell_lang.ast import (
     SimpleCommand,
     Word,
 )
-from shell_lang.errors import InvalidSyntax, Unsupported
-from shell_lang.word import parse_word
+from shell_lang.errors import InvalidArguments, InvalidSyntax, Unsupported
+from shell_lang.word import parse_word, unquote
 
 __all__: list[str] = ["parse"]
 
+COMMANDS: dict[str, type[Command]] = {
+    "cat": Cat,
+    "chmod": Chmod,
+    "cp": Cp,
+    "grep": Grep,
+    "ls": Ls,
+    "mv": Mv,
+    "rg": Rg,
+    "stat": Stat,
+}
 REDIRECT_OPS: dict[str, RedirectOp] = {op.value: op for op in RedirectOp}
 AND_OR_OPS: dict[str, AndOrOp] = {op.value: op for op in AndOrOp}
 SEPARATORS: frozenset[str] = frozenset({";", "\n"})
@@ -56,6 +76,28 @@ def convert_redirect(source: str, node: bashlex.ast.node) -> Redirect | Duplicat
     raise unsupported(source, node, f"redirection {node.type}")
 
 
+def parse_command(
+    source: str, node: bashlex.ast.node, words: list[Word]
+) -> Command | None:
+    if len(words) == 0:
+        return None
+
+    name: str = unquote(words[0])
+
+    if name not in COMMANDS:
+        return None
+
+    try:
+        return COMMANDS[name].parse([unquote(word) for word in words[1:]])
+    except click.ClickException as error:
+        raise InvalidArguments(
+            source=source,
+            position=node.pos[0],
+            command=name,
+            message=error.format_message(),
+        )
+
+
 def convert_command(source: str, node: bashlex.ast.node) -> SimpleCommand:
     words: list[Word] = []
     redirects: list[Redirect | Duplicate] = []
@@ -69,7 +111,11 @@ def convert_command(source: str, node: bashlex.ast.node) -> SimpleCommand:
             case kind:
                 raise unsupported(source, part, kind)
 
-    return SimpleCommand(words=words, redirects=redirects)
+    return SimpleCommand(
+        words=words,
+        command=parse_command(source, node, words),
+        redirects=redirects,
+    )
 
 
 def convert_pipeline(source: str, node: bashlex.ast.node) -> Pipeline:
@@ -134,11 +180,19 @@ def parse(source: str) -> Program:
     duplicate an output descriptor as ``2>&1`` does. Words keep their quoting,
     as :func:`~shell_lang.word.parse_word` describes. A comment is ignored.
 
+    The first word of a command names it, with its quoting removed. If the
+    name is one of ``cat``, ``chmod``, ``cp``, ``grep``, ``ls``, ``mv``, ``rg``
+    and ``stat``, the words after it are parsed, with their quoting removed, by
+    the class of :mod:`commands.spec` for that command. Any other command is
+    kept as its words alone.
+
     :param source: The source to parse.
     :type source: str
     :returns: The program, which has no items if *source* holds no command.
     :rtype: ~shell_lang.ast.Program
     :raises InvalidSyntax: If *source* is not valid shell syntax.
+    :raises InvalidArguments: If the arguments of a command of
+        :mod:`commands.spec` are not ones the command accepts.
     :raises Unsupported: If *source* uses a construct that is outside the
         supported language.
     """

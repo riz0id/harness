@@ -5,7 +5,12 @@ description = "Shell language for the LLM harness"
 requires-python = ">=3.14"
 dependencies = [
   "bashlex>=0.18",
+  "click>=8.4",
+  "commands",
 ]
+
+[tool.uv.sources]
+commands = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

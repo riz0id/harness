@@ -19,14 +19,51 @@ let
   };
 
   generate = final.callPackage ./generate-types.nix { };
+
+  pythonPackages = final.python314Packages;
+
+  pythonPackage = pythonPackages.callPackage ./python-package.nix {
+    inherit (final) uv;
+  };
+
+  click = pythonPackages.click.overridePythonAttrs (_: {
+    inherit (unstable.python314Packages.click) version src;
+  });
+
+  pygtrie = pythonPackages.pygtrie.overridePythonAttrs (_: rec {
+    version = "2.6.2";
+    src = final.fetchPypi {
+      pname = "pygtrie";
+      inherit version;
+      hash = "sha256-h5JkWXdD71K/gPLf8IU2QIjAhIriJUTbldrSv1LgZHE=";
+    };
+  });
+
+  sandbox = pythonPackage {
+    package = ../packages/sandbox;
+    dependencies = [ pygtrie ];
+  };
+
+  commands = pythonPackage {
+    package = ../packages/commands;
+    dependencies = [
+      click
+      sandbox
+    ];
+  };
 in
 {
   inherit (unstable) ruff ty uv;
 
   typespec-python = final.callPackage ./packages/typespec-python.nix { };
 
-  shell-lang = final.python314Packages.callPackage ./packages/shell-lang.nix {
-    inherit (final) uv;
+  shell-lang = pythonPackage {
+    package = ../packages/shell-lang;
+    dependencies = [
+      pythonPackages.bashlex
+      click
+      commands
+    ];
   };
 
   type-generators = lib.mapAttrs' (

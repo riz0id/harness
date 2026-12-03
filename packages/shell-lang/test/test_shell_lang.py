@@ -1,4 +1,6 @@
 import pytest
+from commands.spec.cat import Cat
+from commands.spec.ls import Ls
 from hypothesis import given
 from hypothesis import strategies as st
 from shell_lang import (
@@ -7,6 +9,7 @@ from shell_lang import (
     DoubleQuoted,
     Duplicate,
     Escaped,
+    InvalidArguments,
     InvalidSyntax,
     Literal,
     Pipeline,
@@ -37,6 +40,33 @@ def merge[Part: WordPart](parts: list[Part]) -> list[Part | Literal]:
     return merged
 
 
+def unquoted(word: Word) -> str:
+    texts: list[str] = []
+
+    for part in word.parts:
+        if isinstance(part, DoubleQuoted):
+            texts.extend(inner.text for inner in part.parts)
+        else:
+            texts.append(part.text)
+
+    return "".join(texts)
+
+
+def command(
+    named: tuple[str, type[Cat | Ls]],
+    operands: list[Word],
+    redirects: list[Redirect | Duplicate],
+) -> SimpleCommand:
+    name, kind = named
+
+    return SimpleCommand(
+        words=[Word([Literal(name)]), Word([Literal("--")]), *operands],
+        command=kind.parse(["--", *(unquoted(operand) for operand in operands)]),
+        redirects=redirects,
+    )
+
+
+NAMED: list[tuple[str, type[Cat | Ls]]] = [("cat", Cat), ("ls", Ls)]
 LITERALS: st.SearchStrategy[Literal] = st.builds(
     Literal, st.text("abz019_-./*?:,+@%^~", min_size=1)
 )
@@ -66,11 +96,30 @@ REDIRECTS: st.SearchStrategy[Redirect | Duplicate] = st.one_of(
     st.builds(Redirect, st.none() | DESCRIPTORS, st.sampled_from([*RedirectOp]), WORDS),
     st.builds(Duplicate, DESCRIPTORS, DESCRIPTORS),
 )
-COMMANDS: st.SearchStrategy[SimpleCommand] = st.builds(
-    SimpleCommand,
-    st.lists(WORDS, min_size=1, max_size=4),
+NAMES: frozenset[str] = frozenset(
+    {"cat", "chmod", "cp", "grep", "ls", "mv", "rg", "stat"}
+)
+KNOWN: st.SearchStrategy[SimpleCommand] = st.builds(
+    command,
+    st.sampled_from(NAMED),
+    st.lists(WORDS, max_size=3),
     st.lists(REDIRECTS, max_size=3),
 )
+UNKNOWN: st.SearchStrategy[SimpleCommand] = st.builds(
+    SimpleCommand,
+    st.lists(WORDS, min_size=1, max_size=4).filter(
+        lambda words: unquoted(words[0]) not in NAMES
+    ),
+    st.none(),
+    st.lists(REDIRECTS, max_size=3),
+)
+NAMELESS: st.SearchStrategy[SimpleCommand] = st.builds(
+    SimpleCommand,
+    st.just([]),
+    st.none(),
+    st.lists(REDIRECTS, min_size=1, max_size=3),
+)
+COMMANDS: st.SearchStrategy[SimpleCommand] = st.one_of(KNOWN, UNKNOWN, NAMELESS)
 PIPELINES: st.SearchStrategy[Pipeline] = st.builds(
     Pipeline, st.lists(COMMANDS, min_size=1, max_size=3)
 )
@@ -105,6 +154,9 @@ UNSUPPORTED: st.SearchStrategy[str] = st.sampled_from(
         "{} $((1))",
         "{} a\\\nb",
     ]
+)
+REFUSED: st.SearchStrategy[str] = st.sampled_from(
+    ["cat --nope", "cat --number=3", "ls --nope", "cp", "mv", "chmod"]
 )
 INVALID: st.SearchStrategy[str] = st.sampled_from(
     ["{} |", "{} &&", "{} 'x", '{} "x', "{} >", "| {}", "{} ;; {}"]
@@ -192,6 +244,7 @@ def test_duplicating_with_no_descriptor_duplicates_standard_output(
 ) -> None:
     expected: SimpleCommand = SimpleCommand(
         words=command.words,
+        command=command.command,
         redirects=[*command.redirects, Duplicate(descriptor=1, target=target)],
     )
 
@@ -218,3 +271,20 @@ def test_a_malformed_source_is_invalid_syntax(
 
     with pytest.raises(InvalidSyntax):
         parse(template.format(rendered, rendered))
+
+
+@given(st.one_of(UNKNOWN, NAMELESS))
+def test_a_command_outside_the_specified_ones_keeps_only_its_words(
+    command: SimpleCommand,
+) -> None:
+    assert parse(render_command(command)) == Program(
+        items=[AndOr(first=Pipeline(commands=[command]), rest=[])]
+    )
+
+
+@given(REFUSED, COMMANDS)
+def test_arguments_a_command_refuses_are_invalid(
+    refused: str, command: SimpleCommand
+) -> None:
+    with pytest.raises(InvalidArguments):
+        parse(f"{render_command(command)} && {refused}")

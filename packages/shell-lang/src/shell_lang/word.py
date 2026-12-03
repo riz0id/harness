@@ -18,6 +18,19 @@ METACHARACTERS: frozenset[str] = frozenset("|&;()<> \t\n")
 DOUBLE_QUOTE_ESCAPES: frozenset[str] = frozenset('$`"\\')
 
 
+def unquote(word: Word) -> str:
+    texts: list[str] = []
+
+    for part in word.parts:
+        match part:
+            case Literal(text=text) | Escaped(text=text) | SingleQuoted(text=text):
+                texts.append(text)
+            case DoubleQuoted(parts=parts):
+                texts.extend(inner.text for inner in parts)
+
+    return "".join(texts)
+
+
 def literal_run(source: str, start: int, end: int) -> list[Literal]:
     if start < end:
         return [Literal(text=source[start:end])]

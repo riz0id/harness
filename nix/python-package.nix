@@ -1,13 +1,13 @@
 {
   lib,
   buildPythonPackage,
-  bashlex,
   uv,
 }:
 
+{ package, dependencies }:
+
 let
-  root = ../../packages/shell-lang;
-  project = (lib.importTOML (root + "/pyproject.toml")).project;
+  project = (lib.importTOML (package + "/pyproject.toml")).project;
 in
 buildPythonPackage {
   pname = project.name;
@@ -15,23 +15,23 @@ buildPythonPackage {
   pyproject = true;
 
   src = lib.fileset.toSource {
-    inherit root;
+    root = package;
     fileset = lib.fileset.unions [
-      (root + "/pyproject.toml")
-      (root + "/src")
+      (package + "/pyproject.toml")
+      (package + "/src")
     ];
   };
 
   nativeBuildInputs = [ uv ];
 
-  dependencies = [ bashlex ];
+  inherit dependencies;
 
   buildPhase = ''
     runHook preBuild
     export UV_CACHE_DIR=$TMPDIR/uv-cache
-    uv build --wheel --offline --no-config --out-dir dist
+    uv build --wheel --offline --no-config --no-sources --out-dir dist
     runHook postBuild
   '';
 
-  pythonImportsCheck = [ "shell_lang" ];
+  pythonImportsCheck = [ (lib.replaceStrings [ "-" ] [ "_" ] project.name) ];
 }

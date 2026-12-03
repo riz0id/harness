@@ -1,7 +1,32 @@
 from dataclasses import dataclass
 from typing import Self, override
 
-__all__: list[str] = ["InvalidSyntax", "Unsupported"]
+__all__: list[str] = ["InvalidArguments", "InvalidSyntax", "Unsupported"]
+
+
+@dataclass(kw_only=True)
+class InvalidArguments(Exception):
+    """
+    The arguments of a command are not ones the command accepts.
+
+    :ivar source: The source that was parsed.
+    :vartype source: str
+    :ivar position: The offset in :attr:`source` at which the command starts.
+    :vartype position: int
+    :ivar command: The name of the command.
+    :vartype command: str
+    :ivar message: A description of what is wrong with the arguments.
+    :vartype message: str
+    """
+
+    source: str
+    position: int
+    command: str
+    message: str
+
+    @override
+    def __str__(self: Self) -> str:
+        return f"{self.command}: {self.message}"
 
 
 @dataclass(kw_only=True)

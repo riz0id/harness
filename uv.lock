@@ -818,10 +818,16 @@ version = "0.0.0"
 source = { editable = "packages/shell-lang" }
 dependencies = [
     { name = "bashlex" },
+    { name = "click" },
+    { name = "commands" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "bashlex", specifier = ">=0.18" }]
+requires-dist = [
+    { name = "bashlex", specifier = ">=0.18" },
+    { name = "click", specifier = ">=8.4" },
+    { name = "commands", editable = "packages/commands" },
+]
 
 [[package]]
 name = "sniffio"

@@ -1,9 +1,19 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from commands.spec.cat import Cat
+from commands.spec.chmod import Chmod
+from commands.spec.cp import Cp
+from commands.spec.grep import Grep
+from commands.spec.ls import Ls
+from commands.spec.mv import Mv
+from commands.spec.rg import Rg
+from commands.spec.stat import Stat
+
 __all__: list[str] = [
     "AndOr",
     "AndOrOp",
+    "Command",
     "DoubleQuoted",
     "Duplicate",
     "Escaped",
@@ -144,6 +154,9 @@ class Duplicate:
     target: int
 
 
+type Command = Cat | Chmod | Cp | Grep | Ls | Mv | Rg | Stat
+
+
 @dataclass
 class SimpleCommand:
     """
@@ -152,11 +165,17 @@ class SimpleCommand:
     :ivar words: The words of the command, in source order. The first names the
         command.
     :vartype words: list[Word]
+    :ivar command: The arguments of the command, parsed from the words after
+        the first with their quoting removed, or :data:`None` if the first
+        word does not name a command of :mod:`commands.spec` or there are no
+        words.
+    :vartype command: Command | None
     :ivar redirects: The redirections of the command, in source order.
     :vartype redirects: list[Redirect | Duplicate]
     """
 
     words: list[Word]
+    command: Command | None
     redirects: list[Redirect | Duplicate]
 
 
