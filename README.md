@@ -45,7 +45,6 @@ flowchart BT
   tool_io --> harness
   typespec_python --> typespec_python_models
   typespec_python --> typespec_python_cli
-  typespec_python_models ~~~ typespec_python_cli
   typespec_python_models -.->|generates| sandbox
   typespec_python_models -.->|generates| tool_io
   typespec_python_cli -.->|generates| commands

@@ -30,7 +30,7 @@ docstring-code-format = true
 [tool.ty.environment]
 python = ".venv"
 python-version = "3.14"
-root = ["packages/sandbox/src", "packages/model-io/src", "packages/tool-io/src", "packages/commands/src", "packages/harness/src"]
+root = ["packages/sandbox/src", "packages/model-io/src", "packages/tool-io/src", "packages/commands/src", "packages/harness/src", "packages/shell-lang/src"]
 extra-paths = ["stubs"]
 
 [tool.ty.src]

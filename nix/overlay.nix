@@ -25,6 +25,10 @@ in
 
   typespec-python = final.callPackage ./packages/typespec-python.nix { };
 
+  shell-lang = final.python314Packages.callPackage ./packages/shell-lang.nix {
+    inherit (final) uv;
+  };
+
   type-generators = lib.mapAttrs' (
     name: emitter:
     lib.nameValuePair "${name}-types" (generate {

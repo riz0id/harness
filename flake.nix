@@ -35,7 +35,7 @@
         pkgs:
         pkgs.type-generators
         // {
-          inherit (pkgs) types typespec-python;
+          inherit (pkgs) shell-lang types typespec-python;
         }
       );
 
