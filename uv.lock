@@ -944,13 +944,17 @@ version = "0.0.0"
 source = { editable = "packages/tool-io" }
 dependencies = [
     { name = "cattrs" },
+    { name = "commands" },
     { name = "sandbox" },
+    { name = "shell-lang" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "cattrs", specifier = ">=26.2" },
+    { name = "commands", editable = "packages/commands" },
     { name = "sandbox", editable = "packages/sandbox" },
+    { name = "shell-lang", editable = "packages/shell-lang" },
 ]
 
 [[package]]

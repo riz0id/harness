@@ -107,6 +107,8 @@ def check_run(
 ) -> Callable[[Terminal, RunInput], RunResult]:
     @wraps(run)
     def checked(self: Terminal, arguments: RunInput) -> RunResult:
+        if not isinstance(arguments, RunInput):
+            return run(self, arguments)
         resolved: RunInput = replace(
             arguments, program=self.sandbox.check(arguments.program, Access.EXECUTE)
         )

@@ -1041,6 +1041,8 @@ function renderCheck(ctx: Context, type: Interface, spec: OperationSpec): string
     `def check_${name}(${name}: ${signature}) -> ${signature}:`,
     `    @wraps(${name})`,
     `    def checked(self: ${type.name}, arguments: ${input}) -> ${output}:`,
+    `        if not isinstance(arguments, ${input}):`,
+    `            return ${name}(self, arguments)`,
     `        resolved: ${input} = replace(arguments, ${replaced.join(", ")})`,
     `        return ${name}(self, resolved)`,
     "",

@@ -2,6 +2,7 @@
 [harness]: packages/harness/README.md
 [model-io]: packages/model-io/README.md
 [sandbox]: packages/sandbox/README.md
+[shell-lang]: packages/shell-lang/README.md
 [tool-io]: packages/tool-io/README.md
 [typespec-python]: packages/typespec-python/README.md
 [typespec-python-cli]: packages/typespec-python-cli/README.md
@@ -17,6 +18,7 @@ An LLM agent harness in Python.
 - [`harness`][harness]: the LLM agent, built on [`model-io`][model-io], [`sandbox`][sandbox] and [`tool-io`][tool-io].
 - [`model-io`][model-io]: a single streaming exchange with the Messages API.
 - [`sandbox`][sandbox]: dynamic sandboxing of agent filesystem access.
+- [`shell-lang`][shell-lang]: a parser for a subset of the shell language, which parses the arguments of the commands in [`commands`][commands].
 - [`tool-io`][tool-io]: management of MCP tool calls made by a model.
 - [`typespec-python`][typespec-python]: shared TypeSpec helpers for the Python emitters.
 - [`typespec-python-cli`][typespec-python-cli]: a TypeSpec emitter for flat command line grammars.
@@ -31,6 +33,7 @@ flowchart BT
     sandbox["sandbox"]
     tool_io["tool-io"]
     commands["commands"]
+    shell_lang["shell-lang"]
     harness["harness"]
   end
   subgraph typespec["TypeSpec emitters"]
@@ -42,6 +45,8 @@ flowchart BT
   sandbox --> tool_io
   sandbox --> commands
   sandbox --> harness
+  commands --> shell_lang
+  shell_lang --> tool_io
   tool_io --> harness
   typespec_python --> typespec_python_models
   typespec_python --> typespec_python_cli

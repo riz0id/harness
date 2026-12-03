@@ -1,6 +1,7 @@
 import {
   type EmitContext,
   type Enum,
+  type EnumMember,
   emitFile,
   getDoc,
   getMinItems,
@@ -88,6 +89,10 @@ const MIN_ITEMS = "min_items";
 const UNLESS = "unless";
 
 const PARSE_ARGUMENTS = "parse_arguments";
+
+const FORMAT_ARGUMENTS = "format_arguments";
+
+const SANDBOX_TYPE = "sandbox.Sandbox";
 
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
@@ -302,6 +307,29 @@ function renderRuntime(ctx: Context): string {
     "        key: [*values[item.name]] or empty[key] if item.multiple or item.nargs == -1 else values[item.name]",
     "        for key, item in {**options, **positionals}.items()",
     "    }",
+    "",
+    "",
+    `def ${FORMAT_ARGUMENTS}(command: Any) -> list[str]:`,
+    "    options: list[str] = []",
+    "    positionals: list[str] = []",
+    "    for source in fields(command):",
+    "        value: Any = getattr(command, source.name)",
+    `        short: list[str] = [*source.metadata.get(${pyPrimitive(SHORT_NAMES)}, [])]`,
+    `        long: list[str] = [*source.metadata.get(${pyPrimitive(LONG_NAMES)}, [])]`,
+    "        if value is None or ((short or long) and value == source.default):",
+    "            continue",
+    "        if isinstance(value, bool):",
+    `            options.extend([*short, *long][:1] if value else source.metadata.get(${pyPrimitive(OFF_NAMES)}, [])[:1])`,
+    "            continue",
+    "        for item in value if isinstance(value, list) else [value]:",
+    '            text: str = ",".join(str(member.name).lower() for member in item) if isinstance(item, Flag) else str(item)',
+    "            if long:",
+    '                options.append(f"{long[0]}={text}")',
+    "            elif short:",
+    "                options.extend([short[0], text])",
+    "            else:",
+    "                positionals.append(text)",
+    '    return [*options, *(["--", *positionals] if positionals else [])]',
   ].join("\n");
 }
 
@@ -324,6 +352,7 @@ function renderCommand(ctx: Context, model: Model): string[] {
     ]),
     ...(effects.length ? renderAccess(ctx, `${model.name}Field`, effects) : []),
     ...renderParse(ctx, command),
+    ...renderRun(ctx, command, effects),
   ];
   return [
     ...(effects.length
@@ -481,5 +510,45 @@ function renderParse(ctx: Context, command: string): string[] {
     "    def parse(cls, arguments: list[str]) -> Self:",
     '        """Parse the words of one command line, not including the command name."""',
     `        return cls(**${PARSE_ARGUMENTS}(cls, ${command}, arguments))`,
+  ];
+}
+
+function renderRun(
+  ctx: Context,
+  command: string,
+  effects: { property: ModelProperty; effect: EnumMember }[],
+): string[] {
+  addImport(ctx, "subprocess");
+  if (ctx.module) addImport(ctx, "..", FORMAT_ARGUMENTS);
+  const sandbox = importPython(ctx, SANDBOX_TYPE);
+  const checks = effects.flatMap(({ property, effect }) => {
+    const value = `self.${property.name}`;
+    const access = pyLiteral(ctx, effect);
+    const absent = property.optional && !property.defaultValue;
+    if (isArray(property)) {
+      return [
+        `        for path in ${value}${absent ? " or []" : ""}:`,
+        `            sandbox.check(path, ${access})`,
+      ];
+    }
+    return absent
+      ? [
+          `        if ${value} is not None:`,
+          `            sandbox.check(${value}, ${access})`,
+        ]
+      : [`        sandbox.check(${value}, ${access})`];
+  });
+  return [
+    "",
+    `    def run(self: Self, sandbox: ${sandbox}) -> subprocess.CompletedProcess[bytes]:`,
+    '        """Check the paths of this command against the sandbox, and run it in the root of the sandbox."""',
+    ...checks,
+    "        return subprocess.run(",
+    `            [${command}, *${FORMAT_ARGUMENTS}(self)],`,
+    "            cwd=sandbox.root,",
+    "            stdin=subprocess.DEVNULL,",
+    "            capture_output=True,",
+    "            check=False,",
+    "        )",
   ];
 }

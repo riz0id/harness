@@ -138,3 +138,34 @@ def parse_arguments(
         else values[item.name]
         for key, item in {**options, **positionals}.items()
     }
+
+
+def format_arguments(command: Any) -> list[str]:
+    options: list[str] = []
+    positionals: list[str] = []
+    for source in fields(command):
+        value: Any = getattr(command, source.name)
+        short: list[str] = [*source.metadata.get("short_names", [])]
+        long: list[str] = [*source.metadata.get("long_names", [])]
+        if value is None or ((short or long) and value == source.default):
+            continue
+        if isinstance(value, bool):
+            options.extend(
+                [*short, *long][:1]
+                if value
+                else source.metadata.get("off_names", [])[:1]
+            )
+            continue
+        for item in value if isinstance(value, list) else [value]:
+            text: str = (
+                ",".join(str(member.name).lower() for member in item)
+                if isinstance(item, Flag)
+                else str(item)
+            )
+            if long:
+                options.append(f"{long[0]}={text}")
+            elif short:
+                options.extend([short[0], text])
+            else:
+                positionals.append(text)
+    return [*options, *(["--", *positionals] if positionals else [])]

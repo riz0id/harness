@@ -1,13 +1,15 @@
 # Generated from TypeSpec. Do not edit.
 
+import subprocess
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
+from sandbox import Sandbox
 from sandbox.spec import Access
 
-from .. import parse_arguments
+from .. import format_arguments, parse_arguments
 
 
 class ChmodField(StrEnum):
@@ -108,3 +110,17 @@ class Chmod:
     def parse(cls, arguments: list[str]) -> Self:
         """Parse the words of one command line, not including the command name."""
         return cls(**parse_arguments(cls, "chmod", arguments))
+
+    def run(self: Self, sandbox: Sandbox) -> subprocess.CompletedProcess[bytes]:
+        """Check the paths of this command against the sandbox, and run it in the root of the sandbox."""
+        if self.reference is not None:
+            sandbox.check(self.reference, Access.READ)
+        for path in self.files:
+            sandbox.check(path, Access.WRITE)
+        return subprocess.run(
+            ["chmod", *format_arguments(self)],
+            cwd=sandbox.root,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )

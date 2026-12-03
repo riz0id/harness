@@ -293,6 +293,8 @@ def check_read(
 ) -> Callable[[Editor, ReadInput], ReadResult]:
     @wraps(read)
     def checked(self: Editor, arguments: ReadInput) -> ReadResult:
+        if not isinstance(arguments, ReadInput):
+            return read(self, arguments)
         resolved: ReadInput = replace(
             arguments, path=self.sandbox.check(arguments.path, Access.READ)
         )
@@ -306,6 +308,8 @@ def check_update(
 ) -> Callable[[Editor, UpdateInput], UpdateResult]:
     @wraps(update)
     def checked(self: Editor, arguments: UpdateInput) -> UpdateResult:
+        if not isinstance(arguments, UpdateInput):
+            return update(self, arguments)
         resolved: UpdateInput = replace(
             arguments, path=self.sandbox.check(arguments.path, Access.WRITE)
         )
@@ -319,6 +323,8 @@ def check_write(
 ) -> Callable[[Editor, WriteInput], WriteResult]:
     @wraps(write)
     def checked(self: Editor, arguments: WriteInput) -> WriteResult:
+        if not isinstance(arguments, WriteInput):
+            return write(self, arguments)
         resolved: WriteInput = replace(
             arguments, path=self.sandbox.check(arguments.path, Access.WRITE)
         )

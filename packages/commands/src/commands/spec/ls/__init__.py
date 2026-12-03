@@ -1,13 +1,15 @@
 # Generated from TypeSpec. Do not edit.
 
+import subprocess
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
+from sandbox import Sandbox
 from sandbox.spec import Access
 
-from .. import parse_arguments
+from .. import format_arguments, parse_arguments
 
 
 class LsWhen(StrEnum):
@@ -408,3 +410,15 @@ class Ls:
     def parse(cls, arguments: list[str]) -> Self:
         """Parse the words of one command line, not including the command name."""
         return cls(**parse_arguments(cls, "ls", arguments))
+
+    def run(self: Self, sandbox: Sandbox) -> subprocess.CompletedProcess[bytes]:
+        """Check the paths of this command against the sandbox, and run it in the root of the sandbox."""
+        for path in self.files:
+            sandbox.check(path, Access.READ)
+        return subprocess.run(
+            ["ls", *format_arguments(self)],
+            cwd=sandbox.root,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )
