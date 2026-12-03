@@ -28,84 +28,76 @@ union MvUpdate {
 @command("mv")
 model Mv {
   @doc("Make a backup of each existing destination file, using this version control method.")
-  @long_name("--backup")
+  @argument("--backup")
   backup_control?: MvBackup;
 
   @doc("Make a backup of each existing destination file.")
-  @short_name("-b")
+  @variant(#{ `true`: #["-b"] })
   backup: boolean = false;
 
   @doc("Explain how a file is copied. Implies `-v`.")
-  @long_name("--debug")
+  @variant(#{ `true`: #["--debug"] })
   debug: boolean = false;
 
   @doc("Exchange source and destination.")
-  @long_name("--exchange")
+  @variant(#{ `true`: #["--exchange"] })
   exchange: boolean = false;
 
   @doc("Do not prompt before overwriting.")
-  @short_name("-f")
-  @long_name("--force")
+  @variant(#{ `true`: #["-f", "--force"] })
   force: boolean = false;
 
   @doc("Prompt before overwrite.")
-  @short_name("-i")
-  @long_name("--interactive")
+  @variant(#{ `true`: #["-i", "--interactive"] })
   interactive: boolean = false;
 
   @doc("Do not overwrite an existing file.")
-  @short_name("-n")
-  @long_name("--no-clobber")
+  @variant(#{ `true`: #["-n", "--no-clobber"] })
   no_clobber: boolean = false;
 
   @doc("Do not copy if renaming fails.")
-  @long_name("--no-copy")
+  @variant(#{ `true`: #["--no-copy"] })
   no_copy: boolean = false;
 
   @doc("Remove any trailing slashes from each source.")
-  @long_name("--strip-trailing-slashes")
+  @variant(#{ `true`: #["--strip-trailing-slashes"] })
   strip_trailing_slashes: boolean = false;
 
   @doc("Override the usual backup suffix.")
-  @short_name("-S")
-  @long_name("--suffix")
+  @argument("-S", "--suffix")
   suffix?: string;
 
   @doc("Move all sources into this directory.")
-  @short_name("-t")
-  @long_name("--target-directory")
+  @argument("-t", "--target-directory")
   @effect(Access.WRITE)
   target_directory?: Path;
 
   @doc("Treat the destination as a normal file.")
-  @short_name("-T")
-  @long_name("--no-target-directory")
+  @variant(#{ `true`: #["-T", "--no-target-directory"] })
   no_target_directory: boolean = false;
 
   @doc("Control which existing files are updated.")
-  @long_name("--update")
+  @argument("--update")
   update_mode?: MvUpdate;
 
   @doc("Equivalent to `--update=older`.")
-  @short_name("-u")
+  @variant(#{ `true`: #["-u"] })
   update: boolean = false;
 
   @doc("Explain what is being done.")
-  @short_name("-v")
-  @long_name("--verbose")
+  @variant(#{ `true`: #["-v", "--verbose"] })
   verbose: boolean = false;
 
   @doc("Set the SELinux security context of the destination file to the default type.")
-  @short_name("-Z")
-  @long_name("--context")
+  @variant(#{ `true`: #["-Z", "--context"] })
   context: boolean = false;
 
   @doc("Display help and exit.")
-  @long_name("--help")
+  @variant(#{ `true`: #["--help"] })
   help: boolean = false;
 
   @doc("Output version information and exit.")
-  @long_name("--version")
+  @variant(#{ `true`: #["--version"] })
   version: boolean = false;
 
   @doc("The files to move.")

@@ -79,6 +79,17 @@ def parameter(source: Field[Any]) -> click.Parameter:
     return option
 
 
+def shorthands(source: Field[Any]) -> dict[str, click.Option]:
+    return {
+        f"{source.name}_{index}": click.Option(
+            [spelling, f"{source.name}_{index}"], flag_value=value, default=None
+        )
+        for index, (spelling, value) in enumerate(
+            source.metadata.get("shorthands", {}).items()
+        )
+    }
+
+
 def parse_arguments(
     command: type[Any], name: str, arguments: list[str]
 ) -> dict[str, Any]:
@@ -88,8 +99,15 @@ def parse_arguments(
     options: dict[str, click.Parameter] = {
         key: item for key, item in parameters.items() if isinstance(item, click.Option)
     }
+    extras: dict[str, tuple[str, click.Option]] = {
+        internal: (source.name, option)
+        for source in fields(command)
+        for internal, option in shorthands(source).items()
+    }
     given: click.Context = click.Command(
-        name, add_help_option=False, params=[*options.values()]
+        name,
+        add_help_option=False,
+        params=[*options.values(), *(option for _, option in extras.values())],
     ).make_context(name, [*arguments], allow_extra_args=True)
     positionals: dict[str, click.Parameter] = {
         source.name: parameters[source.name]
@@ -106,6 +124,10 @@ def parse_arguments(
         .make_context(name, ["--", *given.args])
         .params,
     }
+    for internal, (key, _) in extras.items():
+        shorthand: Any = given.params[internal]
+        if shorthand is not None:
+            values[key] = shorthand if values[key] is None else values[key] | shorthand
     empty: dict[str, list[Any] | None] = {
         source.name: None if source.default is None else []
         for source in fields(command)

@@ -10,58 +10,51 @@ namespace Commands;
 @command("cat")
 model Cat {
   @doc("Equivalent to `-vET`.")
-  @short_name("-A")
-  @long_name("--show-all")
+  @variant(#{ `true`: #["-A", "--show-all"] })
   show_all: boolean = false;
 
   @doc("Number nonempty output lines. Overrides `-n`.")
-  @short_name("-b")
-  @long_name("--number-nonblank")
+  @variant(#{ `true`: #["-b", "--number-nonblank"] })
   number_nonblank: boolean = false;
 
   @doc("Equivalent to `-vE`.")
-  @short_name("-e")
+  @variant(#{ `true`: #["-e"] })
   show_nonprinting_ends: boolean = false;
 
   @doc("Display `$` at the end of each line.")
-  @short_name("-E")
-  @long_name("--show-ends")
+  @variant(#{ `true`: #["-E", "--show-ends"] })
   show_ends: boolean = false;
 
   @doc("Number all output lines.")
-  @short_name("-n")
-  @long_name("--number")
+  @variant(#{ `true`: #["-n", "--number"] })
   number: boolean = false;
 
   @doc("Suppress repeated empty output lines.")
-  @short_name("-s")
-  @long_name("--squeeze-blank")
+  @variant(#{ `true`: #["-s", "--squeeze-blank"] })
   squeeze_blank: boolean = false;
 
   @doc("Equivalent to `-vT`.")
-  @short_name("-t")
+  @variant(#{ `true`: #["-t"] })
   show_nonprinting_tabs: boolean = false;
 
   @doc("Display tab characters as `^I`.")
-  @short_name("-T")
-  @long_name("--show-tabs")
+  @variant(#{ `true`: #["-T", "--show-tabs"] })
   show_tabs: boolean = false;
 
   @doc("Ignored.")
-  @short_name("-u")
+  @variant(#{ `true`: #["-u"] })
   unbuffered: boolean = false;
 
   @doc("Use `^` and `M-` notation, except for line feeds and tabs.")
-  @short_name("-v")
-  @long_name("--show-nonprinting")
+  @variant(#{ `true`: #["-v", "--show-nonprinting"] })
   show_nonprinting: boolean = false;
 
   @doc("Display help and exit.")
-  @long_name("--help")
+  @variant(#{ `true`: #["--help"] })
   help: boolean = false;
 
   @doc("Output version information and exit.")
-  @long_name("--version")
+  @variant(#{ `true`: #["--version"] })
   version: boolean = false;
 
   @doc("The files to concatenate, in order. Standard input is read when there are none, and wherever a file is `-`.")

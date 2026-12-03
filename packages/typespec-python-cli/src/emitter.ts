@@ -29,6 +29,7 @@ import {
   isFlag,
   named,
   PYTHON_SCALARS,
+  pyLiteral,
   pyPrimitive,
   renderAccess,
   renderEnum,
@@ -41,6 +42,7 @@ import {
 } from "typespec-python";
 import {
   getCommand,
+  getFlagShorthands,
   getLongNames,
   getShortNames,
   getSwitch,
@@ -78,6 +80,8 @@ const LONG_NAMES = "long_names";
 const SHORT_NAMES = "short_names";
 
 const OFF_NAMES = "off_names";
+
+const SHORTHANDS = "shorthands";
 
 const MIN_ITEMS = "min_items";
 
@@ -248,12 +252,28 @@ function renderRuntime(ctx: Context): string {
     "    return option",
     "",
     "",
+    "def shorthands(source: Field[Any]) -> dict[str, click.Option]:",
+    "    return {",
+    '        f"{source.name}_{index}": click.Option(',
+    '            [spelling, f"{source.name}_{index}"], flag_value=value, default=None',
+    "        )",
+    "        for index, (spelling, value) in enumerate(",
+    `            source.metadata.get(${pyPrimitive(SHORTHANDS)}, {}).items()`,
+    "        )",
+    "    }",
+    "",
+    "",
     `def ${PARSE_ARGUMENTS}(command: type[Any], name: str, arguments: list[str]) -> dict[str, Any]:`,
     "    parameters: dict[str, click.Parameter] = {source.name: parameter(source) for source in fields(command)}",
     "    options: dict[str, click.Parameter] = {",
     "        key: item for key, item in parameters.items() if isinstance(item, click.Option)",
     "    }",
-    "    given: click.Context = click.Command(name, add_help_option=False, params=[*options.values()]).make_context(",
+    "    extras: dict[str, tuple[str, click.Option]] = {",
+    "        internal: (source.name, option)",
+    "        for source in fields(command)",
+    "        for internal, option in shorthands(source).items()",
+    "    }",
+    "    given: click.Context = click.Command(name, add_help_option=False, params=[*options.values(), *(option for _, option in extras.values())]).make_context(",
     "        name, [*arguments], allow_extra_args=True",
     "    )",
     "    positionals: dict[str, click.Parameter] = {",
@@ -271,6 +291,10 @@ function renderRuntime(ctx: Context): string {
     '        .make_context(name, ["--", *given.args])',
     "        .params,",
     "    }",
+    "    for internal, (key, _) in extras.items():",
+    "        shorthand: Any = given.params[internal]",
+    "        if shorthand is not None:",
+    "            values[key] = shorthand if values[key] is None else values[key] | shorthand",
     "    empty: dict[str, list[Any] | None] = {",
     "        source.name: None if source.default is None else [] for source in fields(command)",
     "    }",
@@ -404,6 +428,7 @@ function declared(ctx: Context, field: Field): string {
       : 0;
   const unless = getUnless(ctx.program, field.property);
   const off = getSwitch(ctx.program, field.property)?.off ?? [];
+  const shorthands = getFlagShorthands(ctx.program, field.property);
   const metadata = [
     ...(field.long.length
       ? [`${pyPrimitive(LONG_NAMES)}: [${field.long.map(pyPrimitive).join(", ")}]`]
@@ -413,6 +438,11 @@ function declared(ctx: Context, field: Field): string {
       : []),
     ...(off.length
       ? [`${pyPrimitive(OFF_NAMES)}: [${off.map(pyPrimitive).join(", ")}]`]
+      : []),
+    ...(shorthands.length
+      ? [
+          `${pyPrimitive(SHORTHANDS)}: {${shorthands.flatMap(({ names, value }) => names.map((spelling) => `${pyPrimitive(spelling)}: ${pyLiteral(ctx, value)}`)).join(", ")}}`,
+        ]
       : []),
     ...(minimum > 0 ? [`${pyPrimitive(MIN_ITEMS)}: ${minimum}`] : []),
     ...(unless

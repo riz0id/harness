@@ -1,7 +1,10 @@
 import type { Model, ModelProperty, Program, Type } from "@typespec/compiler";
 import { allProperties, arrayElement, isArray, scalarBase } from "typespec-python";
 import {
+  getArgument,
+  getFlagShorthands,
   getLongNames,
+  getShorthands,
   getShortNames,
   getSwitch,
   getUnless,
@@ -55,13 +58,39 @@ function validateCommand(program: Program, model: Model): void {
         });
       }
     }
-    const off = getSwitch(program, property)?.off;
-    if (off !== undefined && (!isBoolean(element) || !isNullable(property))) {
+    if (getArgument(program, property) !== undefined && isBoolean(element)) {
+      reportDiagnostic(program, {
+        code: "invalid-argument",
+        format: { name: property.name },
+        target: property,
+      });
+    }
+    const switched = getSwitch(program, property);
+    const off = switched?.off ?? [];
+    if (
+      switched !== undefined &&
+      (!isBoolean(element) ||
+        isArray(property) ||
+        switched.on.length === 0 ||
+        (off.length > 0 &&
+          (property.optional
+            ? property.defaultValue !== undefined
+            : property.defaultValue === undefined)))
+    ) {
       reportDiagnostic(program, {
         code: "invalid-switch",
         format: { name: property.name },
         target: property,
       });
+    }
+    for (const key of Object.keys(getShorthands(program, property))) {
+      if (!shorthandKeys(property).includes(key)) {
+        reportDiagnostic(program, {
+          code: "invalid-shorthand-key",
+          format: { name: property.name, key },
+          target: property,
+        });
+      }
     }
     if (!isOption(program, property)) {
       if (isBoolean(element)) {
@@ -78,7 +107,8 @@ function validateCommand(program: Program, model: Model): void {
     for (const name of [
       ...(getLongNames(program, property) ?? []),
       ...(getShortNames(program, property) ?? []),
-      ...(off ?? []),
+      ...off,
+      ...getFlagShorthands(program, property).flatMap(({ names }) => names),
     ]) {
       if (names.has(name)) {
         reportDiagnostic(program, {
@@ -98,7 +128,7 @@ function validateCommand(program: Program, model: Model): void {
         format: { name: property.name },
         target: property,
       });
-    } else if (off === undefined && !defaultsToFalse(property)) {
+    } else if (off.length === 0 && !defaultsToFalse(property)) {
       reportDiagnostic(program, {
         code: "flag-default",
         format: { name: property.name },
@@ -138,6 +168,11 @@ function validatePositionals(program: Program, positionals: ModelProperty[]): vo
 
 function isBoolean(type: Type): boolean {
   return scalarBase(type, ["boolean"]) !== undefined;
+}
+
+function shorthandKeys(property: ModelProperty): string[] {
+  if (isBoolean(property.type)) return ["true", "false"];
+  return property.type.kind === "Enum" ? [...property.type.members.keys()] : [];
 }
 
 function defaultsToFalse(property: ModelProperty): boolean {

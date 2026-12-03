@@ -10,52 +10,48 @@ namespace Commands;
 @command("chmod")
 model Chmod {
   @doc("Like verbose, but report only when a change is made.")
-  @short_name("-c")
-  @long_name("--changes")
+  @variant(#{ `true`: #["-c", "--changes"] })
   changes: boolean = false;
 
   @doc("Suppress most error messages.")
-  @short_name("-f")
-  @long_name("--silent", "--quiet")
+  @variant(#{ `true`: #["-f", "--silent", "--quiet"] })
   silent: boolean = false;
 
   @doc("Output a diagnostic for every file processed.")
-  @short_name("-v")
-  @long_name("--verbose")
+  @variant(#{ `true`: #["-v", "--verbose"] })
   verbose: boolean = false;
 
   @doc("Affect the referent of each symbolic link, or each symbolic link itself when turned off.")
-  @switch(#["--dereference"], #["-h", "--no-dereference"])
+  @variant(#{ `true`: #["--dereference"], `false`: #["-h", "--no-dereference"] })
   dereference?: boolean;
 
   @doc("Fail to operate recursively on `/`, or do not treat `/` specially when turned off.")
-  @switch(#["--preserve-root"], #["--no-preserve-root"])
+  @variant(#{ `true`: #["--preserve-root"], `false`: #["--no-preserve-root"] })
   preserve_root?: boolean;
 
   @doc("Use the mode of this file instead of a mode word.")
-  @long_name("--reference")
+  @argument("--reference")
   @effect(Access.READ)
   reference?: Path;
 
   @doc("Change files and directories recursively.")
-  @short_name("-R")
-  @long_name("--recursive")
+  @variant(#{ `true`: #["-R", "--recursive"] })
   recursive: boolean = false;
 
   @doc("If a command line argument is a symbolic link to a directory, traverse it.")
-  @short_name("-H")
+  @variant(#{ `true`: #["-H"] })
   follow_command_line_symlinks: boolean = false;
 
   @doc("Traverse every symbolic link to a directory encountered, or do not traverse any symbolic links when turned off.")
-  @switch(#["-L"], #["-P"])
+  @variant(#{ `true`: #["-L"], `false`: #["-P"] })
   follow_symlinks?: boolean;
 
   @doc("Display help and exit.")
-  @long_name("--help")
+  @variant(#{ `true`: #["--help"] })
   help: boolean = false;
 
   @doc("Output version information and exit.")
-  @long_name("--version")
+  @variant(#{ `true`: #["--version"] })
   version: boolean = false;
 
   @doc("The mode to set, as comma-separated symbolic modes or an octal number. Absent when `--reference` is given.")

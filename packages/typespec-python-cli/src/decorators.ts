@@ -1,5 +1,6 @@
 import type {
   DecoratorContext,
+  EnumMember,
   Model,
   ModelProperty,
   Program,
@@ -12,21 +13,27 @@ const LONG_NAME = /^--[^\s=-][^\s=]*$/;
 
 const SHORT_NAME = /^-[^\s-]$/;
 
-const SWITCH_NAME = new RegExp(`${LONG_NAME.source}|${SHORT_NAME.source}`);
+const OPTION_NAME = new RegExp(`${LONG_NAME.source}|${SHORT_NAME.source}`);
 
 const LONG_PREFIX = "--";
+
+export type Shorthands = Record<string, string[]>;
 
 export interface Switch {
   on: string[];
   off: string[];
 }
 
+export interface FlagShorthand {
+  names: string[];
+  value: EnumMember;
+}
+
 export const $decorators = {
   TypeSpecPythonCLI: {
     command: $command,
-    long_name: $longName,
-    short_name: $shortName,
-    switch: $switch,
+    argument: $argument,
+    variant: $variant,
     unless: $unless,
   },
 };
@@ -46,40 +53,58 @@ export function getCommand(program: Program, model: Model): string | undefined {
   return program.stateMap($lib.stateKeys.command).get(model);
 }
 
-export function $longName(
+export function $argument(
   context: DecoratorContext,
   target: ModelProperty,
   ...names: string[]
 ): void {
-  checkNames(context, names, LONG_NAME, "long");
-  context.program.stateMap($lib.stateKeys.longName).set(target, names);
+  checkNames(context, names, OPTION_NAME, "argument");
+  context.program.stateMap($lib.stateKeys.argument).set(target, names);
 }
 
-export function $shortName(
-  context: DecoratorContext,
-  target: ModelProperty,
-  ...names: string[]
-): void {
-  checkNames(context, names, SHORT_NAME, "short");
-  context.program.stateMap($lib.stateKeys.shortName).set(target, names);
+export function getArgument(
+  program: Program,
+  property: ModelProperty,
+): string[] | undefined {
+  return program.stateMap($lib.stateKeys.argument).get(property);
 }
 
-export function $switch(
+export function $variant(
   context: DecoratorContext,
   target: ModelProperty,
-  on: string[],
-  off: string[],
+  shorthands: unknown,
 ): void {
-  checkNames(context, on, SWITCH_NAME, "switch", 0);
-  checkNames(context, off, SWITCH_NAME, "switch", 1);
-  context.program.stateMap($lib.stateKeys.switch).set(target, { on, off });
+  if (!isShorthands(shorthands)) {
+    reportDiagnostic(context.program, {
+      code: "invalid-shorthand",
+      format: { name: target.name },
+      target: context.getArgumentTarget(0) ?? context.decoratorTarget,
+    });
+    return;
+  }
+  for (const names of Object.values(shorthands)) {
+    checkNames(context, names, OPTION_NAME, "shorthand", 0);
+  }
+  context.program.stateMap($lib.stateKeys.shorthand).set(target, shorthands);
+}
+
+function isShorthands(value: unknown): value is Shorthands {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+      (names) =>
+        Array.isArray(names) && names.every((name) => typeof name === "string"),
+    )
+  );
 }
 
 function checkNames(
   context: DecoratorContext,
   names: string[],
   pattern: RegExp,
-  messageId: "long" | "short" | "switch",
+  messageId: "argument" | "shorthand",
   argument?: number,
 ): void {
   if (names.length === 0) {
@@ -105,36 +130,50 @@ export function getLongNames(
   program: Program,
   property: ModelProperty,
 ): string[] | undefined {
-  return namesOf(program, property, $lib.stateKeys.longName, true);
+  return namesOf(program, property, true);
 }
 
 export function getShortNames(
   program: Program,
   property: ModelProperty,
 ): string[] | undefined {
-  return namesOf(program, property, $lib.stateKeys.shortName, false);
+  return namesOf(program, property, false);
 }
 
 function namesOf(
   program: Program,
   property: ModelProperty,
-  key: symbol,
   long: boolean,
 ): string[] | undefined {
-  const declared: string[] = program.stateMap(key).get(property) ?? [];
-  const on = getSwitch(program, property)?.on ?? [];
   const names = [
-    ...declared,
-    ...on.filter((name) => name.startsWith(LONG_PREFIX) === long),
-  ];
+    ...(getArgument(program, property) ?? []),
+    ...(getSwitch(program, property)?.on ?? []),
+  ].filter((name) => name.startsWith(LONG_PREFIX) === long);
   return names.length ? names : undefined;
+}
+
+export function getShorthands(program: Program, property: ModelProperty): Shorthands {
+  return program.stateMap($lib.stateKeys.shorthand).get(property) ?? {};
+}
+
+export function getFlagShorthands(
+  program: Program,
+  property: ModelProperty,
+): FlagShorthand[] {
+  const type = property.type;
+  if (type.kind !== "Enum") return [];
+  return Object.entries(getShorthands(program, property)).flatMap(([key, names]) => {
+    const member = type.members.get(key);
+    return member === undefined ? [] : [{ names, value: member }];
+  });
 }
 
 export function getSwitch(
   program: Program,
   property: ModelProperty,
 ): Switch | undefined {
-  return program.stateMap($lib.stateKeys.switch).get(property);
+  const { true: on = [], false: off = [] } = getShorthands(program, property);
+  return on.length === 0 && off.length === 0 ? undefined : { on, off };
 }
 
 export function $unless(

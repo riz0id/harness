@@ -38,6 +38,8 @@ class Attributes(Flag):
     """Extended attributes."""
     ALL = 63
     """All attributes."""
+    DEFAULT = 7
+    """Mode, ownership and timestamps. This is what `-p` preserves."""
 
 
 class CpWhen(StrEnum):
@@ -83,9 +85,7 @@ class CpField(StrEnum):
     NO_CLOBBER = "no_clobber"
     """Silently skip existing files."""
     PRESERVE = "preserve"
-    """Same as `--preserve=mode,ownership,timestamps`."""
-    PRESERVE_ATTRIBUTES = "preserve_attributes"
-    """Preserve the attributes in this comma-separated list."""
+    """Preserve the attributes in this comma-separated list. `-p` is the same as `--preserve=mode,ownership,timestamps`."""
     NO_PRESERVE = "no_preserve"
     """Do not preserve the attributes in this comma-separated list."""
     PARENTS = "parents"
@@ -191,12 +191,14 @@ class Cp:
         default=False, metadata={"long_names": ["--no-clobber"], "short_names": ["-n"]}
     )
     """Silently skip existing files."""
-    preserve: bool = field(default=False, metadata={"short_names": ["-p"]})
-    """Same as `--preserve=mode,ownership,timestamps`."""
-    preserve_attributes: Attributes | None = field(
-        default=None, metadata={"long_names": ["--preserve"]}
+    preserve: Attributes | None = field(
+        default=None,
+        metadata={
+            "long_names": ["--preserve"],
+            "shorthands": {"-p": Attributes.DEFAULT},
+        },
     )
-    """Preserve the attributes in this comma-separated list."""
+    """Preserve the attributes in this comma-separated list. `-p` is the same as `--preserve=mode,ownership,timestamps`."""
     no_preserve: Attributes | None = field(
         default=None, metadata={"long_names": ["--no-preserve"]}
     )

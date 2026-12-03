@@ -6,14 +6,15 @@ namespace TypeSpecPythonCLI;
 
 /**
  * Declare a model as the grammar of a command. Each property of the model is
- * one argument of the command. A property marked with `@long_name`,
- * `@short_name` or `@switch` is a named option, and every other property is a
+ * one argument of the command. A property marked with `@argument` or a boolean
+ * `@variant` is a named option, and every other property is a
  * positional operand, matched in declaration order with the properties of a
  * base model first. All names of one option are aliases of one another.
  *
- * A `boolean` option is a flag that takes no value and defaults to false,
- * unless it is marked with `@switch`. Any other option takes one value. An
- * option with an array type may be given more than once.
+ * A `boolean` option is declared with `@variant`. A flag has only the key
+ * `true`, takes no value and defaults to false. A switch also has the key
+ * `false`. Any other option takes one value. Short flags may be clustered,
+ * as in `-rf`. An option with an array type may be given more than once.
  *
  * An argument whose type is an enum or a named union of string literals takes
  * exactly one of those words.
@@ -35,40 +36,53 @@ namespace TypeSpecPythonCLI;
 extern dec command(target: Model, name: valueof string);
 
 /**
- * Give a property of a command model the long names of a named option.
+ * Make a property of a command model a named option that takes a value. The
+ * property must not be a `boolean`; a flag is declared with `@variant`.
  *
- * A long name is two dashes and a word, such as `--line-number`. An option
- * that takes a value takes it after `=` or as the next word
- * (`--max-count=5`, `--max-count 5`).
+ * A name is a long name, two dashes and a word such as `--max-count`, or a
+ * short name, one dash and one character such as `-m`. All names of one option
+ * are aliases of one another. A long name takes its value after `=` or as the
+ * next word (`--max-count=5`, `--max-count 5`). A short name takes its value
+ * attached or as the next word (`-m5`, `-m 5`).
  *
- * @param names The long names of the option, each written as on the command line.
+ * @param names The names of the option, each written as on the command line.
  */
-extern dec long_name(target: ModelProperty, ...names: valueof string[]);
+extern dec argument(target: ModelProperty, ...names: valueof string[]);
 
 /**
- * Give a property of a command model the short names of a named option.
+ * Give a property of a command model shorthands. A shorthand is a long name
+ * or a short name that takes no value and sets the property to a fixed value.
+ * The argument is a dictionary from each value to the names that set it.
  *
- * A short name is one dash and one character, such as `-n`. Short flags may be
- * clustered, as in `-rf`. An option that takes a value takes it attached or as
- * the next word (`-m5`, `-m 5`).
+ * A `boolean` property uses the keys `true` and `false`, written with
+ * backticks:
  *
- * @param names The short names of the option, each written as on the command line.
+ * ```tsp
+ * @variant(#{ `true`: #["-n", "--line-number"] })
+ * line_number: boolean = false;
+ * ```
+ *
+ * A flag has only the key `true`, and it must be declared `: boolean = false`.
+ *
+ * A switch has both keys. It is `?: boolean` with no default, in which case it
+ * is absent when none of its names is given, or `: boolean` with a default of
+ * `true` or `false`. Its value is true when one of the `true` names is the last
+ * of its names on the command line, and false when one of the `false` names is
+ * the last.
+ *
+ * A property whose type is a flag enum uses the names of its members as keys:
+ *
+ * ```tsp
+ * @variant(#{ DEFAULT: #["-p"] })
+ * preserve?: Attributes;
+ * ```
+ *
+ * When the option of the property and a shorthand are both given, the property
+ * holds the combination of their members.
+ *
+ * @param shorthands The names that set each value, each written as on the command line.
  */
-extern dec short_name(target: ModelProperty, ...names: valueof string[]);
-
-/**
- * Make a boolean property of a command model an option that can be turned on
- * and off.
- *
- * The property must be an optional boolean with no default. Its value is true
- * when one of the `on` names is the last of its names on the command line,
- * false when one of the `off` names is the last, and absent when none of its
- * names is given.
- *
- * @param on The names that turn the option on, each written as a long name or a short name.
- * @param off The names that turn the option off, each written as a long name or a short name.
- */
-extern dec switch(target: ModelProperty, on: valueof string[], off: valueof string[]);
+extern dec variant(target: ModelProperty, shorthands: valueof unknown);
 
 /**
  * Make a positional of a command model depend on options of the same model.

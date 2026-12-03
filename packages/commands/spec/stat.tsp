@@ -16,39 +16,35 @@ union StatCached {
 @command("stat")
 model Stat {
   @doc("Follow links.")
-  @short_name("-L")
-  @long_name("--dereference")
+  @variant(#{ `true`: #["-L", "--dereference"] })
   dereference: boolean = false;
 
   @doc("Display file system status instead of file status.")
-  @short_name("-f")
-  @long_name("--file-system")
+  @variant(#{ `true`: #["-f", "--file-system"] })
   file_system: boolean = false;
 
   @doc("Specify how to use cached attributes.")
-  @long_name("--cached")
+  @argument("--cached")
   cached?: StatCached;
 
   @doc("Use this format instead of the default, with a newline after each use.")
-  @short_name("-c")
-  @long_name("--format")
+  @argument("-c", "--format")
   format?: string;
 
   @doc("Like `--format`, but interpret backslash escapes and do not output a trailing newline.")
-  @long_name("--printf")
+  @argument("--printf")
   printf?: string;
 
   @doc("Print the information in terse form.")
-  @short_name("-t")
-  @long_name("--terse")
+  @variant(#{ `true`: #["-t", "--terse"] })
   terse: boolean = false;
 
   @doc("Display help and exit.")
-  @long_name("--help")
+  @variant(#{ `true`: #["--help"] })
   help: boolean = false;
 
   @doc("Output version information and exit.")
-  @long_name("--version")
+  @variant(#{ `true`: #["--version"] })
   version: boolean = false;
 
   @doc("The files to display the status of.")

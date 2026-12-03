@@ -33,222 +33,189 @@ union GrepWhen {
 @command("grep")
 model Grep {
   @doc("Patterns are extended regular expressions.")
-  @short_name("-E")
-  @long_name("--extended-regexp")
+  @variant(#{ `true`: #["-E", "--extended-regexp"] })
   extended_regexp: boolean = false;
 
   @doc("Patterns are strings.")
-  @short_name("-F")
-  @long_name("--fixed-strings")
+  @variant(#{ `true`: #["-F", "--fixed-strings"] })
   fixed_strings: boolean = false;
 
   @doc("Patterns are basic regular expressions.")
-  @short_name("-G")
-  @long_name("--basic-regexp")
+  @variant(#{ `true`: #["-G", "--basic-regexp"] })
   basic_regexp: boolean = false;
 
   @doc("Patterns are Perl regular expressions.")
-  @short_name("-P")
-  @long_name("--perl-regexp")
+  @variant(#{ `true`: #["-P", "--perl-regexp"] })
   perl_regexp: boolean = false;
 
   @doc("Use these patterns for matching.")
-  @short_name("-e")
-  @long_name("--regexp")
+  @argument("-e", "--regexp")
   regexp: string[];
 
   @doc("Take patterns from this file.")
-  @short_name("-f")
-  @long_name("--file")
+  @argument("-f", "--file")
   @effect(Access.READ)
   file: Path[];
 
   @doc("Ignore case distinctions in patterns and data, or do not ignore them when turned off.")
-  @switch(#["-i", "--ignore-case"], #["--no-ignore-case"])
+  @variant(#{ `true`: #["-i", "--ignore-case"], `false`: #["--no-ignore-case"] })
   ignore_case?: boolean;
 
   @doc("Match only whole words.")
-  @short_name("-w")
-  @long_name("--word-regexp")
+  @variant(#{ `true`: #["-w", "--word-regexp"] })
   word_regexp: boolean = false;
 
   @doc("Match only whole lines.")
-  @short_name("-x")
-  @long_name("--line-regexp")
+  @variant(#{ `true`: #["-x", "--line-regexp"] })
   line_regexp: boolean = false;
 
   @doc("A data line ends in a 0 byte, not a newline.")
-  @short_name("-z")
-  @long_name("--null-data")
+  @variant(#{ `true`: #["-z", "--null-data"] })
   null_data: boolean = false;
 
   @doc("Suppress error messages.")
-  @short_name("-s")
-  @long_name("--no-messages")
+  @variant(#{ `true`: #["-s", "--no-messages"] })
   no_messages: boolean = false;
 
   @doc("Select non-matching lines.")
-  @short_name("-v")
-  @long_name("--invert-match")
+  @variant(#{ `true`: #["-v", "--invert-match"] })
   invert_match: boolean = false;
 
   @doc("Display version information and exit.")
-  @short_name("-V")
-  @long_name("--version")
+  @variant(#{ `true`: #["-V", "--version"] })
   version: boolean = false;
 
   @doc("Display help and exit.")
-  @long_name("--help")
+  @variant(#{ `true`: #["--help"] })
   help: boolean = false;
 
   @doc("Stop after this many selected lines.")
-  @short_name("-m")
-  @long_name("--max-count")
+  @argument("-m", "--max-count")
   max_count?: int32;
 
   @doc("Print the byte offset with output lines.")
-  @short_name("-b")
-  @long_name("--byte-offset")
+  @variant(#{ `true`: #["-b", "--byte-offset"] })
   byte_offset: boolean = false;
 
   @doc("Print the line number with output lines.")
-  @short_name("-n")
-  @long_name("--line-number")
+  @variant(#{ `true`: #["-n", "--line-number"] })
   line_number: boolean = false;
 
   @doc("Flush output on every line.")
-  @long_name("--line-buffered")
+  @variant(#{ `true`: #["--line-buffered"] })
   line_buffered: boolean = false;
 
   @doc("Print the file name with output lines.")
-  @short_name("-H")
-  @long_name("--with-filename")
+  @variant(#{ `true`: #["-H", "--with-filename"] })
   with_filename: boolean = false;
 
   @doc("Suppress the file name prefix on output.")
-  @short_name("-h")
-  @long_name("--no-filename")
+  @variant(#{ `true`: #["-h", "--no-filename"] })
   no_filename: boolean = false;
 
   @doc("Use this label as the standard input file name prefix.")
-  @long_name("--label")
+  @argument("--label")
   label?: string;
 
   @doc("Show only nonempty parts of lines that match.")
-  @short_name("-o")
-  @long_name("--only-matching")
+  @variant(#{ `true`: #["-o", "--only-matching"] })
   only_matching: boolean = false;
 
   @doc("Suppress all normal output.")
-  @short_name("-q")
-  @long_name("--quiet", "--silent")
+  @variant(#{ `true`: #["-q", "--quiet", "--silent"] })
   quiet: boolean = false;
 
   @doc("Assume that binary files are of this type.")
-  @long_name("--binary-files")
+  @argument("--binary-files")
   binary_files?: GrepBinaryFiles;
 
   @doc("Equivalent to `--binary-files=text`.")
-  @short_name("-a")
-  @long_name("--text")
+  @variant(#{ `true`: #["-a", "--text"] })
   text: boolean = false;
 
   @doc("Equivalent to `--binary-files=without-match`.")
-  @short_name("-I")
+  @variant(#{ `true`: #["-I"] })
   binary_files_without_match: boolean = false;
 
   @doc("How to handle directories.")
-  @short_name("-d")
-  @long_name("--directories")
+  @argument("-d", "--directories")
   directories?: GrepDirectories;
 
   @doc("How to handle devices, FIFOs and sockets.")
-  @short_name("-D")
-  @long_name("--devices")
+  @argument("-D", "--devices")
   devices?: GrepDevices;
 
   @doc("Like `--directories=recurse`.")
-  @short_name("-r")
-  @long_name("--recursive")
+  @variant(#{ `true`: #["-r", "--recursive"] })
   recursive: boolean = false;
 
   @doc("Like `--recursive`, but follow all symbolic links.")
-  @short_name("-R")
-  @long_name("--dereference-recursive")
+  @variant(#{ `true`: #["-R", "--dereference-recursive"] })
   dereference_recursive: boolean = false;
 
   @doc("Search only files that match this file pattern.")
-  @long_name("--include")
+  @argument("--include")
   include: string[];
 
   @doc("Skip files that match this file pattern.")
-  @long_name("--exclude")
+  @argument("--exclude")
   exclude: string[];
 
   @doc("Skip files that match any file pattern from this file.")
-  @long_name("--exclude-from")
+  @argument("--exclude-from")
   @effect(Access.READ)
   exclude_from: Path[];
 
   @doc("Skip directories that match this file pattern.")
-  @long_name("--exclude-dir")
+  @argument("--exclude-dir")
   exclude_dir: string[];
 
   @doc("Print only names of files with no selected lines.")
-  @short_name("-L")
-  @long_name("--files-without-match")
+  @variant(#{ `true`: #["-L", "--files-without-match"] })
   files_without_match: boolean = false;
 
   @doc("Print only names of files with selected lines.")
-  @short_name("-l")
-  @long_name("--files-with-matches")
+  @variant(#{ `true`: #["-l", "--files-with-matches"] })
   files_with_matches: boolean = false;
 
   @doc("Print only a count of selected lines per file.")
-  @short_name("-c")
-  @long_name("--count")
+  @variant(#{ `true`: #["-c", "--count"] })
   count: boolean = false;
 
   @doc("Make tabs line up.")
-  @short_name("-T")
-  @long_name("--initial-tab")
+  @variant(#{ `true`: #["-T", "--initial-tab"] })
   initial_tab: boolean = false;
 
   @doc("Print a 0 byte after each file name.")
-  @short_name("-Z")
-  @long_name("--null")
+  @variant(#{ `true`: #["-Z", "--null"] })
   null: boolean = false;
 
   @doc("Print this many lines of leading context.")
-  @short_name("-B")
-  @long_name("--before-context")
+  @argument("-B", "--before-context")
   before_context?: int32;
 
   @doc("Print this many lines of trailing context.")
-  @short_name("-A")
-  @long_name("--after-context")
+  @argument("-A", "--after-context")
   after_context?: int32;
 
   @doc("Print this many lines of output context.")
-  @short_name("-C")
-  @long_name("--context")
+  @argument("-C", "--context")
   context?: int32;
 
   @doc("Print this separator on a line between matches with context.")
-  @long_name("--group-separator")
+  @argument("--group-separator")
   group_separator?: string;
 
   @doc("Do not print a separator for matches with context.")
-  @long_name("--no-group-separator")
+  @variant(#{ `true`: #["--no-group-separator"] })
   no_group_separator: boolean = false;
 
   @doc("Use markers to highlight the matching strings when this condition holds.")
-  @long_name("--color", "--colour")
+  @argument("--color", "--colour")
   color?: GrepWhen;
 
   @doc("Do not strip CR characters at the end of lines.")
-  @short_name("-U")
-  @long_name("--binary")
+  @variant(#{ `true`: #["-U", "--binary"] })
   binary: boolean = false;
 
   @doc("The patterns to search for, separated by newlines. Absent when `-e`, `-f`, `--help` or `-V` is given.")

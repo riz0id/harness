@@ -7,9 +7,8 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: {
         default: paramMessage`Command name '${"name"}' must not be empty or hold whitespace or '/'.`,
-        long: paramMessage`Long name '${"name"}' must be two dashes and a word.`,
-        short: paramMessage`Short name '${"name"}' must be one dash and one character.`,
-        switch: paramMessage`Switch name '${"name"}' must be a long name or a short name.`,
+        argument: paramMessage`Argument name '${"name"}' must be a long name or a short name.`,
+        shorthand: paramMessage`Shorthand name '${"name"}' must be a long name or a short name.`,
         missing: "At least one name must be given.",
       },
     },
@@ -48,19 +47,40 @@ export const $lib = createTypeSpecLibrary({
         option: paramMessage`'${"name"}' must be an option of the same command that may be omitted.`,
       },
     },
+    "invalid-argument": {
+      severity: "error",
+      messages: {
+        default: paramMessage`'${"name"}' is a boolean and cannot be an argument. Declare a flag with '@variant'.`,
+      },
+    },
+    "invalid-shorthand": {
+      severity: "error",
+      messages: {
+        default: paramMessage`Shorthands of '${"name"}' must be a dictionary from a key to a list of names.`,
+      },
+    },
+    "invalid-shorthand-key": {
+      severity: "error",
+      messages: {
+        default: paramMessage`'${"key"}' is not a shorthand key of '${"name"}'. Use 'true' or 'false' for a boolean, or the name of a member of its flag enum.`,
+      },
+    },
     "invalid-switch": {
       severity: "error",
       messages: {
-        default: paramMessage`'${"name"}' must be an optional boolean with no default and not an array to be a switch.`,
+        default: paramMessage`'${"name"}' must be a boolean that is not an array, with at least one shorthand that turns it on and one that turns it off, to be a switch. A switch is declared '?: boolean' with no default, or ': boolean' with a default.`,
       },
     },
   },
   state: {
     command: { description: "Name of the command a model is the grammar of." },
-    longName: { description: "Long names of the option a model property declares." },
-    shortName: { description: "Short names of the option a model property declares." },
-    switch: {
-      description: "Names that turn the option a model property declares on and off.",
+    argument: {
+      description:
+        "Names of the option that takes a value that a model property declares.",
+    },
+    shorthand: {
+      description:
+        "Names that set the option a model property declares to a fixed value.",
     },
     unless: {
       description: "Options that replace the positional a model property declares.",
