@@ -160,7 +160,7 @@ class Mv:
         if self.target_directory is not None:
             sandbox.check(self.target_directory, Access.WRITE)
         for path in self.sources:
-            sandbox.check(path, Access.WRITE)
+            sandbox.check_tree(path, Access.WRITE)
         if self.dest is not None:
             sandbox.check(self.dest, Access.WRITE)
 

@@ -103,7 +103,7 @@ class Cat:
     def check(self: Self, sandbox: Sandbox) -> None:
         """Check the paths of this command against the sandbox."""
         for path in self.files:
-            sandbox.check(path, Access.READ)
+            sandbox.check_tree(path, Access.READ)
 
     def start(
         self: Self,

@@ -46,14 +46,6 @@ class RgField(StrEnum):
     """A pattern to search for."""
     FILE = "file"
     """Search for patterns from this file."""
-    PRE = "pre"
-    """Search the output of this command for each path."""
-    NO_PRE = "no_pre"
-    """Disable a previous `--pre`."""
-    PRE_GLOB = "pre_glob"
-    """Include or exclude files from a preprocessor."""
-    SEARCH_ZIP = "search_zip"
-    """Search in compressed files."""
     CASE_SENSITIVE = "case_sensitive"
     """Search case sensitively."""
     CRLF = "crlf"
@@ -106,8 +98,6 @@ class RgField(StrEnum):
     """Deprecated. Disable Unicode mode for PCRE2 when turned off."""
     BINARY = "binary"
     """Search binary files."""
-    FOLLOW = "follow"
-    """Follow symbolic links."""
     GLOB = "glob"
     """Include or exclude file paths that match this glob."""
     GLOB_CASE_INSENSITIVE = "glob_case_insensitive"
@@ -150,8 +140,6 @@ class RgField(StrEnum):
     """Add a new glob for a file type."""
     TYPE_CLEAR = "type_clear"
     """Clear globs for a file type."""
-    UNRESTRICTED = "unrestricted"
-    """Reduce the level of smart filtering. May be given up to three times."""
     AFTER_CONTEXT = "after_context"
     """Show this many lines after each match."""
     BEFORE_CONTEXT = "before_context"
@@ -180,8 +168,6 @@ class RgField(StrEnum):
     """Print matches grouped by each file."""
     HELP = "help"
     """Show help output."""
-    HOSTNAME_BIN = "hostname_bin"
-    """Run this program to get this system's hostname."""
     HYPERLINK_FORMAT = "hyperlink_format"
     """Set the format of hyperlinks."""
     INCLUDE_ZERO = "include_zero"
@@ -244,8 +230,6 @@ class RgField(StrEnum):
     """Print each file that would be searched, without searching."""
     GENERATE = "generate"
     """Generate a man page or a completion script and exit."""
-    NO_CONFIG = "no_config"
-    """Never read configuration files."""
     PCRE2_VERSION = "pcre2_version"
     """Print the version of PCRE2 that ripgrep uses."""
     TYPE_LIST = "type_list"
@@ -268,21 +252,6 @@ class Rg:
     """A pattern to search for."""
     file: list[Path] = field(metadata={"long_names": ["--file"], "short_names": ["-f"]})
     """Search for patterns from this file."""
-    pre: str | None = field(default=None, metadata={"long_names": ["--pre"]})
-    """Search the output of this command for each path."""
-    no_pre: bool = field(default=False, metadata={"long_names": ["--no-pre"]})
-    """Disable a previous `--pre`."""
-    pre_glob: list[str] = field(metadata={"long_names": ["--pre-glob"]})
-    """Include or exclude files from a preprocessor."""
-    search_zip: bool | None = field(
-        default=None,
-        metadata={
-            "long_names": ["--search-zip"],
-            "short_names": ["-z"],
-            "off_names": ["--no-search-zip"],
-        },
-    )
-    """Search in compressed files."""
     case_sensitive: bool = field(
         default=False,
         metadata={"long_names": ["--case-sensitive"], "short_names": ["-s"]},
@@ -421,15 +390,6 @@ class Rg:
         metadata={"long_names": ["--binary"], "off_names": ["--no-binary"]},
     )
     """Search binary files."""
-    follow: bool | None = field(
-        default=None,
-        metadata={
-            "long_names": ["--follow"],
-            "short_names": ["-L"],
-            "off_names": ["--no-follow"],
-        },
-    )
-    """Follow symbolic links."""
     glob: list[str] = field(metadata={"long_names": ["--glob"], "short_names": ["-g"]})
     """Include or exclude file paths that match this glob."""
     glob_case_insensitive: bool | None = field(
@@ -538,11 +498,6 @@ class Rg:
     """Add a new glob for a file type."""
     type_clear: list[str] = field(metadata={"long_names": ["--type-clear"]})
     """Clear globs for a file type."""
-    unrestricted: bool = field(
-        default=False,
-        metadata={"long_names": ["--unrestricted"], "short_names": ["-u"]},
-    )
-    """Reduce the level of smart filtering. May be given up to three times."""
     after_context: int | None = field(
         default=None,
         metadata={"long_names": ["--after-context"], "short_names": ["-A"]},
@@ -608,10 +563,6 @@ class Rg:
         default=False, metadata={"long_names": ["--help"], "short_names": ["-h"]}
     )
     """Show help output."""
-    hostname_bin: str | None = field(
-        default=None, metadata={"long_names": ["--hostname-bin"]}
-    )
-    """Run this program to get this system's hostname."""
     hyperlink_format: str | None = field(
         default=None, metadata={"long_names": ["--hyperlink-format"]}
     )
@@ -749,8 +700,6 @@ class Rg:
         default=None, metadata={"long_names": ["--generate"]}
     )
     """Generate a man page or a completion script and exit."""
-    no_config: bool = field(default=False, metadata={"long_names": ["--no-config"]})
-    """Never read configuration files."""
     pcre2_version: bool = field(
         default=False, metadata={"long_names": ["--pcre2-version"]}
     )
@@ -796,11 +745,11 @@ class Rg:
     def check(self: Self, sandbox: Sandbox) -> None:
         """Check the paths of this command against the sandbox."""
         for path in self.file:
-            sandbox.check(path, Access.READ)
+            sandbox.check_tree(path, Access.READ)
         for path in self.ignore_file:
-            sandbox.check(path, Access.READ)
-        for path in self.paths:
-            sandbox.check(path, Access.READ)
+            sandbox.check_tree(path, Access.READ)
+        for path in self.paths or [Path(".")]:
+            sandbox.check_tree(path, Access.READ)
 
     def start(
         self: Self,
@@ -813,7 +762,7 @@ class Rg:
     ) -> subprocess.Popen[bytes]:
         """Start this command in the root of the sandbox, without checking it."""
         return subprocess.Popen(
-            ["rg", *format_arguments(self)],
+            ["rg", "--no-config", *format_arguments(self)],
             executable=executable,
             cwd=sandbox.root,
             env=environment,

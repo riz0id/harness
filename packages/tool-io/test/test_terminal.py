@@ -1,6 +1,7 @@
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from hypothesis import given, settings
@@ -12,6 +13,7 @@ from tool_io.spec.tools.terminal.run import (
     ShellError,
     TimedOut,
 )
+from tool_io.tools import terminal as implementation
 from tool_io.tools.terminal import Terminal
 
 LINES: st.SearchStrategy[list[str]] = st.lists(st.text("abc ", max_size=8), max_size=4)
@@ -40,7 +42,13 @@ def test_run_runs_shell_source(lines: list[str], number: bool) -> None:
             RunInput.parse({"source": f"cat {'-n ' if number else ''}file"})
         )
 
-    assert result == RunResult(exit_code=0, stdout=expected, stderr="")
+    assert result == RunResult(
+        exit_code=0,
+        stdout=expected,
+        stdout_truncated=False,
+        stderr="",
+        stderr_truncated=False,
+    )
 
 
 @settings(max_examples=20, deadline=None)
@@ -87,3 +95,67 @@ def test_a_source_past_its_timeout_times_out(source: str) -> None:
 
         with pytest.raises(TimedOut):
             terminal.run(RunInput.parse({"source": source, "timeout": 1}))
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.text("abc \n", max_size=16))
+def test_run_returns_stdout_at_or_under_max_characters_whole(text: str) -> None:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(implementation, "MAX_CHARACTERS", 16),
+        patch.object(implementation, "MAX_BYTES", 64),
+    ):
+        root: Path = Path(os.path.realpath(directory))
+        (root / "file").write_bytes(text.encode("utf-8"))
+        terminal: Terminal = Terminal(
+            Sandbox(root, [FileEntry(root / "file", Access.READ)])
+        )
+        result: RunResult = terminal.run(RunInput.parse({"source": "cat file"}))
+
+    assert result == RunResult(
+        exit_code=0,
+        stdout=text,
+        stdout_truncated=False,
+        stderr="",
+        stderr_truncated=False,
+    )
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.text("abc \n", min_size=17, max_size=200))
+def test_run_truncates_stdout_past_max_characters(text: str) -> None:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(implementation, "MAX_CHARACTERS", 16),
+        patch.object(implementation, "MAX_BYTES", 64),
+    ):
+        root: Path = Path(os.path.realpath(directory))
+        (root / "file").write_bytes(text.encode("utf-8"))
+        terminal: Terminal = Terminal(
+            Sandbox(root, [FileEntry(root / "file", Access.READ)])
+        )
+        result: RunResult = terminal.run(RunInput.parse({"source": "cat file"}))
+
+    assert result.stdout == text[:16]
+    assert result.stdout_truncated is True
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.text("abc \n", min_size=17, max_size=200))
+def test_run_truncates_stderr_past_max_characters(text: str) -> None:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(implementation, "MAX_CHARACTERS", 16),
+        patch.object(implementation, "MAX_BYTES", 64),
+    ):
+        root: Path = Path(os.path.realpath(directory))
+        (root / "file").write_bytes(text.encode("utf-8"))
+        terminal: Terminal = Terminal(
+            Sandbox(root, [FileEntry(root / "file", Access.READ)])
+        )
+        result: RunResult = terminal.run(RunInput.parse({"source": "cat file 1>&2"}))
+
+    assert result.stdout == ""
+    assert result.stdout_truncated is False
+    assert result.stderr == text[:16]
+    assert result.stderr_truncated is True

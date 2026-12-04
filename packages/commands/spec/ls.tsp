@@ -195,10 +195,6 @@ model Ls {
   @variant(#{ `true`: #["-l"] })
   long: boolean = false;
 
-  @doc("When showing file information for a symbolic link, show information for the file the link references.")
-  @variant(#{ `true`: #["-L", "--dereference"] })
-  dereference: boolean = false;
-
   @doc("Fill width with a comma-separated list of entries.")
   @variant(#{ `true`: #["-m"] })
   commas: boolean = false;
@@ -317,5 +313,6 @@ model Ls {
 
   @doc("The files to list. The current directory is listed when there are none.")
   @effect(Access.READ)
+  @implicit(".")
   files: Path[];
 }

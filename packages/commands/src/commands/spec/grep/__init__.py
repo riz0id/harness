@@ -18,12 +18,6 @@ class GrepBinaryFiles(StrEnum):
     WITHOUT_MATCH = "without-match"
 
 
-class GrepDirectories(StrEnum):
-    READ = "read"
-    RECURSE = "recurse"
-    SKIP = "skip"
-
-
 class GrepDevices(StrEnum):
     READ = "read"
     SKIP = "skip"
@@ -88,14 +82,10 @@ class GrepField(StrEnum):
     """Equivalent to `--binary-files=text`."""
     BINARY_FILES_WITHOUT_MATCH = "binary_files_without_match"
     """Equivalent to `--binary-files=without-match`."""
-    DIRECTORIES = "directories"
-    """How to handle directories."""
     DEVICES = "devices"
     """How to handle devices, FIFOs and sockets."""
     RECURSIVE = "recursive"
     """Like `--directories=recurse`."""
-    DEREFERENCE_RECURSIVE = "dereference_recursive"
-    """Like `--recursive`, but follow all symbolic links."""
     INCLUDE = "include"
     """Search only files that match this file pattern."""
     EXCLUDE = "exclude"
@@ -248,10 +238,6 @@ class Grep:
         default=False, metadata={"short_names": ["-I"]}
     )
     """Equivalent to `--binary-files=without-match`."""
-    directories: GrepDirectories | None = field(
-        default=None, metadata={"long_names": ["--directories"], "short_names": ["-d"]}
-    )
-    """How to handle directories."""
     devices: GrepDevices | None = field(
         default=None, metadata={"long_names": ["--devices"], "short_names": ["-D"]}
     )
@@ -260,11 +246,6 @@ class Grep:
         default=False, metadata={"long_names": ["--recursive"], "short_names": ["-r"]}
     )
     """Like `--directories=recurse`."""
-    dereference_recursive: bool = field(
-        default=False,
-        metadata={"long_names": ["--dereference-recursive"], "short_names": ["-R"]},
-    )
-    """Like `--recursive`, but follow all symbolic links."""
     include: list[str] = field(metadata={"long_names": ["--include"]})
     """Search only files that match this file pattern."""
     exclude: list[str] = field(metadata={"long_names": ["--exclude"]})
@@ -348,11 +329,11 @@ class Grep:
     def check(self: Self, sandbox: Sandbox) -> None:
         """Check the paths of this command against the sandbox."""
         for path in self.file:
-            sandbox.check(path, Access.READ)
+            sandbox.check_tree(path, Access.READ)
         for path in self.exclude_from:
-            sandbox.check(path, Access.READ)
-        for path in self.files:
-            sandbox.check(path, Access.READ)
+            sandbox.check_tree(path, Access.READ)
+        for path in self.files or ([Path(".")] if self.recursive else []):
+            sandbox.check_tree(path, Access.READ)
 
     def start(
         self: Self,

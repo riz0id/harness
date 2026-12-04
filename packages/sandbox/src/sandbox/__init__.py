@@ -1,13 +1,16 @@
 import ctypes
 import errno
 import os
+import posixpath
+import re
 import stat
 import sys
+import time
 import unicodedata
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from glob import iglob
+from glob import translate
 from io import BufferedRandom, BufferedReader, BufferedWriter, TextIOWrapper
 from pathlib import Path
 from typing import Self
@@ -23,7 +26,7 @@ from sandbox.entry import (
     normalize_path,
 )
 from sandbox.expansion import Expansion
-from sandbox.glob import Glob
+from sandbox.glob import Glob, split_prefix
 from sandbox.spec import Access
 
 __all__: list[str] = [
@@ -38,7 +41,7 @@ __all__: list[str] = [
     "SymlinkEntry",
 ]
 
-type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry]
+type EntryTrie = pygtrie.Trie[tuple[str, ...], SandboxEntry, str]
 
 
 class OpenHow(ctypes.Structure):
@@ -316,15 +319,32 @@ class Sandbox:
         """
 
         key: tuple[str, ...] = self.key(normalize_path(path, self.root))
+        entry: SandboxEntry | None = self.entries.get(key)
+
+        return self.inherited(key) if entry is None else entry.access
+
+    def inherited(self: Self, key: tuple[str, ...]) -> Access:
+        """
+        Return the access rights that a path with the key *key* inherits from the
+        deepest recursive :class:`~sandbox.entry.DirectoryEntry` above it.
+
+        :param key: The key of the path, as :meth:`key` returns it.
+        :type key: tuple[str, ...]
+        :returns: The rights inherited, or :attr:`Access.NONE <sandbox.spec.Access.NONE>`
+            if no recursive entry is above the path.
+        :rtype: ~sandbox.spec.Access
+        """
+
         access: Access = Access.NONE
 
         for step in self.entries.prefixes(key):
             entry: SandboxEntry = step.value
 
-            if step.key == key:
-                return entry.access
-
-            if isinstance(entry, DirectoryEntry) and entry.recursive:
+            if (
+                step.key != key
+                and isinstance(entry, DirectoryEntry)
+                and entry.recursive
+            ):
                 access: Access = entry.access
 
         return access
@@ -441,6 +461,39 @@ class Sandbox:
         else:
             raise denied(path)
 
+    def check_tree(self: Self, path: Path, access: Access) -> Path:
+        """
+        Require that this sandbox grants every right in *access* for the path
+        *path* leads to, and for every entry below it if that is a directory.
+
+        *path* is checked by :meth:`check`. A command that walks a directory
+        reaches every path below it, so when the path leads to a directory, each
+        entry of this sandbox below it must also grant every right in *access*.
+
+        :param path: The path to resolve, relative to :attr:`root` if it is not
+            absolute.
+        :type path: ~pathlib.Path
+        :param access: The rights to require.
+        :type access: ~sandbox.spec.Access
+        :returns: The absolute path that *path* leads to.
+        :rtype: ~pathlib.Path
+        :raises PermissionError: If the path *path* leads to, or an entry below it,
+            is not granted all rights in *access*, or *path* passes through a
+            symlink that the entries of this sandbox do not declare as the
+            filesystem has it.
+        :raises FileNotFoundError: If the symlinks of *path* form a cycle.
+        """
+
+        resolved: Path = self.check(path, access)
+        key: tuple[str, ...] = self.key(resolved)
+
+        if os.path.isdir(resolved) and self.entries.has_subtrie(key):
+            for _, entry in self.entries.iteritems(prefix=key):
+                if access not in entry.access:
+                    raise denied(path)
+
+        return resolved
+
     def check_file(self: Self, path: Path, access: Access) -> Path:
         """
         Require that *path* names an existing regular file that this sandbox
@@ -554,6 +607,44 @@ class Sandbox:
             yield descriptor
 
     @contextmanager
+    def append(self: Self, filepath: Path) -> Generator[int]:
+        """
+        Create the file *filepath* leads to if it does not exist, and open it for
+        writing at its end, if this sandbox grants
+        :attr:`Access.WRITE <sandbox.spec.Access.WRITE>` for it.
+
+        *filepath* is resolved through its symlinks and checked by :meth:`check`,
+        and the path it leads to is opened without following any symlink, so the
+        file written is the one checked. The parent directories of the file must
+        already exist. The file is not truncated.
+
+        :param filepath: The path to append to, relative to :attr:`root` if it is
+            not absolute.
+        :type filepath: ~pathlib.Path
+        :yields: The descriptor of the file, open for writing at its end. The
+            sandbox closes it when the block it is yielded to exits, and holds it in
+            :attr:`descriptors` until then.
+        :ytype: int
+        :raises PermissionError: If the path *filepath* leads to is not granted
+            :attr:`Access.WRITE <sandbox.spec.Access.WRITE>`, a component of that
+            path changes to a symbolic link after the check, the file has more than
+            one hard link, or the operating system denies access to it.
+        :raises FileNotFoundError: If a parent directory of the file does not
+            exist, the path it leads to is not a regular file, or the symlinks of
+            *filepath* form a cycle.
+        """
+
+        resolved: Path = self.check(path=filepath, access=Access.WRITE)
+
+        with track_descriptor(
+            self.descriptors,
+            descriptor=open_regular_file(
+                resolved, os.O_WRONLY | os.O_CREAT | os.O_APPEND, filepath
+            ),
+        ) as descriptor:
+            yield descriptor
+
+    @contextmanager
     def open_text(
         self: Self, filepath: Path, *, encoding: str, newline: str
     ) -> Generator[TextIOWrapper]:
@@ -657,17 +748,43 @@ class Sandbox:
         ):
             yield file
 
-    def expand(self: Self, glob: Glob, access: Access) -> Expansion:
+    def reachable(self: Self, directory: Path, access: Access) -> bool:
+        """
+        Check whether this sandbox can grant *access* to a path below *directory*.
+
+        :param directory: The absolute, normalized directory.
+        :type directory: ~pathlib.Path
+        :param access: The rights to check for.
+        :type access: ~sandbox.spec.Access
+        :returns: :data:`False` if no entry at or below *directory* grants *access*,
+            and no recursive entry above it does.
+        :rtype: bool
+        """
+
+        key: tuple[str, ...] = self.key(directory)
+        entry: SandboxEntry | None = self.entries.get(key)
+        granted: Access = (
+            entry.access
+            if isinstance(entry, DirectoryEntry) and entry.recursive
+            else self.inherited(key)
+        )
+
+        return access in granted or self.entries.has_subtrie(key)
+
+    def expand(self: Self, glob: Glob, access: Access, deadline: float) -> Expansion:
         """
         Split the regular files *glob* matches by whether this sandbox grants
         every right in *access* for them.
 
-        A relative *glob* is matched against :attr:`root` without :attr:`root`
-        being read as part of the pattern, and an absolute *glob* is matched as
-        written. *glob* is expanded once, so the paths returned are exactly the
-        paths that were checked. Each match is resolved through its
-        symlinks by :meth:`resolve`, and the path it leads to is the one
-        checked. A match that :meth:`resolve` denies is counted among the
+        A relative *glob* is matched against :attr:`root`, and an absolute *glob*
+        is matched as written. The walk starts at the leading directories of the
+        pattern that hold no wildcard, and it does not enter a directory below
+        which this sandbox grants *access* to nothing, so a broad pattern costs
+        no more than the paths the sandbox describes. Directories that are not
+        entered are not reported in :attr:`~sandbox.expansion.Expansion.denied`.
+        Symbolic links to directories are not entered. Each match is resolved
+        through its symlinks by :meth:`resolve`, and the path it leads to is the
+        one checked. A match that :meth:`resolve` denies is counted among the
         files the rights are not granted for.
 
         :param glob: The glob to expand, relative to :attr:`root` if it is not
@@ -675,31 +792,61 @@ class Sandbox:
         :type glob: ~sandbox.glob.Glob
         :param access: The rights to require.
         :type access: ~sandbox.spec.Access
+        :param deadline: The :func:`time.monotonic` time by which the walk must end.
+        :type deadline: float
         :returns: The regular files *glob* matches, split into those that lead
             to a path granted all rights in *access* and those that do not.
         :rtype: ~sandbox.expansion.Expansion
+        :raises TimeoutError: If *deadline* passes before the walk ends.
         """
 
+        parts: tuple[str, str] = split_prefix(glob.pattern)
+        prefix: str = parts[0]
+        rest: str = parts[1]
+        matcher: re.Pattern[str] = re.compile(
+            translate(glob.pattern, recursive=True, include_hidden=True)
+        )
+        depth: int | None = None if "**" in rest else rest.count("/") + 1
         files: dict[Path, None] = {}
         denied: list[Path] = []
+        pending: list[tuple[Path, str, int]] = [
+            (normalize_path(Path(prefix), self.root), prefix, 0)
+        ]
 
-        for match in iglob(
-            glob.pattern, root_dir=self.root, recursive=True, include_hidden=True
-        ):
-            file: Path = self.root / match
+        while pending:
+            if time.monotonic() >= deadline:
+                raise TimeoutError()
 
-            if not file.is_file():
-                continue
+            directory, text, level = pending.pop()
 
             try:
-                resolved: Path = self.resolve(file)
-            except PermissionError:
-                denied.append(file)
+                children: list[os.DirEntry[str]] = list(os.scandir(directory))
+            except OSError:
                 continue
 
-            if self.allows(resolved, access):
-                files[resolved] = None
-            else:
-                denied.append(file)
+            for child in children:
+                child_path: Path = directory / child.name
+                child_text: str = posixpath.join(text, child.name)
+
+                if child.is_dir(follow_symlinks=False):
+                    if (depth is None or level + 1 < depth) and self.reachable(
+                        child_path, access
+                    ):
+                        pending.append((child_path, child_text, level + 1))
+                    continue
+
+                if not matcher.fullmatch(child_text) or not child_path.is_file():
+                    continue
+
+                try:
+                    resolved: Path = self.resolve(child_path)
+                except PermissionError:
+                    denied.append(child_path)
+                    continue
+
+                if self.allows(resolved, access):
+                    files[resolved] = None
+                else:
+                    denied.append(child_path)
 
         return Expansion(allowed=list(files), denied=denied)

@@ -20,11 +20,17 @@ model RunResult {
   @doc("Exit status of the last pipeline run. A negative value -N means the program was ended by signal N.")
   exit_code: int32;
 
-  @doc("The text the source wrote to standard output, in full, however long it is.")
+  @doc("The text the source wrote to standard output, up to the first 262144 characters of it.")
   stdout: string;
 
-  @doc("The text the source wrote to standard error, in full, however long it is.")
+  @doc("Whether the text the source wrote to standard output was cut short to fit in `stdout`.")
+  stdout_truncated: boolean;
+
+  @doc("The text the source wrote to standard error, up to the first 262144 characters of it.")
   stderr: string;
+
+  @doc("Whether the text the source wrote to standard error was cut short to fit in `stderr`.")
+  stderr_truncated: boolean;
 }
 
 @error
@@ -37,11 +43,17 @@ model TimedOut extends RunError {
   @doc("The timeout that elapsed, in seconds.")
   timeout: int32;
 
-  @doc("The text the source wrote to standard output before it was stopped.")
+  @doc("The text the source wrote to standard output before it was stopped, up to the first 262144 characters of it.")
   stdout: string;
 
-  @doc("The text the source wrote to standard error before it was stopped.")
+  @doc("Whether the text the source wrote to standard output was cut short to fit in `stdout`.")
+  stdout_truncated: boolean;
+
+  @doc("The text the source wrote to standard error before it was stopped, up to the first 262144 characters of it.")
   stderr: string;
+
+  @doc("Whether the text the source wrote to standard error was cut short to fit in `stderr`.")
+  stderr_truncated: boolean;
 }
 
 @doc("The source is not valid in the supported shell language, or could not be run.")

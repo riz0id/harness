@@ -71,9 +71,20 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`'${"name"}' must be a boolean that is not an array, with at least one shorthand that turns it on and one that turns it off, to be a switch. A switch is declared '?: boolean' with no default, or ': boolean' with a default.`,
       },
     },
+    "invalid-implicit": {
+      severity: "error",
+      messages: {
+        default: paramMessage`'${"name"}' must be an array positional with an @effect, and not an option, to take @implicit.`,
+        option: paramMessage`'${"name"}' must be a boolean option of the same command.`,
+      },
+    },
   },
   state: {
     command: { description: "Name of the command a model is the grammar of." },
+    fixed: {
+      description:
+        "Arguments that every run of a command model passes before the ones its properties give.",
+    },
     argument: {
       description:
         "Names of the option that takes a value that a model property declares.",
@@ -84,6 +95,10 @@ export const $lib = createTypeSpecLibrary({
     },
     unless: {
       description: "Options that replace the positional a model property declares.",
+    },
+    implicit: {
+      description:
+        "Path that an empty array positional stands for, and the options that make it stand for it.",
     },
   },
 });

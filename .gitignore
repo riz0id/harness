@@ -36,6 +36,9 @@ result
 result-*
 .direnv/
 
+# ---- Claude Code ----
+.claude/worktrees/
+
 # ---- Editors ----
 .vscode/*
 !.vscode/settings.json

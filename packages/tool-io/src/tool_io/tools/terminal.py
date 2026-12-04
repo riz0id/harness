@@ -1,4 +1,3 @@
-import os
 import tempfile
 import time
 from typing import IO, Self, override
@@ -19,13 +18,20 @@ from shell_lang import (
 
 import tool_io.spec.tools.terminal as Spec
 from tool_io.spec.tools.terminal.run import RunInput, RunResult, ShellError, TimedOut
+from tool_io.tools import MAX_CHARACTERS
 
 __all__: list[str] = ["Terminal"]
 
+MAX_BYTES: int = 4 * MAX_CHARACTERS
 
-def read(file: IO[bytes]) -> str:
+
+def read(file: IO[bytes]) -> tuple[str, bool]:
     file.seek(0)
-    return file.read().decode("utf-8", errors="replace")
+    raw: bytes = file.read(MAX_BYTES + 1)
+    text: str = raw.decode("utf-8", errors="replace")
+    truncated: bool = len(raw) > MAX_BYTES or len(text) > MAX_CHARACTERS
+
+    return text[:MAX_CHARACTERS], truncated
 
 
 class Terminal(Spec.Terminal):
@@ -35,15 +41,15 @@ class Terminal(Spec.Terminal):
 
     :ivar sandbox: The sandbox every path the source names is checked against.
     :vartype sandbox: ~sandbox.Sandbox
-    :ivar runtime: The runtime every call runs with, which starts with a copy
-        of the environment of this process as its variables.
+    :ivar runtime: The runtime every call runs with, which starts with no
+        variables.
     :vartype runtime: ~shell_lang.runtime.Runtime
     """
 
     def __init__(self: Self, sandbox: Sandbox) -> None:
         self.sandbox: Sandbox = sandbox
         self.runtime: Runtime = Runtime(
-            sandbox=sandbox, commands=COMMANDS, variables=dict(os.environ)
+            sandbox=sandbox, commands=COMMANDS, variables={}
         )
 
     @override
@@ -66,7 +72,8 @@ class Terminal(Spec.Terminal):
         :raises PermissionError: If the sandbox does not grant the access a
             command or a redirection needs to one of its paths.
         :raises FileNotFoundError: If the program of a command is not on the
-            search path.
+            search path, or a redirection names a path that is not a regular
+            file.
         :raises TimedOut: If the source does not finish within the timeout.
         """
 
@@ -89,8 +96,24 @@ class Terminal(Spec.Terminal):
             ) as error:
                 raise ShellError(message=str(error))
             except DeadlineExceeded:
+                stdout_text, stdout_truncated = read(stdout)
+                stderr_text, stderr_truncated = read(stderr)
+
                 raise TimedOut(
-                    timeout=arguments.timeout, stdout=read(stdout), stderr=read(stderr)
+                    timeout=arguments.timeout,
+                    stdout=stdout_text,
+                    stdout_truncated=stdout_truncated,
+                    stderr=stderr_text,
+                    stderr_truncated=stderr_truncated,
                 )
 
-            return RunResult(exit_code=status, stdout=read(stdout), stderr=read(stderr))
+            stdout_text, stdout_truncated = read(stdout)
+            stderr_text, stderr_truncated = read(stderr)
+
+            return RunResult(
+                exit_code=status,
+                stdout=stdout_text,
+                stdout_truncated=stdout_truncated,
+                stderr=stderr_text,
+                stderr_truncated=stderr_truncated,
+            )

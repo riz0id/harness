@@ -21,6 +21,7 @@ pkgs.mkShell {
     pkgs.uv
     pkgs.ruff
     pkgs.ty
+    pkgs.ripgrep
     pkgs.nixfmt
     pkgs.nodejs
     pkgs.biome

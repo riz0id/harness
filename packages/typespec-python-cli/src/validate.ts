@@ -1,8 +1,15 @@
 import type { Model, ModelProperty, Program, Type } from "@typespec/compiler";
-import { allProperties, arrayElement, isArray, scalarBase } from "typespec-python";
+import {
+  allProperties,
+  arrayElement,
+  getEffect,
+  isArray,
+  scalarBase,
+} from "typespec-python";
 import {
   getArgument,
   getFlagShorthands,
+  getImplicit,
   getLongNames,
   getShorthands,
   getShortNames,
@@ -52,6 +59,33 @@ function validateCommand(program: Program, model: Model): void {
       ) {
         reportDiagnostic(program, {
           code: "invalid-unless",
+          messageId: "option",
+          format: { name: option.name },
+          target: property,
+        });
+      }
+    }
+    const implicit = getImplicit(program, property);
+    if (
+      implicit !== undefined &&
+      (getEffect(program, property) === undefined ||
+        !isArray(property) ||
+        isOption(program, property))
+    ) {
+      reportDiagnostic(program, {
+        code: "invalid-implicit",
+        format: { name: property.name },
+        target: property,
+      });
+    }
+    for (const option of implicit?.options ?? []) {
+      if (
+        !properties.includes(option) ||
+        !isOption(program, option) ||
+        !isBoolean(option.type)
+      ) {
+        reportDiagnostic(program, {
+          code: "invalid-implicit",
           messageId: "option",
           format: { name: option.name },
           target: property,

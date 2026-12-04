@@ -250,3 +250,69 @@ def test_search_reports_every_match_in_granted_files(
                 source: str = files[found.path.name]
 
                 assert source[offset : offset + len(found.text)] == found.text
+
+
+@given(st.integers(1, 8), st.integers(1, 30))
+def test_search_without_a_limit_stops_at_max_matches(cap: int, extra: int) -> None:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(implementation, "MAX_MATCHES", cap),
+    ):
+        editor: Editor = open_editor(directory)
+        (editor.sandbox.root / "a.txt").write_text("a\n" * (cap + extra))
+        arguments: SearchInput = SearchInput.parse(
+            {"glob": "*.txt", "pattern": "a", "case_sensitive": True, "limit": 0}
+        )
+        result: SearchResult = editor.search(arguments)
+
+    assert [found.location.line for found in result.matches] == list(range(1, cap + 1))
+    assert result.truncated is True
+
+
+@given(st.data())
+def test_search_with_a_limit_below_max_matches_stops_at_the_limit(
+    data: st.DataObject,
+) -> None:
+    cap: int = data.draw(st.integers(2, 8))
+    limit: int = data.draw(st.integers(1, cap - 1))
+    count: int = data.draw(st.integers(limit + 1, 3 * cap))
+
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(implementation, "MAX_MATCHES", cap),
+    ):
+        editor: Editor = open_editor(directory)
+        (editor.sandbox.root / "a.txt").write_text("a\n" * count)
+        arguments: SearchInput = SearchInput.parse(
+            {"glob": "*.txt", "pattern": "a", "case_sensitive": True, "limit": limit}
+        )
+        result: SearchResult = editor.search(arguments)
+
+    assert [found.location.line for found in result.matches] == list(
+        range(1, limit + 1)
+    )
+    assert result.truncated is True
+
+
+@given(st.data())
+def test_search_at_or_under_max_matches_returns_every_match(
+    data: st.DataObject,
+) -> None:
+    cap: int = data.draw(st.integers(1, 8))
+    count: int = data.draw(st.integers(0, cap))
+
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(implementation, "MAX_MATCHES", cap),
+    ):
+        editor: Editor = open_editor(directory)
+        (editor.sandbox.root / "a.txt").write_text("a\n" * count)
+        arguments: SearchInput = SearchInput.parse(
+            {"glob": "*.txt", "pattern": "a", "case_sensitive": True, "limit": 0}
+        )
+        result: SearchResult = editor.search(arguments)
+
+    assert [found.location.line for found in result.matches] == list(
+        range(1, count + 1)
+    )
+    assert result.truncated is False

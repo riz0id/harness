@@ -12,12 +12,6 @@ union GrepBinaryFiles {
   "without-match",
 }
 
-union GrepDirectories {
-  "read",
-  "recurse",
-  "skip",
-}
-
 union GrepDevices {
   "read",
   "skip",
@@ -137,10 +131,6 @@ model Grep {
   @variant(#{ `true`: #["-I"] })
   binary_files_without_match: boolean = false;
 
-  @doc("How to handle directories.")
-  @argument("-d", "--directories")
-  directories?: GrepDirectories;
-
   @doc("How to handle devices, FIFOs and sockets.")
   @argument("-D", "--devices")
   devices?: GrepDevices;
@@ -148,10 +138,6 @@ model Grep {
   @doc("Like `--directories=recurse`.")
   @variant(#{ `true`: #["-r", "--recursive"] })
   recursive: boolean = false;
-
-  @doc("Like `--recursive`, but follow all symbolic links.")
-  @variant(#{ `true`: #["-R", "--dereference-recursive"] })
-  dereference_recursive: boolean = false;
 
   @doc("Search only files that match this file pattern.")
   @argument("--include")
@@ -224,5 +210,6 @@ model Grep {
 
   @doc("The files to search. Standard input is searched when there are none, or the working directory with `-r`.")
   @effect(Access.READ)
+  @implicit(".", Grep.recursive)
   files: Path[];
 }

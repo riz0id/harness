@@ -1,11 +1,11 @@
 ---
 name: python-docs-search
-description: Search the llm-harness Sphinx API docs (model_io, sandbox, tool_io) and return JSON results. The search command rebuilds the docs itself when sources change. Use when you need to look up a class, function, module or behavior documented for the packages under packages/.
+description: Search the llm-harness Sphinx API docs (commands, harness, model_io, sandbox, shell_lang, tool_io) and return JSON results. The search command rebuilds the docs itself when sources change. Use when you need to look up a class, function, module or behavior documented for the packages under packages/.
 ---
 
 # Python docs search
 
-Searches the Sphinx API docs for the packages under `packages/` (`model_io`, `sandbox`, `tool_io`). Run every command from the repository root.
+Searches the Sphinx API docs for the packages under `packages/` (`commands`, `harness`, `model_io`, `sandbox`, `shell_lang`, `tool_io`). Run every command from the repository root.
 
 ## Search
 

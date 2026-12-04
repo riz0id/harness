@@ -14,7 +14,8 @@ class Expansion:
         grants the rights for lead to, resolved through their symlinks.
     :vartype allowed: list[~pathlib.Path]
     :ivar denied: The paths of the matched files that lead to a path the
-        sandbox does not grant the rights for, as the glob matched them.
+        sandbox does not grant the rights for, as the glob matched them. Files in
+        directories that the walk did not enter are not listed.
     :vartype denied: list[~pathlib.Path]
     """
 

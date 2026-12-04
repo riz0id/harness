@@ -36,7 +36,7 @@ union RgSort {
 }
 
 @doc("Recursively search the current directory for lines matching a pattern, as ripgrep's `rg` does.")
-@command("rg")
+@command("rg", "--no-config")
 model Rg {
   @doc("A pattern to search for.")
   @argument("-e", "--regexp")
@@ -46,22 +46,6 @@ model Rg {
   @argument("-f", "--file")
   @effect(Access.READ)
   file: Path[];
-
-  @doc("Search the output of this command for each path.")
-  @argument("--pre")
-  pre?: string;
-
-  @doc("Disable a previous `--pre`.")
-  @variant(#{ `true`: #["--no-pre"] })
-  no_pre: boolean = false;
-
-  @doc("Include or exclude files from a preprocessor.")
-  @argument("--pre-glob")
-  pre_glob: string[];
-
-  @doc("Search in compressed files.")
-  @variant(#{ `true`: #["-z", "--search-zip"], `false`: #["--no-search-zip"] })
-  search_zip?: boolean;
 
   @doc("Search case sensitively.")
   @variant(#{ `true`: #["-s", "--case-sensitive"] })
@@ -167,10 +151,6 @@ model Rg {
   @variant(#{ `true`: #["--binary"], `false`: #["--no-binary"] })
   binary?: boolean;
 
-  @doc("Follow symbolic links.")
-  @variant(#{ `true`: #["-L", "--follow"], `false`: #["--no-follow"] })
-  follow?: boolean;
-
   @doc("Include or exclude file paths that match this glob.")
   @argument("-g", "--glob")
   glob: string[];
@@ -256,10 +236,6 @@ model Rg {
   @argument("--type-clear")
   type_clear: string[];
 
-  @doc("Reduce the level of smart filtering. May be given up to three times.")
-  @variant(#{ `true`: #["-u", "--unrestricted"] })
-  unrestricted: boolean = false;
-
   @doc("Show this many lines after each match.")
   @argument("-A", "--after-context")
   after_context?: int32;
@@ -315,10 +291,6 @@ model Rg {
   @doc("Show help output.")
   @variant(#{ `true`: #["-h", "--help"] })
   help: boolean = false;
-
-  @doc("Run this program to get this system's hostname.")
-  @argument("--hostname-bin")
-  hostname_bin?: string;
 
   @doc("Set the format of hyperlinks.")
   @argument("--hyperlink-format")
@@ -444,10 +416,6 @@ model Rg {
   @argument("--generate")
   generate?: RgGenerate;
 
-  @doc("Never read configuration files.")
-  @variant(#{ `true`: #["--no-config"] })
-  no_config: boolean = false;
-
   @doc("Print the version of PCRE2 that ripgrep uses.")
   @variant(#{ `true`: #["--pcre2-version"] })
   pcre2_version: boolean = false;
@@ -475,5 +443,6 @@ model Rg {
 
   @doc("The files or directories to search. The current directory is searched when there are none.")
   @effect(Access.READ)
+  @implicit(".")
   paths: Path[];
 }

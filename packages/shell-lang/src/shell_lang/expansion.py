@@ -4,7 +4,7 @@ from pathlib import Path
 from sandbox import Access, Glob
 
 from shell_lang.ast import DoubleQuoted, Escaped, Literal, SingleQuoted, Variable, Word
-from shell_lang.errors import UnsetVariable
+from shell_lang.errors import DeadlineExceeded, UnsetVariable
 from shell_lang.runtime import Runtime
 
 __all__: list[str] = ["expand"]
@@ -30,7 +30,7 @@ def relative(runtime: Runtime, path: Path) -> str:
         return str(path)
 
 
-def expand(runtime: Runtime, word: Word, glob: bool) -> list[str]:
+def expand(runtime: Runtime, word: Word, glob: bool, deadline: float) -> list[str]:
     """
     Expand *word* to the strings it stands for.
 
@@ -47,9 +47,12 @@ def expand(runtime: Runtime, word: Word, glob: bool) -> list[str]:
     :type word: ~shell_lang.ast.Word
     :param glob: Whether to match the word as a glob.
     :type glob: bool
+    :param deadline: The :func:`time.monotonic` time by which a glob must be matched.
+    :type deadline: float
     :returns: The strings, one unless the word matched files.
     :rtype: list[str]
     :raises UnsetVariable: If the word refers to a variable that is not set.
+    :raises DeadlineExceeded: If *deadline* passes before a glob is matched.
     """
 
     texts: list[str] = []
@@ -82,9 +85,13 @@ def expand(runtime: Runtime, word: Word, glob: bool) -> list[str]:
     if not (glob and globbed):
         return ["".join(texts)]
 
-    matches: list[str] = sorted(
-        relative(runtime, path)
-        for path in runtime.sandbox.expand(Glob("".join(patterns)), Access.READ).allowed
-    )
+    try:
+        allowed: list[Path] = runtime.sandbox.expand(
+            Glob("".join(patterns)), Access.READ, deadline
+        ).allowed
+    except TimeoutError:
+        raise DeadlineExceeded()
+
+    matches: list[str] = sorted(relative(runtime, path) for path in allowed)
 
     return matches if len(matches) > 0 else ["".join(texts)]

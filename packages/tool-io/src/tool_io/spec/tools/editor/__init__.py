@@ -225,7 +225,7 @@ class Editor(Tool[EditorOp, ReadResult | UpdateResult | WriteResult | SearchResu
                         },
                         "limit": {
                             "type": "integer",
-                            "description": "Most matches to return. The default value 0 means no limit.",
+                            "description": "Most matches to return, up to a cap of 1000 matches. The default value 0 means the cap, and larger values are reduced to it.",
                             "default": 0,
                         },
                     },

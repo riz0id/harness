@@ -18,7 +18,7 @@ An LLM agent harness in Python.
 - [`harness`][harness]: the LLM agent, built on [`model-io`][model-io], [`sandbox`][sandbox] and [`tool-io`][tool-io].
 - [`model-io`][model-io]: a single streaming exchange with the Messages API.
 - [`sandbox`][sandbox]: dynamic sandboxing of agent filesystem access.
-- [`shell-lang`][shell-lang]: a parser for a subset of the shell language, which parses the arguments of the commands in [`commands`][commands].
+- [`shell-lang`][shell-lang]: a parser and interpreter for a subset of the shell language, which runs the commands in [`commands`][commands] in a sandbox.
 - [`tool-io`][tool-io]: management of MCP tool calls made by a model.
 - [`typespec-python`][typespec-python]: shared TypeSpec helpers for the Python emitters.
 - [`typespec-python-cli`][typespec-python-cli]: a TypeSpec emitter for flat command line grammars.

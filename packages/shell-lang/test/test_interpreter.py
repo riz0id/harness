@@ -2,8 +2,10 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from commands.spec.cat import Cat
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from sandbox import Access, DirectoryEntry, FileEntry, Sandbox, SandboxEntry
@@ -342,3 +344,106 @@ def test_refused_arguments_start_no_stage_of_the_pipeline(refused: str) -> None:
 def test_a_loop_past_the_deadline_is_stopped(seconds: float) -> None:
     with directory() as name, pytest.raises(DeadlineExceeded):
         execute(realpath(name), [], "while true; do true; done", seconds)
+
+
+@settings(max_examples=20, deadline=None)
+@given(VALUES)
+def test_a_prefix_assignment_is_the_environment_of_its_command(value: str) -> None:
+    with (
+        directory() as name,
+        patch.object(Cat, "start", autospec=True, side_effect=Cat.start) as start,
+    ):
+        root: Path = realpath(name)
+        (root / "f").write_text("")
+        status, stdout, stderr, runtime = execute(
+            root, [DirectoryEntry(root, ALL)], f"Y=w ; X='{value}' cat f"
+        )
+
+    assert status == 0
+    assert stdout == ""
+    assert stderr == ""
+    assert start.call_args.args[3] == {"X": value}
+    assert "X" not in runtime.variables
+    assert runtime.variables["Y"] == "w"
+
+
+@given(VALUES)
+def test_a_bare_assignment_list_applies_in_order(value: str) -> None:
+    with directory() as name:
+        status, stdout, stderr, runtime = execute(
+            realpath(name), [], f"A='{value}' B=$A"
+        )
+
+    assert status == 0
+    assert stdout == ""
+    assert stderr == ""
+    assert runtime.variables["A"] == value
+    assert runtime.variables["B"] == value
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.sampled_from(["cat f > g", "cat f >> g"]), LINES)
+def test_a_redirection_to_a_file_with_two_links_is_refused(
+    source: str, lines: list[str]
+) -> None:
+    with directory() as name:
+        root: Path = realpath(name)
+        (root / "f").write_text("x")
+        (root / "g").write_text(lines_text(lines))
+        os.link(root / "g", root / "h")
+
+        with pytest.raises(PermissionError):
+            execute(root, [DirectoryEntry(root, ALL)], source)
+
+        assert (root / "h").read_text() == lines_text(lines)
+
+
+@settings(max_examples=20, deadline=None)
+@given(
+    st.sampled_from(["cat f > {}", "cat f >> {}", "cat < {}"]),
+    st.text("de", min_size=1, max_size=3),
+)
+def test_a_redirection_to_a_directory_is_missing(template: str, dirname: str) -> None:
+    with directory() as name:
+        root: Path = realpath(name)
+        (root / "f").write_text("x")
+        (root / dirname).mkdir()
+
+        with pytest.raises(FileNotFoundError):
+            execute(root, [DirectoryEntry(root, ALL)], template.format(dirname))
+
+
+@settings(max_examples=20, deadline=None)
+@given(LINES, LINES)
+def test_an_append_redirection_keeps_the_existing_content(
+    initial: list[str], lines: list[str]
+) -> None:
+    with directory() as name:
+        root: Path = realpath(name)
+        (root / "f").write_text(lines_text(lines))
+        (root / "g").write_text(lines_text(initial))
+        execute(root, [DirectoryEntry(root, ALL)], "cat f >> g")
+
+        assert (root / "g").read_text() == lines_text(initial) + lines_text(lines)
+
+
+@settings(max_examples=20, deadline=None)
+@given(LINES)
+def test_rg_ignores_the_config_named_by_its_environment(lines: list[str]) -> None:
+    matching: list[str] = [line for line in lines if "a" in line]
+
+    with directory() as name:
+        root: Path = realpath(name)
+        config: Path = root / "config"
+        (root / "f").write_text(lines_text(lines))
+        config.write_text("--line-number\n")
+        status, stdout, stderr, runtime = execute(
+            root,
+            [DirectoryEntry(root, ALL)],
+            f"RIPGREP_CONFIG_PATH='{config}' rg a f",
+        )
+
+    assert stdout == lines_text(matching)
+    assert stderr == ""
+    assert "RIPGREP_CONFIG_PATH" not in runtime.variables
+    assert status == (0 if matching else 1)

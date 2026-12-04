@@ -32,7 +32,11 @@ type StreamEvent = ParsedMessageStreamEvent | Retrying | MessageComplete
 
 
 class ModelClient(AsyncAnthropic):
-    def __init__(self: Self, config: ClientConfig) -> None:
+    def __init__(
+        self: Self,
+        config: ClientConfig,
+        http_client: httpx2.AsyncClient | None = None,
+    ) -> None:
         super().__init__(
             api_key=config.api_key,
             base_url=config.base_url,
@@ -41,6 +45,7 @@ class ModelClient(AsyncAnthropic):
             default_headers={"anthropic-beta": ",".join(config.betas)}
             if config.betas
             else {},
+            http_client=http_client,
         )
         self.retry_policy: RetryPolicy = config.retry_policy
         self.ledger: UsageLedger = UsageLedger()
@@ -50,6 +55,7 @@ class ModelClient(AsyncAnthropic):
         messages: Iterable[MessageParam],
         model: ModelSpec,
         tools: Iterable[ToolUnionParam],
+        system: str,
     ) -> AsyncIterator[StreamEvent]:
         request: list[MessageParam] = list(messages)
         definitions: list[ToolUnionParam] = list(tools)
@@ -63,6 +69,7 @@ class ModelClient(AsyncAnthropic):
                     max_tokens=model.max_tokens,
                     messages=request,
                     tools=definitions,
+                    system=system,
                 ) as stream:
                     started: bool = False
                     received: bool = False

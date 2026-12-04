@@ -1,0 +1,4 @@
+__all__: list[str] = ["MAX_CHARACTERS", "MAX_MATCHES"]
+
+MAX_CHARACTERS: int = 256 * 1024
+MAX_MATCHES: int = 1000

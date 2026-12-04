@@ -37,8 +37,8 @@ class Runtime:
     :ivar commands: The commands that may be run, by name. A program for each
         is found on the search path of the host, not of :attr:`variables`.
     :vartype commands: dict[str, type[Command]]
-    :ivar variables: The variables, which every program is given as its
-        environment.
+    :ivar variables: The variables that expansions read. A program is given as
+        its environment only the assignments written before its name.
     :vartype variables: dict[str, str]
     :ivar status: The exit status of the last pipeline run, which ``$?``
         expands to.

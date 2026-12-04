@@ -14,6 +14,7 @@ let
 
   emitters = {
     commands = "typespec-python-cli";
+    model-io = "typespec-python-models";
     sandbox = "typespec-python-models";
     tool-io = "typespec-python-models";
   };

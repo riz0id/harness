@@ -29,16 +29,27 @@ export interface FlagShorthand {
   value: EnumMember;
 }
 
+export interface Implicit {
+  path: string;
+  options: ModelProperty[];
+}
+
 export const $decorators = {
   TypeSpecPythonCLI: {
     command: $command,
     argument: $argument,
     variant: $variant,
     unless: $unless,
+    implicit: $implicit,
   },
 };
 
-export function $command(context: DecoratorContext, target: Model, name: string): void {
+export function $command(
+  context: DecoratorContext,
+  target: Model,
+  name: string,
+  ...fixed: string[]
+): void {
   if (!COMMAND_NAME.test(name)) {
     reportDiagnostic(context.program, {
       code: "invalid-name",
@@ -46,11 +57,26 @@ export function $command(context: DecoratorContext, target: Model, name: string)
       target: context.getArgumentTarget(0) ?? context.decoratorTarget,
     });
   }
+  fixed.forEach((word, index) => {
+    if (!OPTION_NAME.test(word)) {
+      reportDiagnostic(context.program, {
+        code: "invalid-name",
+        messageId: "argument",
+        format: { name: word },
+        target: context.getArgumentTarget(index + 1) ?? context.decoratorTarget,
+      });
+    }
+  });
   context.program.stateMap($lib.stateKeys.command).set(target, name);
+  context.program.stateMap($lib.stateKeys.fixed).set(target, fixed);
 }
 
 export function getCommand(program: Program, model: Model): string | undefined {
   return program.stateMap($lib.stateKeys.command).get(model);
+}
+
+export function getFixed(program: Program, model: Model): string[] {
+  return program.stateMap($lib.stateKeys.fixed).get(model) ?? [];
 }
 
 export function $argument(
@@ -189,6 +215,22 @@ export function getUnless(
   property: ModelProperty,
 ): ModelProperty[] | undefined {
   return program.stateMap($lib.stateKeys.unless).get(property);
+}
+
+export function $implicit(
+  context: DecoratorContext,
+  target: ModelProperty,
+  path: string,
+  ...options: ModelProperty[]
+): void {
+  context.program.stateMap($lib.stateKeys.implicit).set(target, { path, options });
+}
+
+export function getImplicit(
+  program: Program,
+  property: ModelProperty,
+): Implicit | undefined {
+  return program.stateMap($lib.stateKeys.implicit).get(property);
 }
 
 export function isOption(program: Program, property: ModelProperty): boolean {

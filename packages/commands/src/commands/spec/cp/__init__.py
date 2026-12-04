@@ -78,12 +78,8 @@ class CpField(StrEnum):
     """Prompt before overwrite. Overrides a previous `-n`."""
     DEREFERENCE_COMMAND_LINE = "dereference_command_line"
     """Follow command-line symbolic links in the sources."""
-    DEREFERENCE = "dereference"
-    """Always follow symbolic links in the sources, or never follow them when turned off."""
     KEEP_DIRECTORY_SYMLINK = "keep_directory_symlink"
     """Follow existing symbolic links to directories."""
-    LINK = "link"
-    """Hard link files instead of copying."""
     NO_CLOBBER = "no_clobber"
     """Silently skip existing files."""
     PRESERVE = "preserve"
@@ -172,23 +168,10 @@ class Cp:
         default=False, metadata={"short_names": ["-H"]}
     )
     """Follow command-line symbolic links in the sources."""
-    dereference: bool | None = field(
-        default=None,
-        metadata={
-            "long_names": ["--dereference"],
-            "short_names": ["-L"],
-            "off_names": ["-P", "--no-dereference"],
-        },
-    )
-    """Always follow symbolic links in the sources, or never follow them when turned off."""
     keep_directory_symlink: bool = field(
         default=False, metadata={"long_names": ["--keep-directory-symlink"]}
     )
     """Follow existing symbolic links to directories."""
-    link: bool = field(
-        default=False, metadata={"long_names": ["--link"], "short_names": ["-l"]}
-    )
-    """Hard link files instead of copying."""
     no_clobber: bool = field(
         default=False, metadata={"long_names": ["--no-clobber"], "short_names": ["-n"]}
     )
@@ -291,7 +274,7 @@ class Cp:
         if self.target_directory is not None:
             sandbox.check(self.target_directory, Access.WRITE)
         for path in self.sources:
-            sandbox.check(path, Access.READ)
+            sandbox.check_tree(path, Access.READ)
         if self.dest is not None:
             sandbox.check(self.dest, Access.WRITE)
 

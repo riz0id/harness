@@ -137,8 +137,6 @@ class LsField(StrEnum):
     """Default to 1024-byte blocks for file system usage."""
     LONG = "long"
     """Use a long listing format."""
-    DEREFERENCE = "dereference"
-    """When showing file information for a symbolic link, show information for the file the link references."""
     COMMAS = "commas"
     """Fill width with a comma-separated list of entries."""
     NUMERIC_UID_GID = "numeric_uid_gid"
@@ -307,10 +305,6 @@ class Ls:
     """Default to 1024-byte blocks for file system usage."""
     long: bool = field(default=False, metadata={"short_names": ["-l"]})
     """Use a long listing format."""
-    dereference: bool = field(
-        default=False, metadata={"long_names": ["--dereference"], "short_names": ["-L"]}
-    )
-    """When showing file information for a symbolic link, show information for the file the link references."""
     commas: bool = field(default=False, metadata={"short_names": ["-m"]})
     """Fill width with a comma-separated list of entries."""
     numeric_uid_gid: bool = field(
@@ -413,8 +407,8 @@ class Ls:
 
     def check(self: Self, sandbox: Sandbox) -> None:
         """Check the paths of this command against the sandbox."""
-        for path in self.files:
-            sandbox.check(path, Access.READ)
+        for path in self.files or [Path(".")]:
+            sandbox.check_tree(path, Access.READ)
 
     def start(
         self: Self,

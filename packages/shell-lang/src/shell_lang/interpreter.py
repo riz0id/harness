@@ -3,16 +3,18 @@ import os
 import shutil
 import subprocess
 import time
+from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
 import click
-from sandbox import Access
+from sandbox import Access, Sandbox
 
 from shell_lang.ast import (
     AndOr,
     AndOrOp,
+    Assignment,
     Duplicate,
     For,
     If,
@@ -40,12 +42,6 @@ BUILTINS: frozenset[str] = frozenset({TRUE, FALSE, TEST, BRACKET, BREAK, CONTINU
 STANDARD_INPUT: int = 0
 STANDARD_OUTPUT: int = 1
 STANDARD_ERROR: int = 2
-CREATE_MODE: int = 0o666
-OPEN_FLAGS: dict[RedirectOp, int] = {
-    RedirectOp.INPUT: os.O_RDONLY,
-    RedirectOp.OUTPUT: os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
-    RedirectOp.APPEND: os.O_WRONLY | os.O_CREAT | os.O_APPEND,
-}
 
 
 class Break(Exception):
@@ -56,6 +52,18 @@ class Continue(Exception):
     pass
 
 
+def open_target(
+    sandbox: Sandbox, op: RedirectOp, target: Path
+) -> AbstractContextManager[int]:
+    match op:
+        case RedirectOp.INPUT:
+            return sandbox.open(target, Access.READ)
+        case RedirectOp.OUTPUT:
+            return sandbox.create(target)
+        case RedirectOp.APPEND:
+            return sandbox.append(target)
+
+
 @dataclass
 class Prepared:
     name: str | None
@@ -63,7 +71,7 @@ class Prepared:
     command: Command | None
     executable: Path | None
     environment: dict[str, str]
-    assignments: dict[str, str]
+    bare: list[Assignment]
     redirections: list[tuple[int, int] | Duplicate]
 
 
@@ -149,7 +157,9 @@ class Interpreter:
     def run_for(self: Self, loop: For) -> int:
         status: int = 0
         values: list[str] = [
-            value for word in loop.items for value in expand(self.runtime, word, True)
+            value
+            for word in loop.items
+            for value in expand(self.runtime, word, True, self.deadline)
         ]
         self.loops = self.loops + 1
 
@@ -169,20 +179,29 @@ class Interpreter:
 
         return status
 
-    def prepare(self: Self, stage: Stage, opened: list[int]) -> Prepared:
+    def prepare(self: Self, stage: Stage, redirects: ExitStack) -> Prepared:
         if not isinstance(stage, SimpleCommand):
             raise InvalidArguments(
                 command="|", message="a compound command cannot be piped"
             )
 
-        assignments: dict[str, str] = {
-            assignment.name: expand(self.runtime, assignment.value, False)[0]
-            for assignment in stage.assignments
-        }
         words: list[str] = [
-            value for word in stage.words for value in expand(self.runtime, word, True)
+            value
+            for word in stage.words
+            for value in expand(self.runtime, word, True, self.deadline)
         ]
         name: str | None = words[0] if len(words) > 0 else None
+        environment: dict[str, str] = (
+            {
+                assignment.name: expand(
+                    self.runtime, assignment.value, False, self.deadline
+                )[0]
+                for assignment in stage.assignments
+            }
+            if name is not None
+            else {}
+        )
+        bare: list[Assignment] = stage.assignments if name is None else []
         command: Command | None = None
         executable: Path | None = None
 
@@ -210,12 +229,12 @@ class Interpreter:
                 redirections.append(redirect)
                 continue
 
-            target: Path = Path(expand(self.runtime, redirect.target, False)[0])
-            resolved: Path = self.runtime.sandbox.check(
-                target,
-                Access.READ if redirect.op == RedirectOp.INPUT else Access.WRITE,
+            target: Path = Path(
+                expand(self.runtime, redirect.target, False, self.deadline)[0]
             )
-            opened.append(os.open(resolved, OPEN_FLAGS[redirect.op], CREATE_MODE))
+            descriptor: int = redirects.enter_context(
+                open_target(self.runtime.sandbox, redirect.op, target)
+            )
             redirections.append(
                 (
                     (
@@ -225,7 +244,7 @@ class Interpreter:
                     )
                     if redirect.descriptor is None
                     else redirect.descriptor,
-                    opened[-1],
+                    descriptor,
                 )
             )
 
@@ -234,8 +253,8 @@ class Interpreter:
             arguments=words[1:],
             command=command,
             executable=executable,
-            environment={**self.runtime.variables, **assignments},
-            assignments=assignments,
+            environment=environment,
+            bare=bare,
             redirections=redirections,
         )
 
@@ -263,9 +282,12 @@ class Interpreter:
     def run_simple(self: Self, stages: list[Stage]) -> int:
         opened: list[int] = []
         processes: list[subprocess.Popen[bytes]] = []
+        redirects: ExitStack = ExitStack()
 
         try:
-            prepared: list[Prepared] = [self.prepare(stage, opened) for stage in stages]
+            prepared: list[Prepared] = [
+                self.prepare(stage, redirects) for stage in stages
+            ]
             opened.append(os.open(os.devnull, os.O_RDONLY))
             reading: int = opened[-1]
             status: int = 0
@@ -296,7 +318,11 @@ class Interpreter:
                 last: subprocess.Popen[bytes] | None = None
 
                 if item.name is None:
-                    self.runtime.variables.update(item.assignments)
+                    for assignment in item.bare:
+                        value: str = expand(
+                            self.runtime, assignment.value, False, self.deadline
+                        )[0]
+                        self.runtime.variables[assignment.name] = value
                     status: int = 0
                 elif item.command is None or item.executable is None:
                     status: int = self.builtin(
@@ -321,6 +347,7 @@ class Interpreter:
                 os.close(descriptor)
 
             opened.clear()
+            redirects.close()
 
             for process in processes:
                 try:
@@ -330,6 +357,8 @@ class Interpreter:
 
             return status if last is None else int(last.returncode)
         finally:
+            redirects.close()
+
             for descriptor in opened:
                 os.close(descriptor)
 
@@ -375,7 +404,7 @@ def run(
     :raises PermissionError: If the sandbox does not grant the access a
         command or a redirection needs to one of its paths.
     :raises FileNotFoundError: If the program of a command is not on the search
-        path of the host.
+        path of the host, or a redirection names a path that is not a regular file.
     :raises DeadlineExceeded: If *deadline* passes before the program ends.
     """
 

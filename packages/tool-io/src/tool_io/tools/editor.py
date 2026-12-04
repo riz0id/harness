@@ -1,3 +1,4 @@
+import math
 import re
 from pathlib import Path
 from typing import Self, override
@@ -26,10 +27,9 @@ from tool_io.spec.tools.editor.write import (
     WriteResult,
 )
 from tool_io.spec.tools.source_location import SourceLocation, SourceSpan
+from tool_io.tools import MAX_CHARACTERS, MAX_MATCHES
 
 __all__: list[str] = ["Editor"]
-
-MAX_CHARACTERS: int = 256 * 1024
 
 
 def advance(location: SourceLocation, text: str) -> SourceLocation:
@@ -242,9 +242,14 @@ class Editor(Spec.Editor):
         except re.error:
             raise InvalidPatternError(pattern=arguments.pattern)
 
+        budget: int = (
+            MAX_MATCHES if arguments.limit == 0 else min(arguments.limit, MAX_MATCHES)
+        )
         matches: list[SearchMatch] = []
 
-        expansion: Expansion = self.sandbox.expand(arguments.glob, Access.READ)
+        expansion: Expansion = self.sandbox.expand(
+            arguments.glob, Access.READ, math.inf
+        )
         denied: list[Path] = list(expansion.denied)
 
         for path in sorted(expansion.allowed):
@@ -270,12 +275,9 @@ class Editor(Spec.Editor):
                                 )
                             )
 
-                            if (
-                                arguments.limit != 0
-                                and len(matches) + len(found) > arguments.limit
-                            ):
+                            if len(matches) + len(found) > budget:
                                 return SearchResult(
-                                    matches=(matches + found)[: arguments.limit],
+                                    matches=(matches + found)[:budget],
                                     truncated=True,
                                     denied=sorted(denied),
                                 )

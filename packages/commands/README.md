@@ -16,7 +16,10 @@ $ uv build --package commands
 
 ### Test
 
-This package has no tests.
+```sh
+$ nix develop
+$ uv run --package commands pytest packages/commands
+```
 
 ### Lint
 

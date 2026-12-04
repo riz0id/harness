@@ -2,10 +2,22 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Self, override
 
-from anthropic.types import Message, ToolParam, ToolResultBlockParam, ToolUseBlock
+from anthropic.types import (
+    Message,
+    ToolParam,
+    ToolResultBlockParam,
+    ToolUseBlock,
+)
+from sandbox import Sandbox
 from tool_io.spec.runtime.tool import Tool
+from tool_io.tools.editor import Editor
+from tool_io.tools.terminal import Terminal
 
-__all__: list[str] = ["Harness"]
+__all__: list[str] = ["Harness", "default_tools"]
+
+
+def default_tools(sandbox: Sandbox) -> list[Tool[Any, Any]]:
+    return [Editor(sandbox), Terminal(sandbox)]
 
 
 @dataclass(kw_only=True)

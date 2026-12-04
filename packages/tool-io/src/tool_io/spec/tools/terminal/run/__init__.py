@@ -57,9 +57,13 @@ class RunResultField(StrEnum):
     EXIT_CODE = "exit_code"
     """Exit status of the last pipeline run. A negative value -N means the program was ended by signal N."""
     STDOUT = "stdout"
-    """The text the source wrote to standard output, in full, however long it is."""
+    """The text the source wrote to standard output, up to the first 262144 characters of it."""
+    STDOUT_TRUNCATED = "stdout_truncated"
+    """Whether the text the source wrote to standard output was cut short to fit in `stdout`."""
     STDERR = "stderr"
-    """The text the source wrote to standard error, in full, however long it is."""
+    """The text the source wrote to standard error, up to the first 262144 characters of it."""
+    STDERR_TRUNCATED = "stderr_truncated"
+    """Whether the text the source wrote to standard error was cut short to fit in `stderr`."""
 
 
 def build_run_result_converter() -> Converter:
@@ -74,9 +78,13 @@ class RunResult:
     exit_code: int
     """Exit status of the last pipeline run. A negative value -N means the program was ended by signal N."""
     stdout: str
-    """The text the source wrote to standard output, in full, however long it is."""
+    """The text the source wrote to standard output, up to the first 262144 characters of it."""
+    stdout_truncated: bool
+    """Whether the text the source wrote to standard output was cut short to fit in `stdout`."""
     stderr: str
-    """The text the source wrote to standard error, in full, however long it is."""
+    """The text the source wrote to standard error, up to the first 262144 characters of it."""
+    stderr_truncated: bool
+    """Whether the text the source wrote to standard error was cut short to fit in `stderr`."""
     CONVERTER: ClassVar[Converter] = build_run_result_converter()
 
     @staticmethod
@@ -106,9 +114,13 @@ class TimedOutField(StrEnum):
     TIMEOUT = "timeout"
     """The timeout that elapsed, in seconds."""
     STDOUT = "stdout"
-    """The text the source wrote to standard output before it was stopped."""
+    """The text the source wrote to standard output before it was stopped, up to the first 262144 characters of it."""
+    STDOUT_TRUNCATED = "stdout_truncated"
+    """Whether the text the source wrote to standard output was cut short to fit in `stdout`."""
     STDERR = "stderr"
-    """The text the source wrote to standard error before it was stopped."""
+    """The text the source wrote to standard error before it was stopped, up to the first 262144 characters of it."""
+    STDERR_TRUNCATED = "stderr_truncated"
+    """Whether the text the source wrote to standard error was cut short to fit in `stderr`."""
 
 
 def build_timed_out_converter() -> Converter:
@@ -123,9 +135,13 @@ class TimedOut(RunError):
     timeout: int
     """The timeout that elapsed, in seconds."""
     stdout: str
-    """The text the source wrote to standard output before it was stopped."""
+    """The text the source wrote to standard output before it was stopped, up to the first 262144 characters of it."""
+    stdout_truncated: bool
+    """Whether the text the source wrote to standard output was cut short to fit in `stdout`."""
     stderr: str
-    """The text the source wrote to standard error before it was stopped."""
+    """The text the source wrote to standard error before it was stopped, up to the first 262144 characters of it."""
+    stderr_truncated: bool
+    """Whether the text the source wrote to standard error was cut short to fit in `stderr`."""
     CONVERTER: ClassVar[Converter] = build_timed_out_converter()
 
     @override

@@ -43,11 +43,14 @@ import {
 } from "typespec-python";
 import {
   getCommand,
+  getFixed,
   getFlagShorthands,
+  getImplicit,
   getLongNames,
   getShortNames,
   getSwitch,
   getUnless,
+  type Implicit,
   isOption,
 } from "./decorators.js";
 import { $lib, reportDiagnostic } from "./lib.js";
@@ -93,6 +96,8 @@ const PARSE_ARGUMENTS = "parse_arguments";
 const FORMAT_ARGUMENTS = "format_arguments";
 
 const SANDBOX_TYPE = "sandbox.Sandbox";
+
+const PATH_TYPE = "pathlib.Path";
 
 export async function $onEmit(context: EmitContext): Promise<void> {
   const { program } = context;
@@ -353,7 +358,7 @@ function renderCommand(ctx: Context, model: Model): string[] {
     ...(effects.length ? renderAccess(ctx, `${model.name}Field`, effects) : []),
     ...renderParse(ctx, command),
     ...renderCheck(ctx, effects),
-    ...renderStart(ctx, command),
+    ...renderStart(ctx, command, getFixed(program, model)),
   ];
   return [
     ...(effects.length
@@ -519,32 +524,61 @@ function renderCheck(
   effects: { property: ModelProperty; effect: EnumMember }[],
 ): string[] {
   const sandbox = importPython(ctx, SANDBOX_TYPE);
-  const checks = effects.flatMap(({ property, effect }) => {
-    const value = `self.${property.name}`;
-    const access = pyLiteral(ctx, effect);
-    const absent = property.optional && !property.defaultValue;
-    if (isArray(property)) {
-      return [
-        `        for path in ${value}${absent ? " or []" : ""}:`,
-        `            sandbox.check(path, ${access})`,
-      ];
-    }
-    return absent
-      ? [
-          `        if ${value} is not None:`,
-          `            sandbox.check(${value}, ${access})`,
-        ]
-      : [`        sandbox.check(${value}, ${access})`];
-  });
+  const checks = effects.flatMap(({ property, effect }) =>
+    checkStatements(ctx, property, effect),
+  );
   return [
     "",
     `    def check(self: Self, sandbox: ${sandbox}) -> None:`,
     '        """Check the paths of this command against the sandbox."""',
-    ...(checks.length ? checks : ["        pass"]),
+    ...(checks.length ? checks.map((line) => `        ${line}`) : ["        pass"]),
   ];
 }
 
-function renderStart(ctx: Context, command: string): string[] {
+function checkStatements(
+  ctx: Context,
+  property: ModelProperty,
+  effect: EnumMember,
+): string[] {
+  const value = `self.${property.name}`;
+  const access = pyLiteral(ctx, effect);
+  const absent = property.optional && !property.defaultValue;
+  const method = isPathList(ctx.program, property) ? "check_tree" : "check";
+  const implicit = getImplicit(ctx.program, property);
+  if (!isArray(property)) {
+    const line = `sandbox.${method}(${value}, ${access})`;
+    return absent ? [`if ${value} is not None:`, `    ${line}`] : [line];
+  }
+  const iterable =
+    implicit === undefined
+      ? absent
+        ? `${value} or []`
+        : value
+      : `${value} or ${standIn(implicit)}`;
+  return [`for path in ${iterable}:`, `    sandbox.${method}(path, ${access})`];
+}
+
+function isPathList(program: Program, property: ModelProperty): boolean {
+  const element = arrayElement(property.type);
+  return (
+    isArray(property) &&
+    element.kind === "Scalar" &&
+    getPythonType(program, element) === PATH_TYPE
+  );
+}
+
+function condition(options: ModelProperty[]): string {
+  return options.map((option) => `self.${option.name}`).join(" or ");
+}
+
+function standIn(implicit: Implicit): string {
+  const path = `[Path(${pyPrimitive(implicit.path)})]`;
+  return implicit.options.length === 0
+    ? path
+    : `(${path} if ${condition(implicit.options)} else [])`;
+}
+
+function renderStart(ctx: Context, command: string, fixed: string[]): string[] {
   addImport(ctx, "subprocess");
   addImport(ctx, "pathlib", "Path");
   if (ctx.module) addImport(ctx, "..", FORMAT_ARGUMENTS);
@@ -562,7 +596,7 @@ function renderStart(ctx: Context, command: string): string[] {
     "    ) -> subprocess.Popen[bytes]:",
     '        """Start this command in the root of the sandbox, without checking it."""',
     "        return subprocess.Popen(",
-    `            [${command}, *${FORMAT_ARGUMENTS}(self)],`,
+    `            [${[command, ...fixed.map(pyPrimitive), `*${FORMAT_ARGUMENTS}(self)`].join(", ")}],`,
     "            executable=executable,",
     "            cwd=sandbox.root,",
     "            env=environment,",

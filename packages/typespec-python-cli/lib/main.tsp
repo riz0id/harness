@@ -32,8 +32,10 @@ namespace TypeSpecPythonCLI;
  * and a lone `-` is a positional.
  *
  * @param name The name the command is run by.
+ * @param arguments Words that every run passes before the ones the properties
+ * give, such as `--no-config`. Each is written as on the command line.
  */
-extern dec command(target: Model, name: valueof string);
+extern dec command(target: Model, name: valueof string, ...arguments: valueof string[]);
 
 /**
  * Make a property of a command model a named option that takes a value. The
@@ -96,3 +98,16 @@ extern dec variant(target: ModelProperty, shorthands: valueof unknown);
  * @param options The options that each replace the positional.
  */
 extern dec unless(target: ModelProperty, ...options: ModelProperty[]);
+
+/**
+ * Make an array positional of a command model stand for a path when it is given
+ * no words. The path is checked as the operands of the array are, and the
+ * property must have an `@effect`.
+ *
+ * With no options, the path stands for the array whenever it is empty. With
+ * options, it stands for the array only when one of them is given.
+ *
+ * @param path The path that stands for the array when it is empty.
+ * @param options The boolean options that make the path stand for the array.
+ */
+extern dec implicit(target: ModelProperty, path: valueof string, ...options: ModelProperty[]);

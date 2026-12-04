@@ -42,10 +42,6 @@ model Chmod {
   @variant(#{ `true`: #["-H"] })
   follow_command_line_symlinks: boolean = false;
 
-  @doc("Traverse every symbolic link to a directory encountered, or do not traverse any symbolic links when turned off.")
-  @variant(#{ `true`: #["-L"], `false`: #["-P"] })
-  follow_symlinks?: boolean;
-
   @doc("Display help and exit.")
   @variant(#{ `true`: #["--help"] })
   help: boolean = false;

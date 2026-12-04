@@ -22,7 +22,7 @@ class SearchInputField(StrEnum):
     CASE_SENSITIVE = "case_sensitive"
     """Whether `pattern` matches letters only in the same case."""
     LIMIT = "limit"
-    """Most matches to return. The default value 0 means no limit."""
+    """Most matches to return, up to a cap of 1000 matches. The default value 0 means the cap, and larger values are reduced to it."""
 
 
 def build_search_input_converter() -> Converter:
@@ -47,7 +47,7 @@ class SearchInput:
     case_sensitive: bool = False
     """Whether `pattern` matches letters only in the same case."""
     limit: int = 0
-    """Most matches to return. The default value 0 means no limit."""
+    """Most matches to return, up to a cap of 1000 matches. The default value 0 means the cap, and larger values are reduced to it."""
     CONVERTER: ClassVar[Converter] = build_search_input_converter()
 
     def __post_init__(self: Self) -> None:
@@ -109,7 +109,7 @@ class SearchResultField(StrEnum):
     MATCHES = "matches"
     """The matches, ordered by path, then by line, then by position in the line."""
     TRUNCATED = "truncated"
-    """Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0."""
+    """Whether more matches exist than were returned, because the search reached `limit` or the cap on matches."""
     DENIED = "denied"
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
 
@@ -127,7 +127,7 @@ class SearchResult:
     matches: list[SearchMatch]
     """The matches, ordered by path, then by line, then by position in the line."""
     truncated: bool
-    """Whether more matches exist than were returned, because the search reached `limit`. Always false when `limit` is 0."""
+    """Whether more matches exist than were returned, because the search reached `limit` or the cap on matches."""
     denied: list[Path]
     """Paths of the files that matched `glob` but were not searched, because the sandbox does not grant read access to them."""
     CONVERTER: ClassVar[Converter] = build_search_result_converter()

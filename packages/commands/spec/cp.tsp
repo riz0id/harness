@@ -103,17 +103,9 @@ model Cp {
   @variant(#{ `true`: #["-H"] })
   dereference_command_line: boolean = false;
 
-  @doc("Always follow symbolic links in the sources, or never follow them when turned off.")
-  @variant(#{ `true`: #["-L", "--dereference"], `false`: #["-P", "--no-dereference"] })
-  dereference?: boolean;
-
   @doc("Follow existing symbolic links to directories.")
   @variant(#{ `true`: #["--keep-directory-symlink"] })
   keep_directory_symlink: boolean = false;
-
-  @doc("Hard link files instead of copying.")
-  @variant(#{ `true`: #["-l", "--link"] })
-  link: boolean = false;
 
   @doc("Silently skip existing files.")
   @variant(#{ `true`: #["-n", "--no-clobber"] })

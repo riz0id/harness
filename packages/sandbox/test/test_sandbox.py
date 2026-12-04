@@ -1,16 +1,19 @@
 import functools
 import os
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from hypothesis import assume, given
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from sandbox import (
     Access,
     DirectoryEntry,
+    Expansion,
     FileEntry,
+    Glob,
     Sandbox,
     SandboxEntry,
     SymlinkEntry,
@@ -39,6 +42,20 @@ NODES: st.SearchStrategy[list[Node]] = st.lists(
         PATHS,
         ACCESSES,
     )
+)
+TEXTS: st.SearchStrategy[str] = st.text(
+    st.characters(exclude_categories=["Cs"]), max_size=30
+)
+FILE_NAMES: st.SearchStrategy[str] = st.sampled_from(["x.txt", "y.txt"])
+LAYOUTS: st.SearchStrategy[list[tuple[Path, str]]] = st.lists(
+    st.tuples(PATHS, FILE_NAMES), max_size=8
+)
+MIXED_PATHS: st.SearchStrategy[Path] = st.lists(
+    st.sampled_from(["a", "b", "c", "x.txt", "y.txt"]), min_size=1, max_size=3
+).map(lambda names: Path(*names))
+GRANTS: st.SearchStrategy[SandboxEntry] = st.one_of(
+    st.builds(FileEntry, MIXED_PATHS, ACCESSES),
+    st.builds(DirectoryEntry, MIXED_PATHS, ACCESSES, st.booleans()),
 )
 
 
@@ -287,3 +304,134 @@ def test_create_follows_policy(
                 pass
 
         assert sandbox.descriptors == set()
+
+
+@given(ACCESSES, ACCESSES)
+def test_check_tree_of_a_file_is_check(granted: Access, required: Access) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root: Path = Path(os.path.realpath(directory))
+        (root / "file").write_bytes(b"content")
+        sandbox: Sandbox = Sandbox(root, [FileEntry(Path("file"), granted)])
+
+        if required in granted:
+            assert (
+                sandbox.check_tree(Path("file"), required)
+                == sandbox.check(Path("file"), required)
+                == root / "file"
+            )
+        else:
+            with pytest.raises(PermissionError):
+                sandbox.check_tree(Path("file"), required)
+
+            with pytest.raises(PermissionError):
+                sandbox.check(Path("file"), required)
+
+
+@given(ACCESSES)
+def test_check_tree_requires_every_entry_below_a_directory(below: Access) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root: Path = Path(os.path.realpath(directory))
+        (root / "dir").mkdir()
+        (root / "dir" / "file").write_bytes(b"content")
+        sandbox: Sandbox = Sandbox(
+            root,
+            [
+                DirectoryEntry(Path("dir"), Access.WRITE),
+                FileEntry(Path("dir/file"), below),
+            ],
+        )
+
+        assert sandbox.check(Path("dir"), Access.WRITE) == root / "dir"
+
+        if Access.WRITE in below:
+            assert sandbox.check_tree(Path("dir"), Access.WRITE) == root / "dir"
+        else:
+            with pytest.raises(PermissionError):
+                sandbox.check_tree(Path("dir"), Access.WRITE)
+
+
+@settings(max_examples=50, deadline=None)
+@given(TEXTS, TEXTS)
+def test_append_keeps_existing_content_and_writes_at_its_end(
+    initial: str, appended: str
+) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root: Path = Path(os.path.realpath(directory))
+        (root / "file").write_bytes(initial.encode("utf-8"))
+        sandbox: Sandbox = Sandbox(root, [FileEntry(Path("file"), Access.WRITE)])
+
+        with sandbox.append(Path("file")) as descriptor:
+            os.write(descriptor, appended.encode("utf-8"))
+
+        assert (root / "file").read_bytes() == (initial + appended).encode("utf-8")
+        assert sandbox.descriptors == set()
+
+
+@settings(max_examples=50, deadline=None)
+@given(TEXTS)
+def test_append_creates_a_missing_file(text: str) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root: Path = Path(os.path.realpath(directory))
+        sandbox: Sandbox = Sandbox(root, [FileEntry(Path("file"), Access.WRITE)])
+
+        with sandbox.append(Path("file")) as descriptor:
+            os.write(descriptor, text.encode("utf-8"))
+
+        assert (root / "file").read_bytes() == text.encode("utf-8")
+        assert sandbox.descriptors == set()
+
+
+@settings(max_examples=50, deadline=None)
+@given(LAYOUTS, st.lists(GRANTS))
+def test_expand_returns_exactly_the_granted_files(
+    layout: list[tuple[Path, str]], entries: list[SandboxEntry]
+) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root: Path = Path(os.path.realpath(directory))
+        files: set[Path] = {parent / name for parent, name in layout}
+
+        for file in files:
+            (root / file).parent.mkdir(parents=True, exist_ok=True)
+            (root / file).write_bytes(b"content")
+
+        (root / "a").mkdir(exist_ok=True)
+        (root / "link").symlink_to("a")
+        latest: dict[Path, SandboxEntry] = {entry.path: entry for entry in entries}
+        expected: set[Path] = set()
+
+        for file in files:
+            access: Access = Access.NONE
+
+            for depth in range(1, len(file.parts)):
+                ancestor: SandboxEntry | None = latest.get(Path(*file.parts[:depth]))
+
+                if isinstance(ancestor, DirectoryEntry) and ancestor.recursive:
+                    access: Access = ancestor.access
+
+            exact: SandboxEntry | None = latest.get(file)
+
+            if exact is not None:
+                access: Access = exact.access
+
+            if Access.READ in access:
+                expected.add(root / file)
+
+        sandbox: Sandbox = Sandbox(root, entries)
+        expansion: Expansion = sandbox.expand(
+            Glob("**/*"), Access.READ, time.monotonic() + 60
+        )
+
+        assert set(expansion.allowed) == expected
+        assert len(expansion.allowed) == len(expected)
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.floats(min_value=0, max_value=60))
+def test_expand_past_its_deadline_times_out(seconds: float) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        sandbox: Sandbox = Sandbox(
+            Path(directory), [DirectoryEntry(Path(), Access.READ)]
+        )
+
+        with pytest.raises(TimeoutError):
+            sandbox.expand(Glob("**/*"), Access.READ, time.monotonic() - seconds)
