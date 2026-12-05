@@ -28,6 +28,7 @@ from shell_lang.errors import (
     UnsetVariable,
     Unsupported,
 )
+from shell_lang.events import CommandFinished, CommandRefused, CommandStarted, Event
 from shell_lang.interpreter import run
 from shell_lang.parser import parse
 from shell_lang.runtime import COMMANDS, Command, Runtime
@@ -39,10 +40,14 @@ __all__: list[str] = [
     "AndOrOp",
     "Assignment",
     "Command",
+    "CommandFinished",
+    "CommandRefused",
+    "CommandStarted",
     "DeadlineExceeded",
     "DoubleQuoted",
     "Duplicate",
     "Escaped",
+    "Event",
     "For",
     "If",
     "InvalidArguments",

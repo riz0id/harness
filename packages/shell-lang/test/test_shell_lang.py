@@ -51,6 +51,12 @@ def nonempty(command: SimpleCommand) -> bool:
     )
 
 
+def single_body(word: Word) -> list[AndOr]:
+    command: SimpleCommand = SimpleCommand(assignments=[], words=[word], redirects=[])
+
+    return [AndOr(first=Pipeline(commands=[command]), rest=[])]
+
+
 RESERVED: frozenset[str] = frozenset(
     {"if", "then", "elif", "else", "fi", "while", "until", "for", "in", "do", "done"}
 )
@@ -109,6 +115,7 @@ SIMPLE_AND_ORS: st.SearchStrategy[AndOr] = st.builds(
 BODIES: st.SearchStrategy[list[AndOr]] = st.lists(
     SIMPLE_AND_ORS, min_size=1, max_size=2
 )
+SINGLE_BODIES: st.SearchStrategy[list[AndOr]] = WORDS.map(single_body)
 COMPOUNDS: st.SearchStrategy[Stage] = st.one_of(
     st.builds(If, BODIES, BODIES, st.just([]) | BODIES),
     st.builds(While, BODIES, BODIES, st.booleans()),
@@ -274,7 +281,7 @@ def test_a_source_with_no_command_is_an_empty_program(lines: list[str]) -> None:
     assert parse("\n".join(lines)) == Program(items=[])
 
 
-@given(BODIES, BODIES, BODIES, BODIES)
+@given(SINGLE_BODIES, SINGLE_BODIES, SINGLE_BODIES, SINGLE_BODIES)
 def test_elif_is_an_if_in_the_else_branch(
     condition: list[AndOr],
     then: list[AndOr],

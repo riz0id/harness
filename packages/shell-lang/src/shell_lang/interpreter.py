@@ -7,6 +7,7 @@ from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
+from uuid import UUID, uuid4
 
 import click
 from sandbox import Access, Sandbox
@@ -27,6 +28,7 @@ from shell_lang.ast import (
 )
 from shell_lang.builtins import bracket, test
 from shell_lang.errors import DeadlineExceeded, InvalidArguments, UnknownCommand
+from shell_lang.events import CommandFinished, CommandRefused, CommandStarted, Event
 from shell_lang.expansion import expand
 from shell_lang.runtime import Command, Runtime
 
@@ -66,6 +68,7 @@ def open_target(
 
 @dataclass
 class Prepared:
+    uuid: UUID
     name: str | None
     arguments: list[str]
     command: Command | None
@@ -86,6 +89,10 @@ class Interpreter:
     def check_deadline(self: Self) -> None:
         if time.monotonic() >= self.deadline:
             raise DeadlineExceeded()
+
+    def emit(self: Self, event: Event) -> None:
+        for listener in self.runtime.listeners:
+            listener(event)
 
     def run_items(self: Self, items: list[AndOr]) -> int:
         status: int = 0
@@ -185,6 +192,7 @@ class Interpreter:
                 command="|", message="a compound command cannot be piped"
             )
 
+        invocation: UUID = uuid4()
         words: list[str] = [
             value
             for word in stage.words
@@ -212,9 +220,17 @@ class Interpreter:
             try:
                 command: Command | None = self.runtime.commands[name].parse(words[1:])
             except click.ClickException as error:
-                raise InvalidArguments(command=name, message=error.format_message())
+                refusal: InvalidArguments = InvalidArguments(
+                    command=name, message=error.format_message()
+                )
+                self.emit(CommandRefused(uuid=invocation, name=name, error=refusal))
+                raise refusal
 
-            command.check(self.runtime.sandbox)
+            try:
+                command.check(self.runtime.sandbox)
+            except PermissionError as error:
+                self.emit(CommandRefused(uuid=invocation, name=name, error=error))
+                raise
             found: str | None = shutil.which(name)
 
             if found is None:
@@ -249,6 +265,7 @@ class Interpreter:
             )
 
         return Prepared(
+            uuid=invocation,
             name=name,
             arguments=words[1:],
             command=command,
@@ -282,6 +299,7 @@ class Interpreter:
     def run_simple(self: Self, stages: list[Stage]) -> int:
         opened: list[int] = []
         processes: list[subprocess.Popen[bytes]] = []
+        invocations: list[tuple[UUID, str]] = []
         redirects: ExitStack = ExitStack()
 
         try:
@@ -329,6 +347,12 @@ class Interpreter:
                         item.name, item.arguments, len(prepared) == 1
                     )
                 else:
+                    self.emit(
+                        CommandStarted(
+                            uuid=item.uuid, name=item.name, arguments=item.arguments
+                        )
+                    )
+                    invocations.append((item.uuid, item.name))
                     processes.append(
                         item.command.start(
                             self.runtime.sandbox,
@@ -349,11 +373,17 @@ class Interpreter:
             opened.clear()
             redirects.close()
 
-            for process in processes:
+            for (uuid, name), process in zip(invocations, processes, strict=True):
                 try:
                     process.wait(timeout=max(self.deadline - time.monotonic(), 0))
                 except subprocess.TimeoutExpired:
                     raise DeadlineExceeded()
+
+                self.emit(
+                    CommandFinished(
+                        uuid=uuid, name=name, status=int(process.returncode)
+                    )
+                )
 
             return status if last is None else int(last.returncode)
         finally:

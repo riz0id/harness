@@ -5,6 +5,29 @@
 
 [`tool-io`](./.) is a Python library that defines MCP tooling integration and built-in tools.
 
+```mermaid
+flowchart BT
+  sandbox["sandbox"]
+  subgraph commands_pkg["commands"]
+    cmd["Cat, Chmod, Cp, Grep, Ls, Mv, Rg and Stat<br/>parse, check and start"]
+  end
+  subgraph shell_lang_pkg["shell-lang"]
+    registry["COMMANDS<br/>name to class"]
+    interpreter["parse and run<br/>refuses unknown or invalid commands"]
+  end
+  subgraph tool_io_pkg["tool-io"]
+    terminal["Terminal<br/>one Runtime across calls<br/>errors as ShellError and TimedOut"]
+    editor["Editor"]
+  end
+  sandbox --> cmd
+  sandbox --> interpreter
+  sandbox --> terminal
+  sandbox --> editor
+  cmd -- "classes" --> registry
+  registry --> interpreter
+  interpreter --> terminal
+```
+
 ## Development
 
 ### Build

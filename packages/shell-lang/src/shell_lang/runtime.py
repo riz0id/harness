@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 from commands.spec.cat import Cat
 from commands.spec.chmod import Chmod
@@ -9,6 +10,8 @@ from commands.spec.mv import Mv
 from commands.spec.rg import Rg
 from commands.spec.stat import Stat
 from sandbox import Sandbox
+
+from shell_lang.events import Event
 
 __all__: list[str] = ["COMMANDS", "Command", "Runtime"]
 
@@ -43,9 +46,12 @@ class Runtime:
     :ivar status: The exit status of the last pipeline run, which ``$?``
         expands to.
     :vartype status: int
+    :ivar listeners: The functions called with each event as a program runs.
+    :vartype listeners: list[Callable[[~shell_lang.events.Event], None]]
     """
 
     sandbox: Sandbox
     commands: dict[str, type[Command]]
     variables: dict[str, str]
     status: int = 0
+    listeners: list[Callable[[Event], None]] = field(default_factory=list)

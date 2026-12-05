@@ -3,16 +3,22 @@ import tempfile
 import time
 from pathlib import Path
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from commands.spec.cat import Cat
+from commands.spec.grep import Grep
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from sandbox import Access, DirectoryEntry, FileEntry, Sandbox, SandboxEntry
 from shell_lang import (
     COMMANDS,
     AndOrOp,
+    CommandFinished,
+    CommandRefused,
+    CommandStarted,
     DeadlineExceeded,
+    Event,
     InvalidArguments,
     Runtime,
     UnknownCommand,
@@ -35,12 +41,17 @@ ITEMS: st.SearchStrategy[list[str]] = st.lists(
 
 
 def execute(
-    root: Path, entries: list[SandboxEntry], source: str, seconds: float = SECONDS
+    root: Path,
+    entries: list[SandboxEntry],
+    source: str,
+    seconds: float = SECONDS,
+    events: list[Event] | None = None,
 ) -> tuple[int, str, str, Runtime]:
     runtime: Runtime = Runtime(
         sandbox=Sandbox(root, entries),
         commands=COMMANDS,
         variables={"PATH": os.environ["PATH"]},
+        listeners=[] if events is None else [events.append],
     )
 
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
@@ -72,6 +83,15 @@ def realpath(name: str) -> Path:
 
 def lines_text(lines: list[str]) -> str:
     return "".join(f"{line}\n" for line in lines)
+
+
+def script(name: str) -> str:
+    return (Path(__file__).parent / "scripts" / name).read_text()
+
+
+def write_files(root: Path, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        (root / name).write_text(text)
 
 
 @given(VALUES)
@@ -447,3 +467,159 @@ def test_rg_ignores_the_config_named_by_its_environment(lines: list[str]) -> Non
     assert stderr == ""
     assert "RIPGREP_CONFIG_PATH" not in runtime.variables
     assert status == (0 if matching else 1)
+
+
+@settings(max_examples=20, deadline=None)
+@given(
+    LINES,
+    st.dictionaries(st.text("ab", min_size=1, max_size=3), VALUES, max_size=4),
+)
+def test_loop_filter_greps_f_and_appends_every_t_file_but_skip(
+    lines: list[str], inputs: dict[str, str]
+) -> None:
+    events: list[Event] = []
+
+    with directory() as name:
+        root: Path = realpath(name)
+        write_files(
+            root,
+            {
+                "f": lines_text(lines),
+                "h": "",
+                "skip.t": "skipped",
+                **{f"{stem}.t": value for stem, value in inputs.items()},
+            },
+        )
+
+        execute(
+            root,
+            [DirectoryEntry(root, ALL)],
+            script("loop_filter.sh"),
+            events=events,
+        )
+
+        matching: str = lines_text([line for line in lines if "a" in line])
+        appended: str = "".join(inputs[stem] for stem in sorted(inputs))
+        names: list[str] = [f"{stem}.t" for stem in sorted(inputs)]
+
+        assert (root / "g").read_text() == matching
+        assert (root / "h").read_bytes() == appended.encode()
+
+        starts: list[tuple[str, list[str]]] = [
+            (event.name, event.arguments)
+            for event in events
+            if isinstance(event, CommandStarted)
+        ]
+        finishes: list[tuple[str, int]] = [
+            (event.name, event.status)
+            for event in events
+            if isinstance(event, CommandFinished)
+        ]
+
+        assert starts == [
+            ("cat", ["f"]),
+            ("grep", ["a"]),
+            *[("cat", [entry]) for entry in names],
+        ]
+        assert finishes == [
+            ("cat", 0),
+            ("grep", 0 if any("a" in line for line in lines) else 1),
+            *[("cat", 0)] * len(names),
+        ]
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.text("ab", min_size=1, max_size=3))
+def test_grep_is_started_from_its_command_spec(pattern: str) -> None:
+    with (
+        directory() as name,
+        patch.object(Grep, "start", autospec=True, side_effect=Grep.start) as start,
+    ):
+        root: Path = realpath(name)
+        (root / "f").write_text("")
+        execute(root, [DirectoryEntry(root, ALL)], f"grep {pattern} f")
+
+    assert start.call_args.args[0] == Grep.parse([pattern, "f"])
+
+
+@given(st.text("ab", min_size=1, max_size=3))
+def test_grep_refuses_the_recursive_flag_its_spec_omits(pattern: str) -> None:
+    with directory() as name, pytest.raises(InvalidArguments):
+        execute(realpath(name), [], f"grep -R {pattern} f")
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.sampled_from(["cat", "grep"]))
+def test_a_command_emits_its_start_and_its_exit_status(command: str) -> None:
+    arguments: list[str] = ["ab", "f"] if command == "grep" else ["f"]
+    events: list[Event] = []
+
+    with directory() as name:
+        root: Path = realpath(name)
+        (root / "f").write_text("ab\n")
+        execute(
+            root,
+            [DirectoryEntry(root, ALL)],
+            " ".join([command, *arguments]),
+            events=events,
+        )
+
+    [started, finished] = events
+    assert isinstance(started, CommandStarted)
+    assert isinstance(finished, CommandFinished)
+    assert (started.name, started.arguments) == (command, arguments)
+    assert (finished.name, finished.status) == (command, 0)
+    assert started.uuid == finished.uuid
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.sampled_from(["cat f ; cat f", "cat f | grep ab"]))
+def test_each_invocation_has_its_own_uuid_shared_with_its_finish(source: str) -> None:
+    events: list[Event] = []
+
+    with directory() as name:
+        root: Path = realpath(name)
+        (root / "f").write_text("ab\n")
+        execute(root, [DirectoryEntry(root, ALL)], source, events=events)
+
+    started: list[UUID] = [
+        event.uuid for event in events if isinstance(event, CommandStarted)
+    ]
+    finished: list[UUID] = [
+        event.uuid for event in events if isinstance(event, CommandFinished)
+    ]
+
+    assert len(set(started)) == 2
+    assert sorted(started) == sorted(finished)
+
+
+@given(st.text("ab", min_size=1, max_size=3))
+def test_a_refused_grep_emits_one_refusal_and_no_start(pattern: str) -> None:
+    events: list[Event] = []
+
+    with directory() as name, pytest.raises(InvalidArguments):
+        execute(realpath(name), [], f"grep -R {pattern} f", events=events)
+
+    [event] = events
+    assert isinstance(event, CommandRefused)
+    assert isinstance(event.uuid, UUID)
+    assert event.name == "grep"
+    assert isinstance(event.error, InvalidArguments)
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.sampled_from(["cat f", "grep ab f"]))
+def test_a_denied_command_emits_one_refusal_and_no_start(source: str) -> None:
+    events: list[Event] = []
+
+    with directory() as name:
+        root: Path = realpath(name)
+        (root / "f").write_text("")
+
+        with pytest.raises(PermissionError):
+            execute(root, [], source, events=events)
+
+    [event] = events
+    assert isinstance(event, CommandRefused)
+    assert isinstance(event.uuid, UUID)
+    assert isinstance(event.error, PermissionError)
